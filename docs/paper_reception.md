@@ -4,7 +4,7 @@
 
 How the TPAMI 2011 paper (Bing Jian and Baba C. Vemuri, IEEE TPAMI 33(8):1633–1645) has been received over 15 years: how surveys and later work describe it, what built on it, the software that implements it, and common criticisms. The review of the paper itself is in [`paper_review.md`](paper_review.md).
 
-The paper became a standard reference for registration based on probability distributions, usually cited with CPD (Myronenko & Song, TPAMI 2010): CPD for the likelihood approach, this paper for the L2 approach. The current citation count and per-year history are on the paper's [Google Scholar page](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC); this document does not copy the number, since it changes.
+The paper became a standard reference for registration based on probability distributions, usually cited with CPD (Myronenko & Song, TPAMI 2010): CPD for the likelihood approach, this paper for the L2 approach. Google Scholar lists 1,262 citations as of 2026-12-18; the [Scholar page](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC) has the current count and per-year history.
 
 **How the community describes it**
 

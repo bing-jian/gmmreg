@@ -2,7 +2,7 @@
 
 *Last updated 2026-12-18.*
 
-This document records what reproducing the paper's experiments with this repository showed, the bugs fixed along the way, performance work on the Gauss transform, and known open issues. The review of the paper itself is in [`paper_review.md`](paper_review.md).
+This document records what reproducing the paper's experiments with this repository showed, the bugs fixed along the way, performance work on the Gauss transform, and known open issues. The review of the paper itself is in [`paper_review.md`](paper_review.md), and its reception since 2011 in [`paper_reception.md`](paper_reception.md).
 
 ## Reproducing the dragon experiment
 

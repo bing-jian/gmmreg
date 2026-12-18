@@ -13,8 +13,11 @@ The repo's dragon pipeline (`expts/dragon/`) reproduces the paper's Table 2 clos
 | ±24° | 29/30 | 30/30 (mean error 2.11°) | 30/30 (1.82°) |
 | ±48° | 20/30 | 22/30 (19.9°) | 24/30 (15.4°) |
 | ±72° | 13/30 | 16/30 (47.5°) | 16/30 (40.3°) |
+| ±96° | 2/30 | not run | 4/30 (125.3°; median 161.7°) |
 
-Success = quaternion score above 0.99, as in the paper. Circular runs over the 15 downsampled Stanford dragon-stand scans with `dragon_stand.ini`. The ±96° row is not run yet: `run.sh` skips steps 4 and 11.
+Success = quaternion score above 0.99, as in the paper. Circular runs over the 15 downsampled Stanford dragon-stand scans with `dragon_stand.ini`; `expts/dragon/run.sh` produces all four rows. Mean rotation error in brackets. For comparison, the paper reports CPD at 26, 18, 14 and 3 of 30, and LM-ICP at 28, 19, 13 and 1 of 30, at ±24/48/72/96°.
+
+At ±96° most pairs fail outright: the median error is 161.7°, so the optimizer usually converges to a nearly flipped pose rather than a slightly wrong one. The 4 successes beat the paper's 2, but this row is mostly a test of the starting pose, which a local method can't overcome.
 
 **Bugs found and fixed**
 
@@ -54,7 +57,6 @@ The TPS fish regression test (`TpsL2FishTest.OutputMatchesExpected`) failed occa
 
 ## Open issues
 
-- **The ±96° row of Table 2 is not reproduced.** `expts/dragon/run.sh` runs steps 1, 2, 3, 12, 13 and 14 only; adding steps 4 and 11 would cover it, and `expts/dragon/summarize.py` would need a ±96° group.
 - **`final_rigid` stays in normalized units.** With normalization on, the raw rigid parameter vector is still written in normalized coordinates; only `final_rigid_matrix` (and `GetTransformMatrix()`) are converted to original coordinates. The header of `RigidRegistration` documents this.
 
 ## Sources

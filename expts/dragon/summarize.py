@@ -11,6 +11,7 @@ Pairs are grouped by angular separation:
   step 1 + step 14  →  24° apart  (15 + 15 = 30 pairs)
   step 2 + step 13  →  48° apart
   step 3 + step 12  →  72° apart
+  step 4 + step 11  →  96° apart
 
 Usage
 -----
@@ -27,6 +28,7 @@ GROUPS = [
     (24,  [1, 14]),
     (48,  [2, 13]),
     (72,  [3, 12]),
+    (96,  [4, 11]),
 ]
 
 

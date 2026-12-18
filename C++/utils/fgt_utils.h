@@ -190,11 +190,19 @@ bool UseExactGaussTransform(const vnl_matrix<T>& moving,
   return EstimatePairFractionWithinCutoff(moving, fixed, scale) > threshold;
 }
 
+// Finds all pairs (j, i) of points of `moving` within the k-d tree cutoff,
+// for FastSelfGaussTransform. The tree must have been built on `moving`
+// itself (same matrix object): its indices refer to the tree's points, so a
+// tree on another set would yield pairs that are out of range or wrong.
+// Returns false, with `edges` empty, if the tree was built on other points.
 template <typename T>
-void FastNeighborSearch(const NanoflannTree<T>& tree,
-                        const vnl_matrix<T>& moving, T scale,
-                        std::vector<std::pair<int, int>>* edges) {
+[[nodiscard]] bool FastNeighborSearch(const NanoflannTree<T>& tree,
+                                      const vnl_matrix<T>& moving, T scale,
+                                      std::vector<std::pair<int, int>>* edges) {
   edges->clear();
+  if (&tree.matrix_adaptor.derived() != &moving) {
+    return false;
+  }
   int m = moving.rows();
   edges->reserve(10 * m);
   int dim = moving.cols();
@@ -217,14 +225,10 @@ void FastNeighborSearch(const NanoflannTree<T>& tree,
     size_t nfound =
         tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
     for (size_t i = 0; i < nfound; ++i) {
-      const auto entry = indices_distances[i];
-      if (entry.first < m && entry.first >= 0) {
-        // TODO(bing.jian):
-        // investigate why sometimes entry.first is out of range.
-        edges->emplace_back(j, entry.first);
-      }
+      edges->emplace_back(j, int(indices_distances[i].first));
     }
   }
+  return true;
 }
 
 template <typename T>

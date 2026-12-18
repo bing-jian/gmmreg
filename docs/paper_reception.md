@@ -4,7 +4,7 @@
 
 How the TPAMI 2011 paper (Bing Jian and Baba C. Vemuri, IEEE TPAMI 33(8):1633–1645) has been received over 15 years: how surveys and later work describe it, what built on it, the software that implements it, and common criticisms. The review of the paper itself is in [`paper_review.md`](paper_review.md).
 
-The paper became a standard reference for registration based on probability distributions, usually cited with CPD (Myronenko & Song, TPAMI 2010): CPD for the likelihood approach, this paper for the L2 approach. No reliable citation count was found; Google Scholar or Semantic Scholar has the current figure for DOI 10.1109/TPAMI.2010.223.
+The paper became a standard reference for registration based on probability distributions, usually cited with CPD (Myronenko & Song, TPAMI 2010): CPD for the likelihood approach, this paper for the L2 approach. The current citation count and per-year history are on the paper's [Google Scholar page](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC); this document does not copy the number, since it changes.
 
 **How the community describes it**
 
@@ -35,6 +35,7 @@ Its practical impact peaked around 2011–2018, before learned registration took
 Notes come from search results; follow-up work marked as background knowledge was not re-checked.
 
 - [IEEE DOI 10.1109/TPAMI.2010.223](https://doi.org/10.1109/tpami.2010.223)
+- [Google Scholar page for the paper](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC)
 - [3D Registration in 30 Years: A Survey (arXiv 2412.13735)](https://arxiv.org/pdf/2412.13735)
 - [Evaluation of Robust Point Set Registration Applied to Automotive Doppler Radar (arXiv 2204.09786)](https://arxiv.org/pdf/2204.09786)
 - [An Adaptive Data Representation for Robust Point-Set Registration and Merging (arXiv 1511.04240)](https://arxiv.org/pdf/1511.04240)

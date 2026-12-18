@@ -9,8 +9,11 @@ Outputs
 <output_dir>/pclouds/pcloud_NNNNN.txt   -- downsampled point cloud (N×3), 1-based 5-digit
 <output_dir>/gt_poses/gt_pose_NNNNN.txt -- 4×4 homogeneous transform matrix, 1-based 5-digit
 
-The conf file encodes each pose as [tx, ty, tz, qw, qx, qy, qz]; these are
-converted to 4×4 matrices so seq_rigid3d can read them directly.
+The conf file encodes each pose as [tx, ty, tz, qx, qy, qz, qw] (scalar
+last: e.g. dragonStandRight_0 ends in qw = 0.99999946). The conf pose is the
+inverse of the scan-to-world pose seq_rigid3d expects (it computes the
+relative GT as T_tgt^-1 * T_src), so each pose is converted to a 4×4 matrix
+and inverted before saving.
 
 Usage
 -----
@@ -34,7 +37,7 @@ DEGREE_STEP = 24
 
 
 def parse_gt_poses(data_dir):
-    """Parse dragonStandRight.conf → {0-based index: [tx,ty,tz,q0,q1,q2,q3]}."""
+    """Parse dragonStandRight.conf → {0-based index: [tx,ty,tz,qx,qy,qz,qw]}."""
     conf = os.path.join(data_dir, 'dragonStandRight.conf')
     poses = {}
     for line in open(conf).read().splitlines()[2:]:
@@ -46,8 +49,8 @@ def parse_gt_poses(data_dir):
 
 
 def pose7_to_matrix4x4(param):
-    """Convert [tx, ty, tz, qw, qx, qy, qz] to a 4×4 homogeneous matrix."""
-    tx, ty, tz, qw, qx, qy, qz = param
+    """Convert [tx, ty, tz, qx, qy, qz, qw] to a 4×4 homogeneous matrix."""
+    tx, ty, tz, qx, qy, qz, qw = param
     R = Rotation.from_quat([qx, qy, qz, qw]).as_matrix()
     M = np.eye(4)
     M[:3, :3] = R
@@ -64,7 +67,8 @@ def save_gt_poses(poses, gt_dir, overwrite=False):
         path = os.path.join(gt_dir, f'gt_pose_{frame_no:05d}.txt')
         if not overwrite and os.path.exists(path):
             continue
-        np.savetxt(path, pose7_to_matrix4x4(param), fmt='%.10f')
+        # Invert: conf poses are world-to-scan; seq_rigid3d wants scan-to-world.
+        np.savetxt(path, np.linalg.inv(pose7_to_matrix4x4(param)), fmt='%.10f')
         n_written += 1
     return n_written
 

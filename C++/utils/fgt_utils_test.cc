@@ -1,5 +1,9 @@
 #include <memory>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
 
@@ -159,6 +163,39 @@ TEST(UseExactGaussTransform, ExactAndKdTreeGiveSameCost) {
                   1e-2 * g_exact.absolute_value_max() + 1e-12)
             << "scale=" << scale;
     }
+}
+
+// The cost must not depend on the number of OpenMP threads: summing with an
+// OpenMP reduction adds per-thread partial sums in arbitrary order, and the
+// rounding differences were amplified by L-BFGS into a flaky TPS regression
+// test (TpsL2FishTest). Both sums must be bit-identical for 1 and many threads.
+TEST(GaussTransform, CostIndependentOfThreadCount) {
+#ifndef _OPENMP
+    GTEST_SKIP() << "built without OpenMP";
+#else
+    vnl_matrix<double> A = MakeCloud(500, 3, 3), B = MakeCloud(450, 3, 5);
+    auto tree = MakeTree(B);
+    const int saved = omp_get_max_threads();
+    for (double scale : {0.5, 0.05}) {
+        omp_set_num_threads(1);
+        vnl_matrix<double> g1(500, 3, 0.0), gk1(500, 3, 0.0);
+        const double exact1 = GaussTransform(A, B, scale, g1);
+        const double kd1 = FastGaussTransform(*tree, A, scale, gk1);
+        for (int threads : {2, 3, 8}) {
+            omp_set_num_threads(threads);
+            for (int rep = 0; rep < 3; ++rep) {
+                vnl_matrix<double> g(500, 3, 0.0), gk(500, 3, 0.0);
+                EXPECT_EQ(GaussTransform(A, B, scale, g), exact1)
+                    << "exact, scale=" << scale << " threads=" << threads;
+                EXPECT_EQ(FastGaussTransform(*tree, A, scale, gk), kd1)
+                    << "kd-tree, scale=" << scale << " threads=" << threads;
+                EXPECT_EQ((g - g1).absolute_value_max(), 0.0);
+                EXPECT_EQ((gk - gk1).absolute_value_max(), 0.0);
+            }
+        }
+    }
+    omp_set_num_threads(saved);
+#endif
 }
 
 // ── FastNeighborSearch ───────────────────────────────────────────────────────

@@ -1,5 +1,7 @@
 #include "gauss_transform.h"
 
+#include <vector>
+
 #include "macros.h"
 
 namespace gmmreg {
@@ -42,8 +44,13 @@ T GaussTransform(const T* A, const T* B, int m, int n, int dim, T scale,
 
   scale = SQR(scale);
 
-#pragma omp parallel for reduction(+ : cross_term)
+  // Each row's sum goes to its own slot and the slots are added in index
+  // order, so the result does not depend on the thread count or scheduling
+  // (an OpenMP reduction adds per-thread partials in arbitrary order).
+  std::vector<T> row_sum(m, T(0));
+#pragma omp parallel for
   for (int i = 0; i < m; ++i) {
+    T row = 0;
     for (int j = 0; j < n; ++j) {
       T dist_ij = 0;
       for (int d = 0; d < dim; ++d) {
@@ -53,9 +60,11 @@ T GaussTransform(const T* A, const T* B, int m, int n, int dim, T scale,
       for (int d = 0; d < dim; ++d) {
         grad[i * dim + d] -= cost_ij * 2.0 * (A[i * dim + d] - B[j * dim + d]);
       }
-      cross_term += cost_ij;
+      row += cost_ij;
     }
+    row_sum[i] = row;
   }
+  for (int i = 0; i < m; ++i) cross_term += row_sum[i];
 
   scale *= m * n;
 #pragma omp parallel for

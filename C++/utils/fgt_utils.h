@@ -6,6 +6,9 @@
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 
+#include <algorithm>
+
+#include "gauss_transform.h"
 #include "nanoflann.hpp"
 
 using namespace nanoflann;
@@ -16,6 +19,12 @@ namespace gmmreg {
 const double DEFAULT_EPSILON = 1e-4;
 const double DEFAULT_EPSILON_COEFF = 3.034854258770293;
 // std::sqrt(std::log(1.0 / DEFAULT_EPSILON))
+
+/// Above this fraction of (moving, fixed) pairs within the cutoff radius, the
+/// kd-tree search costs more than it saves and the exact O(mn) sum is faster.
+/// bench_gauss_transform on the dragon scans measured the crossover at ~0.45
+/// (the kd-tree costs ~2.2x more per visited pair than the exact loop).
+const double DEFAULT_EXACT_PAIR_FRACTION = 0.4;
 
 template <typename T>
 using PointCloud = vnl_matrix<T>;
@@ -135,6 +144,46 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
     grad[i] *= inv_h2;
   }
   return cross_term / (m * n);
+}
+
+// Estimates the fraction of (moving, fixed) pairs whose distance is within the
+// FastGaussTransform cutoff radius, by brute-force counting for up to
+// `max_samples` evenly spaced moving points. Costs O(max_samples * n).
+template <typename T>
+double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving,
+                                        const vnl_matrix<T>& fixed, T scale,
+                                        int max_samples = 32) {
+  const int m = moving.rows(), n = fixed.rows(), dim = moving.cols();
+  if (m == 0 || n == 0) return 0.0;
+  const int samples = std::min(m, max_samples);
+  const T cutoff = scale * DEFAULT_EPSILON_COEFF;
+  const T r2 = cutoff * cutoff;
+  const T* A = moving.data_block();
+  const T* B = fixed.data_block();
+  long count = 0;
+  for (int k = 0; k < samples; ++k) {
+    const int i = int((long(k) * m) / samples);
+    for (int j = 0; j < n; ++j) {
+      T dist2 = 0;
+      for (int d = 0; d < dim; ++d) {
+        const T diff = A[i * dim + d] - B[j * dim + d];
+        dist2 += diff * diff;
+      }
+      if (dist2 <= r2) ++count;
+    }
+  }
+  return double(count) / (double(samples) * n);
+}
+
+// Returns true when the exact GaussTransform is expected to be faster than
+// the kd-tree FastGaussTransform at this scale. Callers should decide once
+// per scale level, not per evaluation: the two sums differ by up to
+// DEFAULT_EPSILON, and switching mid-optimization would make the cost jump.
+template <typename T>
+bool UseExactGaussTransform(const vnl_matrix<T>& moving,
+                            const vnl_matrix<T>& fixed, T scale,
+                            double threshold = DEFAULT_EXACT_PAIR_FRACTION) {
+  return EstimatePairFractionWithinCutoff(moving, fixed, scale) > threshold;
 }
 
 template <typename T>

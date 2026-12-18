@@ -16,7 +16,10 @@ class RigidFunc : public vnl_cost_function {
   double f(const vnl_vector<double>& x) override;
   void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) override;
 
-  inline void SetScale(const double scale) { this->scale_ = scale; }
+  inline void SetScale(const double scale) {
+    this->scale_ = scale;
+    this->use_exact_ = -1;  // re-decide exact vs kd-tree at the next f()
+  }
   inline double GetScale() const { return this->scale_; }
 
   inline void SetBase(Base* base) {
@@ -38,6 +41,8 @@ class RigidFunc : public vnl_cost_function {
  private:
   double scale_;
   int m_, d_;
+  // -1: undecided; 0: kd-tree sum; 1: exact sum. Fixed per scale level.
+  int use_exact_ = -1;
 };
 
 }  // namespace gmmreg

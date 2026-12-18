@@ -19,9 +19,16 @@ double RigidFunc::Eval(const double& f, vnl_matrix<double>* g) {
 double RigidFunc::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
 #ifdef USE_KDTREE
+  if (use_exact_ < 0) {
+    use_exact_ =
+        UseExactGaussTransform(base_->transformed_model_, base_->scene_, scale_);
+  }
   double energy =
-      FastGaussTransform(*(base_->scene_tree_.get()), base_->transformed_model_,
-                         scale_, gradient_);
+      use_exact_
+          ? GaussTransform(base_->transformed_model_, base_->scene_, scale_,
+                           gradient_)
+          : FastGaussTransform(*(base_->scene_tree_.get()),
+                               base_->transformed_model_, scale_, gradient_);
 #else
   double energy = GaussTransform(base_->transformed_model_, base_->scene_,
                                  scale_, gradient_);

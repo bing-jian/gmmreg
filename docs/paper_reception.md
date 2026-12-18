@@ -4,7 +4,7 @@
 
 How the TPAMI 2011 paper (Bing Jian and Baba C. Vemuri, IEEE TPAMI 33(8):1633–1645) has been received over 15 years: how surveys and later work describe it, what built on it, the software that implements it, and common criticisms. The review of the paper itself is in [`paper_review.md`](paper_review.md).
 
-The paper became a standard reference for registration based on probability distributions, usually cited with CPD (Myronenko & Song, TPAMI 2010): CPD for the likelihood approach, this paper for the L2 approach. Google Scholar lists 1,262 citations as of 2026-12-18; the [Scholar page](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC) has the current count and per-year history.
+The paper became a standard reference for registration based on probability distributions, usually cited with CPD (Myronenko & Song, TPAMI 2010): CPD for the likelihood approach, this paper for the L2 approach. Google Scholar lists 1,262 citations as of 2026-12-18; the [Scholar page](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC) has the current count and per-year history, and the [list of citing papers](https://scholar.google.com/scholar?oi=bibs&hl=en&cites=9726255799141052989&as_sdt=5) shows who builds on it.
 
 **How the community describes it**
 
@@ -36,6 +36,7 @@ Notes come from search results; follow-up work marked as background knowledge wa
 
 - [IEEE DOI 10.1109/TPAMI.2010.223](https://doi.org/10.1109/tpami.2010.223)
 - [Google Scholar page for the paper](https://scholar.google.com/citations?view_op=view_citation&hl=en&user=awHqpKcAAAAJ&citation_for_view=awHqpKcAAAAJ:WF5omc3nYNoC)
+- [Google Scholar: papers citing it](https://scholar.google.com/scholar?oi=bibs&hl=en&cites=9726255799141052989&as_sdt=5)
 - [3D Registration in 30 Years: A Survey (arXiv 2412.13735)](https://arxiv.org/pdf/2412.13735)
 - [Evaluation of Robust Point Set Registration Applied to Automotive Doppler Radar (arXiv 2204.09786)](https://arxiv.org/pdf/2204.09786)
 - [An Adaptive Data Representation for Robust Point-Set Registration and Merging (arXiv 1511.04240)](https://arxiv.org/pdf/1511.04240)

@@ -208,7 +208,7 @@ TEST(FastNeighborSearch, LargeScaleAllPairsFound) {
     A(2,0)=0.2; A(2,1)=0.2;
     auto tree = MakeTree(A);
     std::vector<std::pair<int, int>> edges;
-    FastNeighborSearch(*tree, A, 100.0, &edges);
+    ASSERT_TRUE(FastNeighborSearch(*tree, A, 100.0, &edges));
     EXPECT_EQ(edges.size(), 9u);
 }
 
@@ -219,9 +219,39 @@ TEST(FastNeighborSearch, SmallScaleOnlySelfEdges) {
     A(1,0)=100.0; A(1,1)=100.0;
     auto tree = MakeTree(A);
     std::vector<std::pair<int, int>> edges;
-    FastNeighborSearch(*tree, A, 0.001, &edges);
+    ASSERT_TRUE(FastNeighborSearch(*tree, A, 0.001, &edges));
     for (const auto& e : edges)
         EXPECT_EQ(e.first, e.second) << "Non-self edge found with tiny scale";
+}
+
+// A tree built on other points must be refused, not silently filtered: its
+// indices refer to the other set. With a larger set (n > m), the old code
+// dropped every neighbor index >= m and returned an incomplete edge list.
+TEST(FastNeighborSearch, RejectsTreeBuiltOnOtherPoints) {
+    vnl_matrix<double> A = MakeCloud(50, 3, 1), B = MakeCloud(200, 3, 2);
+    std::vector<std::pair<int, int>> edges = {{0, 0}};
+    auto tree_b = MakeTree(B);
+    EXPECT_FALSE(FastNeighborSearch(*tree_b, A, 0.5, &edges));
+    EXPECT_TRUE(edges.empty());
+
+    // A copy with identical contents is a different matrix: also refused.
+    vnl_matrix<double> A_copy = A;
+    auto tree_copy = MakeTree(A_copy);
+    EXPECT_FALSE(FastNeighborSearch(*tree_copy, A, 0.5, &edges));
+}
+
+// Every edge index must be a valid point of the searched set, and at a large
+// scale every pair is found.
+TEST(FastNeighborSearch, AllIndicesInRange) {
+    vnl_matrix<double> A = MakeCloud(300, 3, 4);
+    auto tree = MakeTree(A);
+    std::vector<std::pair<int, int>> edges;
+    ASSERT_TRUE(FastNeighborSearch(*tree, A, 10.0, &edges));
+    EXPECT_EQ(edges.size(), 300u * 300u);
+    for (const auto& e : edges) {
+        ASSERT_GE(e.first, 0);  ASSERT_LT(e.first, 300);
+        ASSERT_GE(e.second, 0); ASSERT_LT(e.second, 300);
+    }
 }
 
 // ── FastSelfGaussTransform ───────────────────────────────────────────────────
@@ -235,7 +265,7 @@ TEST(FastSelfGaussTransform, MatchesGaussTransformSelf) {
 
     auto tree = MakeTree(A);
     std::vector<std::pair<int, int>> edges;
-    FastNeighborSearch(*tree, A, scale, &edges);
+    ASSERT_TRUE(FastNeighborSearch(*tree, A, scale, &edges));
 
     vnl_matrix<double> fast_grad(4, 2, 0.0);
     double fast  = FastSelfGaussTransform(A, edges, scale, fast_grad);
@@ -255,7 +285,7 @@ TEST(FastSelfGaussTransform, GradientNumericalCheck) {
 
     auto tree = MakeTree(A);
     std::vector<std::pair<int, int>> edges;
-    FastNeighborSearch(*tree, A, scale, &edges);
+    ASSERT_TRUE(FastNeighborSearch(*tree, A, scale, &edges));
 
     vnl_matrix<double> grad(4, 2, 0.0);
     FastSelfGaussTransform(A, edges, scale, grad);

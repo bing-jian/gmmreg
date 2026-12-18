@@ -18,11 +18,12 @@ python3 "$SCRIPT_DIR/prepare_data.py" \
     --output_dir "$PREPARED_DIR"
 
 # ── Step 2: pairwise registration for each step size (circular topology) ──────
-# Dragon has 15 views in a ring; run step sizes 1,2,3 in both directions.
+# Dragon has 15 views in a ring, 24° apart; run step sizes 1-4 (24/48/72/96°,
+# the rows of the paper's Table 2) in both directions.
 # step=N and step=15-N cover the two directed orientations of the same pairs.
 echo ""
 echo "=== Step 2: seq_rigid3d ==="
-for STEP in 1 2 3 12 13 14; do
+for STEP in 1 2 3 4 11 12 13 14; do
     echo ""
     echo "--- step=$STEP ---"
     "$SEQ_RIGID3D" \

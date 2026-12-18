@@ -68,16 +68,10 @@ ENDIF(VXL_FOUND)
 
 #OPTION(BUILD_PYTHON_EXT "Build the Python extension." OFF)
 #OPTION(BUILD_MATLAB_MEX "Build the Matlab MEX file." OFF)
-OPTION(BUILD_INI_SHARED "Build the port_ini libraries shared." OFF)
 OPTION(BUILD_API_SHARED "Build the gmmreg_api libraries shared." OFF)
 
 #OPTION(BUILD_RIGID3D_SHARED "Build the gmmreg_rigid3d libraries shared." OFF)
 
-IF(BUILD_INI_SHARED)
-  SET(INI_LIBRARY_TYPE SHARED)
-ELSE(BUILD_INI_SHARED)
-  SET(INI_LIBRARY_TYPE STATIC)
-ENDIF(BUILD_INI_SHARED)
 
 IF(BUILD_API_SHARED)
   SET(API_LIBRARY_TYPE SHARED)
@@ -88,8 +82,6 @@ ENDIF(BUILD_API_SHARED)
 
 IF(WIN32)
   ADD_DEFINITIONS(-DWIN32 -D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE)
-ELSE(WIN32)
-  ADD_LIBRARY(port_ini ${INI_LIBRARY_TYPE} port_ini.c)
 ENDIF(WIN32)
 
 find_package(OpenMP)
@@ -113,6 +105,7 @@ SET(GMMREG_API_SRCS
     utils/misc_utils.cc
     utils/json_utils.cc
     utils/transform_utils.cc
+    utils/config.cc
 )
 file(GLOB_RECURSE GMMREG_API_HDRS *.h)
 
@@ -141,7 +134,7 @@ TARGET_LINK_LIBRARIES(extract_correspondence vnl vnl_algo)
 ADD_LIBRARY(gmmreg_api ${API_LIBRARY_TYPE} ${GMMREG_API_SRCS} ${GMMREG_API_HDRS})
 TARGET_LINK_LIBRARIES(gmmreg_api vnl_algo vnl vcl)
 IF(UNIX)
-  TARGET_LINK_LIBRARIES(gmmreg_api m port_ini)
+  TARGET_LINK_LIBRARIES(gmmreg_api m)
 ENDIF(UNIX)
 
 
@@ -158,10 +151,11 @@ SET(gmmreg_transform_sources ${gmmreg_transform_sources}
 )
 
 ADD_EXECUTABLE(gmmreg_transform ${gmmreg_transform_sources}
+  utils/config.cc
 )
 TARGET_LINK_LIBRARIES(gmmreg_transform vnl vnl_algo vcl)
 IF(UNIX)
-  TARGET_LINK_LIBRARIES(gmmreg_transform m port_ini)
+  TARGET_LINK_LIBRARIES(gmmreg_transform m)
 ENDIF(UNIX)
 
 ADD_EXECUTABLE(gmmreg_downsample gmmreg_downsample.cpp)
@@ -184,6 +178,19 @@ target_link_libraries(hello_gtest GTest::gtest_main)
 gtest_discover_tests(hello_gtest)
 
 add_subdirectory(utils)
+
+# TOML and INI configs must give identical registration results.
+add_executable(config_format_test tests/config_format_test.cc)
+target_include_directories(config_format_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(config_format_test
+    GTest::gtest_main
+    Threads::Threads
+    gmmreg_api
+)
+gtest_discover_tests(config_format_test
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+    PROPERTIES RESOURCE_LOCK fish_full_testdata
+)
 
 add_executable(tps_l2_test tests/tps_l2_test.cc)
 target_include_directories(tps_l2_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})

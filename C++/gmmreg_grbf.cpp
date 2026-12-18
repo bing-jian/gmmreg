@@ -18,14 +18,14 @@ namespace gmmreg {
 int GrbfRegistration::PrepareInput(const char* f_config) {
   Base::PrepareInput(f_config);
   char f_ctrl_pts[256] = {0};
-  GetPrivateProfileString(common_section_, "ctrl_pts", NULL,
+  gmmreg::GetConfigString(common_section_, "ctrl_pts", NULL,
       f_ctrl_pts, 80, f_config);
   if (SetCtrlPts(f_ctrl_pts) < 0) {
     // TODO(bing-jian): compute the ctrl pts on the fly
     return -1;
   }
   char s_beta[80] = {0};
-  GetPrivateProfileString(section_, "beta", "1", s_beta, 60, f_config);
+  gmmreg::GetConfigString(section_, "beta", "1", s_beta, 60, f_config);
   beta_ = atof(s_beta);
   return 0;
 }
@@ -59,7 +59,7 @@ void GrbfRegistration::ApplyInitParams(const RegistrationInput& input) {
 
 int GrbfRegistration::SetInitParams(const char* f_config) {
   char f_init_grbf[80] = {0};
-  GetPrivateProfileString(common_section_, "init_grbf", NULL,
+  gmmreg::GetConfigString(common_section_, "init_grbf", NULL,
       f_init_grbf, 80, f_config);
   SetInitGrbf(f_init_grbf);
   param_all_.set_size(n_, d_);
@@ -109,9 +109,9 @@ void GrbfRegistration::SaveResults(const char* f_config,
 
   char f_transformed[256] = {0};
   char f_final_grbf[256] = {0};
-  GetPrivateProfileString(common_section_, "final_grbf", NULL,
+  gmmreg::GetConfigString(common_section_, "final_grbf", NULL,
       f_final_grbf, 255, f_config);
-  GetPrivateProfileString(common_section_, "transformed_model", NULL,
+  gmmreg::GetConfigString(common_section_, "transformed_model", NULL,
       f_transformed, 255, f_config);
   SaveTransformed(f_transformed, params, f_config);
   SaveMatrixToAsciiFile(f_final_grbf, param_grbf_);
@@ -121,7 +121,7 @@ void GrbfRegistration::PrepareOwnOptions(const char* f_config) {
   MultiScaleOptions(f_config);
   char delims[] = " -,;";
   char s_lambda[256] = {0};
-  GetPrivateProfileString(section_, "lambda", NULL, s_lambda, 255, f_config);
+  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, f_config);
   utils::parse_tokens(s_lambda, delims, v_lambda);
   if (v_lambda.size() < level_) {
     std::cerr << " Need more 'lambda' parameters. " << std::endl;

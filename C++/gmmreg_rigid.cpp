@@ -137,7 +137,7 @@ void RigidRegistration::ApplyInitParams(const RegistrationInput& input) {
 
 int RigidRegistration::SetInitParams(const char* f_config) {
   char f_init_rigid[80] = {0};
-  GetPrivateProfileString(this->section_, "init_rigid", NULL, f_init_rigid, 80,
+  gmmreg::GetConfigString(this->section_, "init_rigid", NULL, f_init_rigid, 80,
                           f_config);
   SetInitRigid(f_init_rigid);
   return 0;
@@ -186,17 +186,17 @@ void RigidRegistration::SaveResults(const char* f_config,
   char f_final_rigid[256] = {0};
   char f_final_matrix[256] = {0};
 
-  GetPrivateProfileString(this->common_section_, "transformed_model", NULL,
+  gmmreg::GetConfigString(this->common_section_, "transformed_model", NULL,
                           f_transformed, 256, f_config);
   this->SaveTransformed(f_transformed, params, f_config);
 
-  GetPrivateProfileString(this->common_section_, "final_rigid", NULL,
+  gmmreg::GetConfigString(this->common_section_, "final_rigid", NULL,
                           f_final_rigid, 256, f_config);
   SaveVectorToAsciiFile(f_final_rigid, this->param_rigid_);
 
   vnl_matrix<double> matrix;
   GetTransformMatrix(&matrix);
-  GetPrivateProfileString(this->common_section_, "final_rigid_matrix", NULL,
+  gmmreg::GetConfigString(this->common_section_, "final_rigid_matrix", NULL,
                           f_final_matrix, 256, f_config);
   SaveMatrixToAsciiFile(f_final_matrix, matrix);
 }

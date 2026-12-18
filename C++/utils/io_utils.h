@@ -1,6 +1,7 @@
 #ifndef GMMREG_UTILS_IO_UTILS_H_
 #define GMMREG_UTILS_IO_UTILS_H_
 
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <string>

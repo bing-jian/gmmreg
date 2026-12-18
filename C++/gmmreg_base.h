@@ -3,14 +3,15 @@
 
 #ifdef WIN32
 #include <windows.h>
-#else
-#include "port_ini.h"
 #endif
 
+#include <cstring>
 #include <memory>
 #include <vector>
 #include <vnl/vnl_vector.h>
 #include <vnl/vnl_matrix.h>
+
+#include "utils/config.h"
 
 #define USE_KDTREE
 

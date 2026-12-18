@@ -18,7 +18,7 @@
 //   seq_rigid3d \
 //       --pcloud_dir <dir>             \
 //       --output_dir <dir>             \
-//       --config     <ini_file>        \
+//       --config     <config_file>     \
 //     [ --gt_dir <dir>               ] \
 //     [ --step           <int>       ] \   (default: 1)
 //     [ --start          <int>       ] \   (1-based frame index, default: 1)
@@ -40,9 +40,9 @@
 
 #ifdef WIN32
 #include <windows.h>
-#else
-#include "port_ini.h"
 #endif
+
+#include "utils/config.h"
 
 #include "gmmreg_rigid.h"
 #include "utils/io_utils.h"
@@ -73,19 +73,25 @@ struct RegConfig {
   std::vector<int>    max_func_evals = {100};
 };
 
-// Read optimization parameters from [GMMREG_OPT] section of an INI file.
+// Read optimization parameters from the [GMMREG_OPT] section of a TOML or INI
+// config file.
 // Mirrors Base::MultiScaleOptions: parse all tokens then truncate to level.
 static RegConfig LoadRegConfig(const char* ini_file) {
+  std::string config_error;
+  if (!gmmreg::ValidateConfigFile(ini_file, &config_error)) {
+    std::cerr << "ERROR: " << config_error << "\n";
+    std::exit(1);
+  }
   RegConfig rc;
   static const char* kSection = "GMMREG_OPT";
   char delims[] = " -,;";
 
-  rc.normalize = (GetPrivateProfileInt(kSection, "normalize", 1, ini_file) != 0);
+  rc.normalize = (gmmreg::GetConfigInt(kSection, "normalize", 1, ini_file) != 0);
 
-  int level = GetPrivateProfileInt(kSection, "level", 1, ini_file);
+  int level = gmmreg::GetConfigInt(kSection, "level", 1, ini_file);
 
   char s_scale[256] = {0};
-  GetPrivateProfileString(kSection, "sigma", "1.0", s_scale, 255, ini_file);
+  gmmreg::GetConfigString(kSection, "sigma", "1.0", s_scale, 255, ini_file);
   std::vector<float> v_scale;
   gmmreg::utils::parse_tokens(s_scale, delims, v_scale);
   if (static_cast<int>(v_scale.size()) < level) {
@@ -97,7 +103,7 @@ static RegConfig LoadRegConfig(const char* ini_file) {
   rc.scales.assign(v_scale.begin(), v_scale.end());
 
   char s_evals[256] = {0};
-  GetPrivateProfileString(kSection, "max_function_evals", "100", s_evals, 255,
+  gmmreg::GetConfigString(kSection, "max_function_evals", "100", s_evals, 255,
                           ini_file);
   std::vector<int> v_evals;
   gmmreg::utils::parse_tokens(s_evals, delims, v_evals);
@@ -250,7 +256,7 @@ int main(int argc, char* argv[]) {
         << "Usage: seq_rigid3d\n"
         << "  --pcloud_dir <dir>            point cloud input directory\n"
         << "  --output_dir <dir>            output directory\n"
-        << "  --config     <ini_file>       INI file with [GMMREG_OPT] section\n"
+        << "  --config     <config_file>    TOML or INI file with a [GMMREG_OPT] section\n"
         << "  [--gt_dir <dir>]              GT pose directory (for error)\n"
         << "  [--step <n>]                  frame step size (default: 1)\n"
         << "  [--start <n>]                 first frame, 1-based (default: 1)\n"

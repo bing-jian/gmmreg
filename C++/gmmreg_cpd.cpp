@@ -13,7 +13,7 @@ namespace gmmreg {
 int CoherentPointDrift::PrepareInput(const char* f_config) {
   Base::PrepareInput(f_config);
   char f_ctrl_pts[80]={0};
-  GetPrivateProfileString(common_section_, "ctrl_pts", NULL,
+  gmmreg::GetConfigString(common_section_, "ctrl_pts", NULL,
       f_ctrl_pts, 80, f_config);
   if (SetCtrlPts(f_ctrl_pts) < 0) {
     //todo: compute the ctrl pts on the fly
@@ -157,7 +157,7 @@ void CoherentPointDrift::ApplyInitParams(const RegistrationInput& input) {
 
 int CoherentPointDrift::SetInitParams(const char* f_config) {
   char f_init_params[80] = {0};
-  GetPrivateProfileString(common_section_, "init_params", NULL,
+  gmmreg::GetConfigString(common_section_, "init_params", NULL,
       f_init_params, 80, f_config);
   if (strlen(f_init_params) == 0) {
     assert(n_ > 0);
@@ -186,12 +186,12 @@ double CoherentPointDrift::BendingEnergy() {
 void CoherentPointDrift::SaveResults(const char* f_config,
     const vnl_vector<double>& params) {
   char f_transformed[256] = {0};
-  GetPrivateProfileString(common_section_, "transformed_model", NULL,
+  gmmreg::GetConfigString(common_section_, "transformed_model", NULL,
       f_transformed, 255, f_config);
   SaveTransformed(f_transformed, params, f_config);
 
   char f_final_params[256] = {0};
-  GetPrivateProfileString(common_section_, "final_params", NULL,
+  gmmreg::GetConfigString(common_section_, "final_params", NULL,
       f_final_params, 255, f_config);
   SaveMatrixToAsciiFile(f_final_params, param_all_);
 }
@@ -200,22 +200,22 @@ void CoherentPointDrift::PrepareOwnOptions(const char* f_config) {
   char s_EMtol[60] = {0}, s_anneal[60] = {0}, s_beta[60] = {0};
   char s_lambda[60] = {0}, s_outliers[60] = {0}, s_sigma[60] = {0};
   char s_tol[60] = {0}, s_viz[60] = {0};
-  GetPrivateProfileString(section_, "emtol", "1e-3", s_EMtol, 60, f_config);
+  gmmreg::GetConfigString(section_, "emtol", "1e-3", s_EMtol, 60, f_config);
   EMtol = atof(s_EMtol);
-  GetPrivateProfileString(section_, "anneal", "0.97", s_anneal, 60, f_config);
+  gmmreg::GetConfigString(section_, "anneal", "0.97", s_anneal, 60, f_config);
   anneal = atof(s_anneal);
-  GetPrivateProfileString(section_, "beta", "1", s_beta, 60, f_config);
+  gmmreg::GetConfigString(section_, "beta", "1", s_beta, 60, f_config);
   beta_ = atof(s_beta);
-  GetPrivateProfileString(section_, "lambda", "1", s_lambda, 60, f_config);
+  gmmreg::GetConfigString(section_, "lambda", "1", s_lambda, 60, f_config);
   lambda_ = atof(s_lambda);
-  GetPrivateProfileString(section_, "outliers", "0", s_outliers, 60, f_config);
+  gmmreg::GetConfigString(section_, "outliers", "0", s_outliers, 60, f_config);
   outliers = atoi(s_outliers);
-  GetPrivateProfileString(section_, "sigma", "1", s_sigma, 60, f_config);
+  gmmreg::GetConfigString(section_, "sigma", "1", s_sigma, 60, f_config);
   sigma_ = atof(s_sigma);
-  GetPrivateProfileString(section_, "tol", "1e-5", s_tol, 60, f_config);
+  gmmreg::GetConfigString(section_, "tol", "1e-5", s_tol, 60, f_config);
   tol = atof(s_tol);
-  max_iter = GetPrivateProfileInt(section_, "max_iter", 150, f_config);
-  max_em_iter = GetPrivateProfileInt(section_, "max_em_iter", 150, f_config);
+  max_iter = gmmreg::GetConfigInt(section_, "max_iter", 150, f_config);
+  max_em_iter = gmmreg::GetConfigInt(section_, "max_em_iter", 150, f_config);
 }
 
 }  // namespace gmmreg

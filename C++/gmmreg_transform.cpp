@@ -5,9 +5,9 @@
 
 #ifdef WIN32
 #include <windows.h>
-#else
-#include "port_ini.h"
 #endif
+
+#include "utils/config.h"
 
 #include "utils/io_utils.h"
 #include "utils/normalization_utils.h"
@@ -20,14 +20,14 @@ int ThinPlateSplineTransform(const char* f_config) {
   char f_model[256] = {0}, f_scene[256] = {0};
   char section[80], common_section[80] = "FILES";
 
-  GetPrivateProfileString(common_section, "model", NULL,
+  gmmreg::GetConfigString(common_section, "model", NULL,
       f_model, 256, f_config);
   if (LoadMatrixFromTxt(f_model, model) < 0) {
     return -1;
   }
   int d = model.cols();
 
-  GetPrivateProfileString(common_section, "scene", NULL,
+  gmmreg::GetConfigString(common_section, "scene", NULL,
       f_scene, 256, f_config);
   if (LoadMatrixFromTxt(f_scene, scene) < 0) {
     return -1;
@@ -35,7 +35,7 @@ int ThinPlateSplineTransform(const char* f_config) {
   // assert(scene.cols() == d);
 
   char f_ctrl_pts[256] = {0};
-  GetPrivateProfileString(common_section, "ctrl_pts", NULL,
+  gmmreg::GetConfigString(common_section, "ctrl_pts", NULL,
       f_ctrl_pts, 256, f_config);
   if (LoadMatrixFromTxt(f_ctrl_pts, ctrl_pts) < 0) {
     return -1;
@@ -44,7 +44,7 @@ int ThinPlateSplineTransform(const char* f_config) {
   int n = ctrl_pts.rows();
 
   char f_source[256] = {0};
-  GetPrivateProfileString(common_section, "source", NULL,
+  gmmreg::GetConfigString(common_section, "source", NULL,
       f_source, 256, f_config);
   if (LoadMatrixFromTxt(f_source, source) < 0) {
     return -1;
@@ -54,7 +54,7 @@ int ThinPlateSplineTransform(const char* f_config) {
 
   vnl_matrix<double> affine, tps;
   char f_init_affine[256] = {0}, f_init_tps[256] = {0};
-  GetPrivateProfileString(common_section, "init_affine", NULL,
+  gmmreg::GetConfigString(common_section, "init_affine", NULL,
       f_init_affine, 256, f_config);
   if (LoadMatrixFromTxt(f_init_affine, affine) < 0) {
     return -1;
@@ -62,7 +62,7 @@ int ThinPlateSplineTransform(const char* f_config) {
   // assert(affine.cols() == d);
   // assert(affine.rows() == d+1);
 
-  GetPrivateProfileString(common_section, "init_tps", NULL,
+  gmmreg::GetConfigString(common_section, "init_tps", NULL,
       f_init_tps, 256, f_config);
   if (LoadMatrixFromTxt(f_init_tps, tps) < 0) {
     return -1;
@@ -76,7 +76,7 @@ int ThinPlateSplineTransform(const char* f_config) {
   param_all.update(tps, d + 1);
 
   // TODO: check if dimensions are consistent.
-  bool b_normalize = GetPrivateProfileInt("GMMREG_OPT", "normalize", 1, f_config);
+  bool b_normalize = gmmreg::GetConfigInt("GMMREG_OPT", "normalize", 1, f_config);
 
   double model_scale, scene_scale, ctrl_scale;
   vnl_vector<double> ctrl_centroid, model_centroid, scene_centroid;
@@ -114,7 +114,7 @@ int ThinPlateSplineTransform(const char* f_config) {
     Denormalize(transformed_source, scene_centroid, scene_scale);
   }
   char f_transformed_source[256] = {0};
-  GetPrivateProfileString(common_section, "transformed_source", NULL,
+  gmmreg::GetConfigString(common_section, "transformed_source", NULL,
       f_transformed_source, 256, f_config);
   std::ofstream outfile(f_transformed_source, std::ios_base::out);
 
@@ -126,6 +126,11 @@ int ThinPlateSplineTransform(const char* f_config) {
 int main(int argc, char* argv[]) {
   if (argc < 2) {
     std::cerr << "Usage: " << argv[0] << " config_file" << std::endl;
+    return -1;
+  }
+  std::string config_error;
+  if (!gmmreg::ValidateConfigFile(argv[1], &config_error)) {
+    std::cerr << "Error: " << config_error << std::endl;
     return -1;
   }
   gmmreg::ThinPlateSplineTransform(argv[1]);

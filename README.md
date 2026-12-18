@@ -86,7 +86,18 @@ for doing matrix computation and numerical optimization.
 
 * Run registration using the executable and a configuration file
 
-The executable (named "gmmreg\_demo") takes a configuration file (in INI format) and a tag string from command line. For more on usage, please check [this file](https://github.com/bing-jian/gmmreg/blob/master/C%2B%2B/gmmreg_api.cpp). For examples of config INI file, please check [this folder](https://github.com/bing-jian/gmmreg/tree/master/data). 
+The executable (named "gmmreg\_demo") takes a configuration file and a tag string from command line. For more on usage, please check [this file](https://github.com/bing-jian/gmmreg/blob/master/C%2B%2B/gmmreg_api.cpp).
+
+Configuration files can be TOML (`.toml`) or INI (any other extension); both use the same sections and keys. For examples, see [`C++/testdata`](https://github.com/bing-jian/gmmreg/tree/master/C%2B%2B/testdata), which has both formats, and the INI files in [`data`](https://github.com/bing-jian/gmmreg/tree/master/data). TOML configs are checked strictly: a misspelled section or key is reported with its line number instead of being silently ignored. To convert an existing INI config, run `python3 C++/tools/ini_to_toml.py config.ini`, which writes `config.toml` and keeps the comments. For example, the `[GMMREG_OPT]` section of a TOML config:
+
+```toml
+[GMMREG_OPT]
+normalize = 1
+level = 4
+sigma = [0.3, 0.2, 0.1, 0.05]
+max_function_evals = [100, 200, 300, 400]
+```
+
 
 * Test non-rigid registration.
 ```
@@ -99,6 +110,8 @@ cd ../../data
 ../C++/build/gmmreg_demo ./face.ini tps_l2
 ../C++/build/gmmreg_demo ./fish_full.ini tps_l2
 ../C++/build/gmmreg_demo ./fish_partial.ini tps_l2
+cd ../C++/testdata
+../build/gmmreg_demo ./fish_full.toml tps_l2
 ```
 
 * Test 3D rigid registration on a 3D scan dataset.

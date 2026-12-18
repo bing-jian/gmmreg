@@ -118,7 +118,10 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   nanoflann::SearchParams params;
   params.sorted = false;
 
-  #pragma omp parallel for reduction(+ : cross_term)
+  // Per-row sums added in index order: deterministic for any thread count
+  // (an OpenMP reduction adds per-thread partials in arbitrary order).
+  std::vector<T> row_sum(m, T(0));
+  #pragma omp parallel for
   for (int j = 0; j < m; ++j) {
     std::vector<std::pair<size_t, T>> indices_distances;
     indices_distances.reserve(unsigned(n));
@@ -133,9 +136,10 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
         grad[j * dim + d] -=
             cost_ij * 2.0 * (A[j * dim + d] - B[entry.first * dim + d]);
       }
-      cross_term += cost_ij;
+      row_sum[j] += cost_ij;
     }
   }
+  for (int j = 0; j < m; ++j) cross_term += row_sum[j];
   h2 *= m * n;
   inv_h2 = 1.0 / h2;
 

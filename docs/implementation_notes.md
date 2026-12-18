@@ -43,10 +43,18 @@ Time per cost-and-gradient evaluation, full-resolution dragon (41,841 × 34,836 
 - On the downsampled clouds (about 1.5k points) each evaluation takes 5–8 ms, so speed is not an issue there.
 - TPS/GRBF keep the k-d tree: switching moved their iteration-capped regression outputs without a speed gain on the small test sets.
 
+## Deterministic Gauss transform sums
+
+The TPS fish regression test (`TpsL2FishTest.OutputMatchesExpected`) failed occasionally in CI because the cost depended on the number of OpenMP threads.
+
+- **Cause.** Both Gauss transform sums (exact and k-d tree) used an OpenMP `reduction`, which adds per-thread partial sums in arbitrary order. The cost then differed in its last bits from run to run, and L-BFGS, stopped at 51 evaluations, amplified that. On the fish TPS run, 12 threads gave 25 different values of the first parameter in 25 runs, spread over 0.012, the test's tolerance.
+- **Fix.** Each row's sum goes to its own slot and the slots are added in index order. Results are now bit-identical for any thread count, and 1 to 12 threads give the same TPS output.
+- **Test.** `GaussTransform.CostIndependentOfThreadCount` requires identical costs and gradients for 1, 2, 3 and 8 threads; it fails on the old code.
+- The new TPS output is within 11% of the golden file's tolerances, so the golden file is unchanged.
+
 ## Open issues
 
 - **The ±96° row of Table 2 is not reproduced.** `expts/dragon/run.sh` runs steps 1, 2, 3, 12, 13 and 14 only; adding steps 4 and 11 would cover it, and `expts/dragon/summarize.py` would need a ±96° group.
-- **`TpsL2FishTest.OutputMatchesExpected` is flaky.** The TPS fish regression run stops at a fixed 51 evaluations and compares parameters with a tolerance of 0.012. Run-to-run differences in the multi-threaded sums can push it just over: one CI run of an unchanged commit failed with parameter differences of 0.013–0.014, and a rerun passed.
 - **`final_rigid` stays in normalized units.** With normalization on, the raw rigid parameter vector is still written in normalized coordinates; only `final_rigid_matrix` (and `GetTransformMatrix()`) are converted to original coordinates. The header of `RigidRegistration` documents this.
 
 ## Sources

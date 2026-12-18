@@ -64,6 +64,7 @@ struct Config {
   int  max_pairs        = 10;   // -1 = no limit
   bool save_transformed = false;
   bool dry_run          = false;
+  bool circular         = false; // wrap tgt around [start,end]
 };
 
 struct RegConfig {
@@ -238,6 +239,7 @@ int main(int argc, char* argv[]) {
     else if (key == "--max_pairs")        cfg.max_pairs        = std::stoi(val);
     else if (key == "--save_transformed") cfg.save_transformed = (val != "0");
     else if (key == "--dry_run")          cfg.dry_run          = (val != "0");
+    else if (key == "--circular")         cfg.circular         = (val != "0");
     else { std::cerr << "Unknown option: " << key << "\n"; return 1; }
   }
 
@@ -255,7 +257,8 @@ int main(int argc, char* argv[]) {
         << "  [--end <n>]                   last frame (default: auto)\n"
         << "  [--max_pairs <n>]             stop after n pairs; -1 = no limit (default: 10)\n"
         << "  [--save_transformed <0|1>]    save transformed point cloud (default: 0)\n"
-        << "  [--dry_run <0|1>]             check data availability only (default: 0)\n";
+        << "  [--dry_run <0|1>]             check data availability only (default: 0)\n"
+        << "  [--circular <0|1>]            wrap tgt around [start,end] (default: 0)\n";
     return 1;
   }
 
@@ -273,6 +276,18 @@ int main(int argc, char* argv[]) {
     std::cerr << "ERROR: gt_dir does not exist: " << cfg.gt_dir << "\n";
     return 1;
   }
+
+  // Helper: compute tgt for a given src, respecting --circular.
+  // Handles negative step correctly via double-modulo.
+  const int n_frames = cfg.end - cfg.start + 1;
+  auto NextTgt = [&](int src) -> int {
+    if (!cfg.circular) return src + cfg.step;
+    return cfg.start + ((src - cfg.start + cfg.step) % n_frames + n_frames) % n_frames;
+  };
+  auto InRange = [&](int src) -> bool {
+    if (cfg.circular) return src <= cfg.end;
+    return src + cfg.step <= cfg.end;
+  };
 
   // ── Dry-run: check data availability + config, report, then exit ───────────
   if (cfg.dry_run) {
@@ -299,9 +314,9 @@ int main(int argc, char* argv[]) {
 
     // Data availability scan.
     int n_pairs = 0, n_missing_pcloud = 0, n_missing_gt = 0;
-    for (int src = cfg.start; src + cfg.step <= cfg.end; ++src) {
+    for (int src = cfg.start; InRange(src); ++src) {
       if (cfg.max_pairs >= 0 && n_pairs >= cfg.max_pairs) break;
-      const int tgt = src + cfg.step;
+      const int tgt = NextTgt(src);
       ++n_pairs;
       if (!fs::exists(PcloudPath(cfg.pcloud_dir, src)) ||
           !fs::exists(PcloudPath(cfg.pcloud_dir, tgt)))
@@ -354,9 +369,9 @@ int main(int argc, char* argv[]) {
   int n_ok = 0, n_failed = 0;
   std::vector<double> v_times_ms, v_rot_errors, v_gt_diffs;
 
-  for (int src = cfg.start; src + cfg.step <= cfg.end; ++src) {
+  for (int src = cfg.start; InRange(src); ++src) {
     if (cfg.max_pairs >= 0 && (n_ok + n_failed) >= cfg.max_pairs) break;
-    const int tgt = src + cfg.step;
+    const int tgt = NextTgt(src);
 
     vnl_matrix<double> model, scene;
     if (gmmreg::LoadMatrixFromTxt(PcloudPath(cfg.pcloud_dir, src).c_str(), model) < 0 ||

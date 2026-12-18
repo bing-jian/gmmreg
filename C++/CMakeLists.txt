@@ -126,6 +126,9 @@ ADD_EXECUTABLE(test_gauss_transform ${gauss_transform_sources}
 )
 TARGET_LINK_LIBRARIES(test_gauss_transform vnl_algo vnl vcl)
 
+ADD_EXECUTABLE(bench_gauss_transform bench_gauss_transform.cpp)
+TARGET_LINK_LIBRARIES(bench_gauss_transform vnl_algo vnl vcl)
+
 ADD_EXECUTABLE(gmmreg_aux gmmreg_aux.cpp
 )
 TARGET_LINK_LIBRARIES(gmmreg_aux vnl vnl_algo)

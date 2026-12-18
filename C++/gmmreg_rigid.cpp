@@ -115,6 +115,16 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
 
 void RigidRegistration::GetTransformMatrix(vnl_matrix<double>* matrix) const {
   ConvertRigidParamToMatrix(param_rigid_, d_, matrix);
+  if (!b_normalize_) return;
+  // The optimizer solved  (y - c_s)/s = R (x - c_m)/s + t_n  with one shared
+  // scale s (see SharedScaleNormalization), so in original coordinates
+  //   y = R x + (c_s + s t_n - R c_m).
+  const vnl_matrix<double> R = matrix->extract(d_, d_, 0, 0);
+  vnl_vector<double> t_n(d_);
+  for (int i = 0; i < d_; ++i) t_n[i] = (*matrix)(i, d_);
+  const vnl_vector<double> t =
+      scene_centroid_ + scene_scale() * t_n - R * model_centroid_;
+  for (int i = 0; i < d_; ++i) (*matrix)(i, d_) = t[i];
 }
 
 void RigidRegistration::ApplyInitParams(const RegistrationInput& input) {
@@ -185,7 +195,7 @@ void RigidRegistration::SaveResults(const char* f_config,
   SaveVectorToAsciiFile(f_final_rigid, this->param_rigid_);
 
   vnl_matrix<double> matrix;
-  ConvertRigidParamToMatrix(this->param_rigid_, this->d_, &matrix);
+  GetTransformMatrix(&matrix);
   GetPrivateProfileString(this->common_section_, "final_rigid_matrix", NULL,
                           f_final_matrix, 256, f_config);
   SaveMatrixToAsciiFile(f_final_matrix, matrix);

@@ -22,8 +22,11 @@ class RigidRegistration: public Base {
     param_rigid_ = params;
   }
 
-  // Return the estimated rigid transform as a (d+1)×(d+1) homogeneous matrix.
+  // Return the estimated rigid transform as a (d+1)×(d+1) homogeneous matrix
+  // in original (denormalized) coordinates: scene ≈ R * model + t.
   // Call after RunWithData() or RunRegistration().
+  // Note: param_rigid_ (and the final_rigid output) stay in normalized
+  // coordinates when normalize is on; only this matrix is denormalized.
   void GetTransformMatrix(vnl_matrix<double>* matrix) const;
 
  private:
@@ -31,6 +34,7 @@ class RigidRegistration: public Base {
   RigidFunc* func_;
 
   bool NeedsCtrlPts() const override { return false; }
+  bool SharedScaleNormalization() const override { return true; }
   void StartRegistration(vnl_vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
   int SetInitRigid(const char*);

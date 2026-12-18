@@ -120,6 +120,19 @@ class Base {
   void DenormalizeAll();
   int Initialize(const char* f_config);
 
+  // Normalizes model_ and scene_ in place (each centered on its own
+  // centroid). Uses one shared scale (the scene's) when
+  // SharedScaleNormalization() is true, otherwise each set's own RMS radius.
+  void NormalizeModelAndScene();
+
+  // True when model and scene must be normalized with the same scale. A rigid
+  // transform cannot absorb a scale change, so with separate scales rigid
+  // registration would fit a fixed-scale similarity instead.
+  virtual bool SharedScaleNormalization() const { return false; }
+
+  double model_scale() const { return model_scale_; }
+  double scene_scale() const { return scene_scale_; }
+
   void SaveElapsedTime(const char* f_config);
 
   friend class RigidFunc;

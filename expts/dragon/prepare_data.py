@@ -6,8 +6,11 @@ and saves GT poses from dragonStandRight.conf as individual text files.
 
 Outputs
 -------
-<output_dir>/pclouds/<k>.txt          -- downsampled point cloud (N×3), k=0,24,...,336
-<output_dir>/gt_poses/gt_pose_NN.txt  -- 7-element pose [tx,ty,tz,q0,q1,q2,q3], NN=00..14
+<output_dir>/pclouds/pcloud_NNNNN.txt   -- downsampled point cloud (N×3), 1-based 5-digit
+<output_dir>/gt_poses/gt_pose_NNNNN.txt -- 4×4 homogeneous transform matrix, 1-based 5-digit
+
+The conf file encodes each pose as [tx, ty, tz, qw, qx, qy, qz]; these are
+converted to 4×4 matrices so seq_rigid3d can read them directly.
 
 Usage
 -----
@@ -24,6 +27,7 @@ import sys
 
 import numpy as np
 import open3d as o3d
+from scipy.spatial.transform import Rotation
 
 NUM_VIEWS = 15
 DEGREE_STEP = 24
@@ -41,15 +45,26 @@ def parse_gt_poses(data_dir):
     return poses
 
 
+def pose7_to_matrix4x4(param):
+    """Convert [tx, ty, tz, qw, qx, qy, qz] to a 4×4 homogeneous matrix."""
+    tx, ty, tz, qw, qx, qy, qz = param
+    R = Rotation.from_quat([qx, qy, qz, qw]).as_matrix()
+    M = np.eye(4)
+    M[:3, :3] = R
+    M[:3,  3] = [tx, ty, tz]
+    return M
+
+
 def save_gt_poses(poses, gt_dir, overwrite=False):
-    """Write per-frame GT pose files. Returns count of files written."""
+    """Write per-frame GT pose files as 4×4 matrices. Returns count written."""
     os.makedirs(gt_dir, exist_ok=True)
     n_written = 0
     for idx, param in poses.items():
-        path = os.path.join(gt_dir, f'gt_pose_{idx:02d}.txt')
+        frame_no = idx + 1  # 1-based to match seq_rigid3d convention
+        path = os.path.join(gt_dir, f'gt_pose_{frame_no:05d}.txt')
         if not overwrite and os.path.exists(path):
             continue
-        np.savetxt(path, param, fmt='%.10f')
+        np.savetxt(path, pose7_to_matrix4x4(param), fmt='%.10f')
         n_written += 1
     return n_written
 
@@ -80,8 +95,10 @@ def main():
 
     # Point clouds
     n_saved = n_skipped = n_failed = 0
-    for k in range(0, NUM_VIEWS * DEGREE_STEP, DEGREE_STEP):
-        out_path = os.path.join(pcloud_dir, f'{k}.txt')
+    for idx in range(NUM_VIEWS):
+        k = idx * DEGREE_STEP
+        frame_no = idx + 1  # 1-based to match seq_rigid3d convention
+        out_path = os.path.join(pcloud_dir, f'pcloud_{frame_no:05d}.txt')
         if not args.overwrite and os.path.exists(out_path):
             n_skipped += 1
             continue
@@ -94,7 +111,7 @@ def main():
         pts = np.asarray(pcd.voxel_down_sample(voxel_size=args.voxel_size).points)
         np.savetxt(out_path, pts, fmt='%.6f')
         n_saved += 1
-        print(f'  k={k:3d}  ({pts.shape[0]:5d} points)')
+        print(f'  frame {frame_no:2d} (k={k:3d})  ({pts.shape[0]:5d} points)')
 
     print(f'\nDone.  saved={n_saved}  skipped={n_skipped}  failed={n_failed}')
     print(f'Output directory: {args.output_dir}')

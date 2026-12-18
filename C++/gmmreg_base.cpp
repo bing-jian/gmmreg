@@ -76,8 +76,7 @@ int Base::Prepare(const RegistrationInput& input) {
 
   b_normalize_ = input.normalize ? 1 : 0;
   if (b_normalize_) {
-    Normalize(model_, model_centroid_, model_scale_);
-    Normalize(scene_, scene_centroid_, scene_scale_);
+    NormalizeModelAndScene();
   }
   BuildTrees();
 
@@ -233,11 +232,20 @@ void Base::SaveTransformed(const char* filename,
 void Base::PrepareCommonOptions(const char* f_config) {
   b_normalize_ = GetPrivateProfileInt(section_, "normalize", 1, f_config);
   if (b_normalize_) {
-    Normalize(model_, model_centroid_, model_scale_);
-    Normalize(scene_, scene_centroid_, scene_scale_);
+    NormalizeModelAndScene();
     Normalize(ctrl_pts_, model_centroid_, model_scale_);
   }
   BuildTrees();
+}
+
+void Base::NormalizeModelAndScene() {
+  Normalize(model_, model_centroid_, model_scale_);
+  Normalize(scene_, scene_centroid_, scene_scale_);
+  if (SharedScaleNormalization()) {
+    // Rescale the model from its own RMS radius to the scene's.
+    model_ *= model_scale_ / scene_scale_;
+    model_scale_ = scene_scale_;
+  }
 }
 
 void Base::SaveJsonOutput(const char* f_config,

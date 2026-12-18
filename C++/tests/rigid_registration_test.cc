@@ -222,3 +222,54 @@ INSTANTIATE_TEST_SUITE_P(
       return std::string(info.param.name);
     }
 );
+
+// ── Transform matrix in original coordinates ──────────────────────────────────
+
+// The model is a partial (200 of 277 points), rotated and shifted copy of the
+// scene, so model and scene have different centroids and RMS radii. With
+// normalize on, GetTransformMatrix must still return the rigid transform in
+// original coordinates: it should recover the known transform and map the
+// model exactly onto GetTransformedModel().
+TEST(RigidRegistrationMatrix, DenormalizedMatrixForPartialOffsetModel) {
+  vnl_matrix<double> scene;
+  ASSERT_GT(gmmreg::LoadMatrixFromTxt("cmu_road_data.txt", scene), 0);
+  const vnl_matrix<double> subset = scene.extract(200, 2, 0, 0);
+
+  const double theta = 10.0 * kPi / 180.0, tx = 5.0, ty = -3.0;
+  vnl_matrix<double> model;
+  ApplyRigidTransform(subset, tx, ty, theta, &model);
+
+  gmmreg::RigidRegistration reg;
+  gmmreg::RegistrationInput input;
+  input.model          = model;
+  input.scene          = scene;
+  input.normalize      = true;
+  input.scales         = {0.5, 0.1};
+  input.max_func_evals = {100, 100};
+  ASSERT_EQ(reg.RunWithData(input), 0);
+
+  vnl_matrix<double> M;
+  reg.GetTransformMatrix(&M);
+  ASSERT_EQ(M.rows(), 3u);
+  ASSERT_EQ(M.cols(), 3u);
+
+  // 1. The matrix reproduces the registered model exactly.
+  const vnl_matrix<double> R = M.extract(2, 2, 0, 0);
+  vnl_matrix<double> mapped = model * R.transpose();
+  for (unsigned i = 0; i < mapped.rows(); ++i)
+    for (int d = 0; d < 2; ++d) mapped(i, d) += M(d, 2);
+  EXPECT_LT(ComputeRMSE(mapped, reg.GetTransformedModel()), 1e-9);
+
+  // 2. It is rigid (no leftover scale) and inverts the applied transform:
+  //    scene = R(-theta) * (model - t).
+  const double est_theta = std::atan2(M(1, 0), M(0, 0));
+  EXPECT_NEAR(std::hypot(M(0, 0), M(1, 0)), 1.0, 1e-9);
+  EXPECT_NEAR(est_theta, -theta, 0.5 * kPi / 180.0);
+  const double c = std::cos(theta), s = std::sin(theta);
+  const double exp_tx = -(c * tx + s * ty), exp_ty = -(-s * tx + c * ty);
+  EXPECT_NEAR(M(0, 2), exp_tx, 0.3);
+  EXPECT_NEAR(M(1, 2), exp_ty, 0.3);
+
+  // 3. The registered model lands on the subset it came from.
+  EXPECT_LT(ComputeRMSE(reg.GetTransformedModel(), subset), 0.3);
+}

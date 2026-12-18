@@ -40,7 +40,7 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
     available.insert(i);
   }
 
-  nanoflann::SearchParams params;
+  nanoflann::SearchParameters params;
   params.sorted = false;
   const T* A = pts.data_block();
   T r2 = dist_radius * dist_radius;
@@ -49,7 +49,7 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
     assigned.push_back(idx);
     available.erase(idx);
 
-    std::vector<std::pair<size_t, T>> indices_distances;
+    NeighborList<T> indices_distances;
     indices_distances.reserve(unsigned(n));
 
     size_t nfound =

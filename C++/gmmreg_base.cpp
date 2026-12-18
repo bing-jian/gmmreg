@@ -120,14 +120,14 @@ int Base::RunWithData(const RegistrationInput& input) {
 
 int Base::PrepareInput(const char* f_config) {
   char f_model[256] = {0}, f_scene[256] = {0};
-  GetPrivateProfileString(common_section_, "model", NULL,
+  gmmreg::GetConfigString(common_section_, "model", NULL,
       f_model, 256, f_config);
   vnl_matrix<double> model;
   if (LoadMatrixFromTxt(f_model, model) < 0) {
     return -1;
   }
 
-  GetPrivateProfileString(common_section_, "scene", NULL,
+  gmmreg::GetConfigString(common_section_, "scene", NULL,
       f_scene, 256, f_config);
   vnl_matrix<double> scene;
   if (LoadMatrixFromTxt(f_scene, scene) < 0) {
@@ -167,7 +167,7 @@ void Base::SaveElapsedTime(const char* f_config) {
   elapsed_time.set_size(1);
   elapsed_time[0] = elapsed_time_in_ms_;
   char f_elapsed_time[256] = {0};
-  GetPrivateProfileString(this->common_section_, "elapsed_time_in_ms", NULL,
+  gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", NULL,
                           f_elapsed_time, 256, f_config);
 
   SaveVectorToAsciiFile(f_elapsed_time, elapsed_time);
@@ -181,15 +181,15 @@ void Base::SaveTransformed(const char* filename,
   transformed_model_.print(outfile);
 
   char section_correspondence[256] = "CORRESPONDENCE";
-  int num = GetPrivateProfileInt(section_correspondence,
+  int num = gmmreg::GetConfigInt(section_correspondence,
                                  "num_of_thresholds", 0, f_config);
   if (num > 0) {
     char s_min[256], s_max[256], s_pairs[256];
-    GetPrivateProfileString(section_correspondence,
+    gmmreg::GetConfigString(section_correspondence,
         "min_threshold", NULL, s_min, 255, f_config);
-    GetPrivateProfileString(section_correspondence,
+    gmmreg::GetConfigString(section_correspondence,
         "max_threshold", NULL, s_max, 255, f_config);
-    GetPrivateProfileString(section_correspondence,
+    gmmreg::GetConfigString(section_correspondence,
         "matched_pairs", NULL, s_pairs, 255, f_config);
     std::ofstream f_pair(s_pairs, std::ios_base::out);
     double min_threshold, max_threshold, interval;
@@ -230,7 +230,7 @@ void Base::SaveTransformed(const char* filename,
 }
 
 void Base::PrepareCommonOptions(const char* f_config) {
-  b_normalize_ = GetPrivateProfileInt(section_, "normalize", 1, f_config);
+  b_normalize_ = gmmreg::GetConfigInt(section_, "normalize", 1, f_config);
   if (b_normalize_) {
     NormalizeModelAndScene();
     Normalize(ctrl_pts_, model_centroid_, model_scale_);
@@ -251,23 +251,23 @@ void Base::NormalizeModelAndScene() {
 void Base::SaveJsonOutput(const char* f_config,
                           const vnl_vector<double>& params) {
   char f_json[256] = {0};
-  GetPrivateProfileString(common_section_, "output_json", NULL,
+  gmmreg::GetConfigString(common_section_, "output_json", NULL,
                           f_json, 256, f_config);
   SaveOutputToJson(f_json, params, transformed_model_,
                    elapsed_time_in_ms_, initialization_time_in_ms_);
 }
 
 void Base::MultiScaleOptions(const char* f_config) {
-  level_ = GetPrivateProfileInt(section_, "level", 1, f_config);
+  level_ = gmmreg::GetConfigInt(section_, "level", 1, f_config);
   char s_scale[256] = {0}, s_func_evals[256] = {0};
   char delims[] = " -,;";
-  GetPrivateProfileString(section_, "sigma", NULL, s_scale, 255, f_config);
+  gmmreg::GetConfigString(section_, "sigma", NULL, s_scale, 255, f_config);
   utils::parse_tokens(s_scale, delims, v_scale_);
   if (v_scale_.size() < level_) {
     std::cerr << " Need more 'sigma' parameters. " << std::endl;
     exit(1);
   }
-  GetPrivateProfileString(section_, "max_function_evals", NULL,
+  gmmreg::GetConfigString(section_, "max_function_evals", NULL,
       s_func_evals, 255, f_config);
   utils::parse_tokens(s_func_evals, delims, v_func_evals_);
   if (v_func_evals_.size() < level_) {

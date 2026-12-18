@@ -18,7 +18,7 @@ namespace gmmreg {
 int TpsRegistration::PrepareInput(const char* f_config) {
   Base::PrepareInput(f_config);
   char f_ctrl_pts[256] = {0};
-  GetPrivateProfileString(common_section_, "ctrl_pts", NULL,
+  gmmreg::GetConfigString(common_section_, "ctrl_pts", NULL,
       f_ctrl_pts, 256, f_config);
   if (SetCtrlPts(f_ctrl_pts) < 0) {
     // TODO: compute the ctrl pts on the fly
@@ -63,10 +63,10 @@ void TpsRegistration::ApplyInitParams(const RegistrationInput& input) {
 
 int TpsRegistration::SetInitParams(const char* f_config) {
   char f_init_affine[256] = {0}, f_init_tps[256] = {0};
-  GetPrivateProfileString(common_section_, "init_affine", NULL,
+  gmmreg::GetConfigString(common_section_, "init_affine", NULL,
       f_init_affine, 256, f_config);
   SetInitAffine(f_init_affine);
-  GetPrivateProfileString(common_section_, "init_tps", NULL,
+  gmmreg::GetConfigString(common_section_, "init_tps", NULL,
       f_init_tps, 256, f_config);
   SetInitTps(f_init_tps);
   param_all_.set_size(n_, d_);
@@ -200,11 +200,11 @@ void TpsRegistration::SaveResults(const char* f_config,
   char f_final_affine[256] = {0};
   char f_final_tps[256] = {0};
 
-  GetPrivateProfileString(common_section_, "final_affine", NULL,
+  gmmreg::GetConfigString(common_section_, "final_affine", NULL,
       f_final_affine, 255, f_config);
-  GetPrivateProfileString(common_section_, "final_tps", NULL,
+  gmmreg::GetConfigString(common_section_, "final_tps", NULL,
       f_final_tps, 255, f_config);
-  GetPrivateProfileString(common_section_, "transformed_model", NULL,
+  gmmreg::GetConfigString(common_section_, "transformed_model", NULL,
       f_transformed, 255, f_config);
 
   SaveTransformed(f_transformed, params, f_config);
@@ -217,14 +217,14 @@ void TpsRegistration::PrepareOwnOptions(const char* f_config) {
   MultiScaleOptions(f_config);
   char delims[] = " -,;";
   char s_lambda[256] = {0};
-  GetPrivateProfileString(section_, "lambda", NULL, s_lambda, 255, f_config);
+  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, f_config);
   utils::parse_tokens(s_lambda, delims, v_lambda_);
   if (v_lambda_.size() < level_) {
     std::cerr<< " Need more 'lambda' parameters. " << std::endl;
     exit(1);
   }
   char s_affine[256] = {0};
-  GetPrivateProfileString(section_, "fix_affine", NULL,
+  gmmreg::GetConfigString(section_, "fix_affine", NULL,
       s_affine, 255, f_config);
   utils::parse_tokens(s_affine, delims, v_affine_);
   if (v_affine_.size() < level_) {

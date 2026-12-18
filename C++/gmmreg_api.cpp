@@ -1,8 +1,10 @@
 #include "gmmreg_api.h"
 
+#include <cstring>
 #include <iostream>
 
 #include "gmmreg_factory.h"
+#include "utils/config.h"
 #include "utils/misc_utils.h"
 
 using std::cerr;
@@ -50,6 +52,12 @@ extern "C"
 int gmmreg_api(const char* input_config, const char* method) {
   char f_config[1024];
   gmmreg::utils::get_config_fullpath(input_config, f_config);
+
+  std::string config_error;
+  if (!gmmreg::ValidateConfigFile(f_config, &config_error)) {
+    cerr << "Error: " << config_error << endl;
+    return -1;
+  }
 
   char method_lower[64] = {0};
   strncpy(method_lower, method, sizeof(method_lower) - 1);

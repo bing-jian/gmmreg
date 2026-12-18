@@ -143,3 +143,9 @@ target_link_libraries(transform_utils_test
     vnl
 )
 gtest_discover_tests(transform_utils_test)
+
+# Config files (TOML via the vendored toml++ header, or INI).
+add_executable(config_test config_test.cc config.cc)
+target_include_directories(config_test PRIVATE ${CMAKE_SOURCE_DIR})
+target_link_libraries(config_test GTest::gtest_main Threads::Threads)
+gtest_discover_tests(config_test)

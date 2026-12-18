@@ -193,3 +193,20 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
+
+# Local build dirs
+C++/build*/
+
+# Registration outputs written to data/
+data/final_affine.txt
+data/final_tps.txt
+data/transformed_model.txt
+data/fish_full_final_affine.txt
+data/fish_full_final_tps.txt
+data/fish_full_transformed_model.txt
+
+# Lounge raw data (downloaded separately)
+data/lounge/LoungeRGBDImages.zip
+data/lounge/color/
+data/lounge/depth/
+data/lounge/lounge.ply

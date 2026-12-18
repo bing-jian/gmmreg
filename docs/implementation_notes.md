@@ -30,21 +30,25 @@ Stale prepared files masked bug 1 for a while: `prepare_data.py` skips existing 
 
 ## Implementation performance
 
-At large σ the repo's default k-d-tree Gauss transform is slower than the exact sum; rigid registration now picks between them per σ level (#24), which made the full-resolution dragon pair 1.39× faster (79.7 s → 57.4 s) with the same result.
+The L2 cost and its gradient are Gauss transforms: Gaussian sums over all model–scene pairs. The repo computes them three ways: the exact O(mn) sum, a k-d tree (nanoflann) that keeps pairs within the 3.03σ cutoff, and a uniform hash grid that keeps the same pairs. Rigid registration picks the hash grid or the k-d tree per σ level (#33). Before that it picked the exact sum or the k-d tree (#24).
 
 Time per cost-and-gradient evaluation, full-resolution dragon (41,841 × 34,836 points), 12 CPU cores, from `C++/bench_gauss_transform.cpp`:
 
-| σ | Exact sum | k-d tree | Pairs inside cutoff |
-| --- | --- | --- | --- |
-| 0.5 | 2.33 s | 3.37 s | 66% |
-| 0.2 | 2.20 s | 0.67 s | 13% |
-| 0.1 | 2.51 s | 0.13 s | 2% |
-| 0.05 | 2.96 s | 0.022 s | 0.3% |
+| σ | Exact sum | k-d tree | Hash grid | Pairs inside cutoff |
+| --- | --- | --- | --- | --- |
+| 0.5 | 2.1 s | 3.05 s | 1.05 s | 66% |
+| 0.2 | 2.1 s | 0.65 s | 0.45 s | 13% |
+| 0.1 | 2.1 s | 115 ms | 118 ms | 2% |
+| 0.05 | 2.3 s | 24 ms | 22 ms | 0.3% |
+| 0.02 | 2.3 s | 3 ms | 2–8 ms | 0.02% |
 
-- The crossover is near 45% of pairs inside the cutoff; the switch uses the exact sum above 40%, decided once per σ level so L-BFGS sees one smooth cost.
-- End to end, L-BFGS needed 21 evaluations at σ = 0.5 and 12 at σ = 0.2; the saving at σ = 0.5 accounts for the whole speedup.
-- On the downsampled clouds (about 1.5k points) each evaluation takes 5–8 ms, so speed is not an issue there.
-- TPS/GRBF keep the k-d tree: switching moved their iteration-capped regression outputs without a speed gain on the small test sets.
+- **Why the grid wins at large σ.** Its cells are at least as wide as the cutoff and points are sorted by cell, so a query scans a few contiguous runs of memory with no tree traversal. When most candidates are inside the cutoff, that beats both the k-d tree's traversal and the exact sum's evaluation of every pair. At small σ the k-d tree prunes better.
+- **The switch.** `UseHashGrid` picks the grid above 1% of pairs inside the cutoff, decided once per σ level so L-BFGS sees one smooth cost. The grid and the k-d tree compute the same sum, up to summation order.
+- **End to end** (full-resolution dragon, 0° vs 24°): 79.7 s with the k-d tree alone; 57.4 s with the exact/k-d switch (#24), measured before #26 changed the evaluation counts; 59–65 s on master before #33, and 30–31 s with the hash grid. The rotation error (0.40°) and evaluation counts (24 at σ = 0.5, 11 at σ = 0.2) are the same with and without the grid.
+- **Accuracy.** In the dragon experiment the grid gives the same success counts as the exact/k-d switch in every row.
+- **Small clouds.** On the downsampled clouds (about 1.5k points) each evaluation takes a few milliseconds, so speed is not an issue there.
+- **TPS/GRBF** keep the k-d tree: switching them moved their iteration-capped regression outputs without a speed gain on the small test sets.
+- **nanoflann** was upgraded from 1.3.0 to 1.14.0 (#32), with identical results and no measurable speed change.
 
 ## Deterministic Gauss transform sums
 
@@ -62,6 +66,6 @@ The TPS fish regression test (`TpsL2FishTest.OutputMatchesExpected`) failed occa
 ## Sources
 
 - Paper preprint: [`gmmreg_PAMI_preprint.pdf`](../gmmreg_PAMI_preprint.pdf), Table 2 and Section 6.1.2
-- Pull requests in this repository: #24 (exact/k-d tree switch for rigid registration), #25 (dragon ground-truth poses), #26 (rigid normalization and output matrix)
+- Pull requests in this repository: #24 (exact/k-d tree switch for rigid registration), #25 (dragon ground-truth poses), #26 (rigid normalization and output matrix), #32 (nanoflann 1.14.0 and the hash grid benchmark), #33 (hash grid for rigid registration)
 - Benchmark: [`C++/bench_gauss_transform.cpp`](../C++/bench_gauss_transform.cpp)
 - Dragon pipeline: [`expts/dragon/`](../expts/dragon/)

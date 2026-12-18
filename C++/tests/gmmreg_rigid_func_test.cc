@@ -175,7 +175,7 @@ TEST_F(RigidFunc2DTest, MatchesNumericalGradient) {
     EXPECT_NEAR(ag[i], ng[i], 1e-4) << "gradient mismatch at index " << i;
 }
 
-// ── Exact vs kd-tree switch ──────────────────────────────────────────────────
+// ── Hash grid vs k-d tree switch ──────────────────────────────────────────────────
 
 namespace {
 
@@ -193,10 +193,10 @@ vnl_matrix<double> MakeCloud2D(int n, unsigned seed) {
 
 }  // namespace
 
-// f() picks the exact sum at a large scale and the kd-tree sum at a small
-// one, re-deciding after each SetScale; both give the same cost (up to the
-// kd-tree cutoff error).
-TEST(RigidFuncExactSwitch, PicksSumPerScaleAndCostsAgree) {
+// f() picks the hash grid at a large scale and the k-d tree at a small one,
+// re-deciding after each SetScale. Both compute the same cutoff sum (up to
+// summation order), within the cutoff error of the exact sum.
+TEST(RigidFuncGridSwitch, PicksSumPerScaleAndCostsAgree) {
   const vnl_matrix<double> model = MakeCloud2D(200, 3);
   const vnl_matrix<double> scene = MakeCloud2D(180, 5);
   gmmreg::RigidRegistration reg;
@@ -209,10 +209,10 @@ TEST(RigidFuncExactSwitch, PicksSumPerScaleAndCostsAgree) {
   auto tree = std::make_unique<gmmreg::NanoflannTree<double>>(scene);
   tree->tree.buildIndex();
 
-  for (double scale : {0.5, 0.02, 0.5}) {
-    const bool expect_exact =
-        gmmreg::UseExactGaussTransform(model, scene, scale);
-    EXPECT_EQ(expect_exact, scale > 0.1) << "scale=" << scale;
+  // At 0.01 about 0.3% of pairs are within the cutoff: below the threshold.
+  for (double scale : {0.5, 0.01, 0.5}) {
+    EXPECT_EQ(gmmreg::UseHashGrid(model, scene, scale), scale > 0.1)
+        << "scale=" << scale;
 
     vnl_matrix<double> g_exact(200, 2, 0.0), g_kd(200, 2, 0.0);
     const double exact = gmmreg::GaussTransform(model, scene, scale, g_exact);
@@ -221,7 +221,7 @@ TEST(RigidFuncExactSwitch, PicksSumPerScaleAndCostsAgree) {
     func.SetScale(scale);
     const double val = func.f(identity);
     // RigidFunc::Eval negates the Gauss cross-term.
-    EXPECT_NEAR(val, expect_exact ? -exact : -kd, 1e-12) << "scale=" << scale;
+    EXPECT_NEAR(val, -kd, 1e-12 * std::abs(kd)) << "scale=" << scale;
     EXPECT_NEAR(val, -exact, gmmreg::DEFAULT_EPSILON) << "scale=" << scale;
   }
 }

@@ -149,3 +149,15 @@ add_executable(config_test config_test.cc config.cc)
 target_include_directories(config_test PRIVATE ${CMAKE_SOURCE_DIR})
 target_link_libraries(config_test GTest::gtest_main Threads::Threads)
 gtest_discover_tests(config_test)
+
+add_executable(hash_grid_test hash_grid_test.cc)
+target_include_directories(hash_grid_test PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${VXL_VNL_INCLUDE_DIR}
+)
+target_link_libraries(hash_grid_test
+    GTest::gtest_main
+    Threads::Threads
+    vnl
+)
+gtest_discover_tests(hash_grid_test)

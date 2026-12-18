@@ -98,6 +98,69 @@ TEST(FastGaussTransform, GradientNumericalCheck) {
     }
 }
 
+// ── Exact vs kd-tree switch ──────────────────────────────────────────────────
+
+// Deterministic pseudo-random points in the unit cube (LCG; no <random> state).
+vnl_matrix<double> MakeCloud(int n, int dim, unsigned seed) {
+    vnl_matrix<double> pts(n, dim);
+    unsigned s = seed;
+    for (int i = 0; i < n; ++i)
+        for (int d = 0; d < dim; ++d) {
+            s = s * 1664525u + 1013904223u;
+            pts(i, d) = (s >> 8) / double(1u << 24);
+        }
+    return pts;
+}
+
+TEST(EstimatePairFractionWithinCutoff, LargeScaleIsOne) {
+    vnl_matrix<double> A = MakeCloud(50, 3, 1), B = MakeCloud(40, 3, 2);
+    EXPECT_DOUBLE_EQ(EstimatePairFractionWithinCutoff(A, B, 10.0), 1.0);
+}
+
+TEST(EstimatePairFractionWithinCutoff, DistantSetsIsZero) {
+    vnl_matrix<double> A = MakeCloud(50, 3, 1), B = MakeCloud(40, 3, 2);
+    B += 100.0;
+    EXPECT_DOUBLE_EQ(EstimatePairFractionWithinCutoff(A, B, 0.1), 0.0);
+}
+
+TEST(EstimatePairFractionWithinCutoff, EmptyInputIsZero) {
+    vnl_matrix<double> A(0, 3), B = MakeCloud(10, 3, 2);
+    EXPECT_DOUBLE_EQ(EstimatePairFractionWithinCutoff(A, B, 1.0), 0.0);
+}
+
+TEST(EstimatePairFractionWithinCutoff, DecreasesWithScale) {
+    vnl_matrix<double> A = MakeCloud(300, 3, 1), B = MakeCloud(300, 3, 2);
+    double prev = 1.0;
+    for (double scale : {0.5, 0.2, 0.1, 0.05}) {
+        double f = EstimatePairFractionWithinCutoff(A, B, scale);
+        EXPECT_LE(f, prev) << "scale=" << scale;
+        prev = f;
+    }
+}
+
+TEST(UseExactGaussTransform, LargeScaleExactSmallScaleKdTree) {
+    vnl_matrix<double> A = MakeCloud(300, 3, 1), B = MakeCloud(300, 3, 2);
+    EXPECT_TRUE(UseExactGaussTransform(A, B, 0.5));
+    EXPECT_FALSE(UseExactGaussTransform(A, B, 0.02));
+}
+
+// Both sums must give the same cost whichever the switch picks: each pair the
+// kd-tree drops contributes less than DEFAULT_EPSILON, so the averaged costs
+// differ by at most DEFAULT_EPSILON.
+TEST(UseExactGaussTransform, ExactAndKdTreeGiveSameCost) {
+    vnl_matrix<double> A = MakeCloud(400, 3, 7), B = MakeCloud(350, 3, 11);
+    auto tree = MakeTree(B);
+    for (double scale : {0.5, 0.2, 0.1, 0.05, 0.02}) {
+        vnl_matrix<double> g_exact(400, 3, 0.0), g_kd(400, 3, 0.0);
+        double exact = GaussTransform(A, B, scale, g_exact);
+        double kd = FastGaussTransform(*tree, A, scale, g_kd);
+        EXPECT_NEAR(exact, kd, DEFAULT_EPSILON) << "scale=" << scale;
+        EXPECT_LT((g_exact - g_kd).absolute_value_max(),
+                  1e-2 * g_exact.absolute_value_max() + 1e-12)
+            << "scale=" << scale;
+    }
+}
+
 // ── FastNeighborSearch ───────────────────────────────────────────────────────
 
 // Large scale: every point finds all others, yielding m*m edges

@@ -1,4 +1,5 @@
 #include <cmath>
+#include <memory>
 
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
@@ -172,4 +173,55 @@ TEST_F(RigidFunc2DTest, MatchesNumericalGradient) {
 
   for (int i = 0; i < 3; ++i)
     EXPECT_NEAR(ag[i], ng[i], 1e-4) << "gradient mismatch at index " << i;
+}
+
+// ── Exact vs kd-tree switch ──────────────────────────────────────────────────
+
+namespace {
+
+// Deterministic pseudo-random points in the unit square.
+vnl_matrix<double> MakeCloud2D(int n, unsigned seed) {
+  vnl_matrix<double> pts(n, 2);
+  unsigned s = seed;
+  for (int i = 0; i < n; ++i)
+    for (int d = 0; d < 2; ++d) {
+      s = s * 1664525u + 1013904223u;
+      pts(i, d) = (s >> 8) / double(1u << 24);
+    }
+  return pts;
+}
+
+}  // namespace
+
+// f() picks the exact sum at a large scale and the kd-tree sum at a small
+// one, re-deciding after each SetScale; both give the same cost (up to the
+// kd-tree cutoff error).
+TEST(RigidFuncExactSwitch, PicksSumPerScaleAndCostsAgree) {
+  const vnl_matrix<double> model = MakeCloud2D(200, 3);
+  const vnl_matrix<double> scene = MakeCloud2D(180, 5);
+  gmmreg::RigidRegistration reg;
+  ASSERT_EQ(reg.SetModelAndScene(model, scene), 0);
+  reg.BuildTrees();
+  gmmreg::RigidFunc func;
+  func.SetBase(&reg);
+  const vnl_vector<double> identity(3, 0.0);
+
+  auto tree = std::make_unique<gmmreg::NanoflannTree<double>>(scene);
+  tree->tree.buildIndex();
+
+  for (double scale : {0.5, 0.02, 0.5}) {
+    const bool expect_exact =
+        gmmreg::UseExactGaussTransform(model, scene, scale);
+    EXPECT_EQ(expect_exact, scale > 0.1) << "scale=" << scale;
+
+    vnl_matrix<double> g_exact(200, 2, 0.0), g_kd(200, 2, 0.0);
+    const double exact = gmmreg::GaussTransform(model, scene, scale, g_exact);
+    const double kd = gmmreg::FastGaussTransform(*tree, model, scale, g_kd);
+
+    func.SetScale(scale);
+    const double val = func.f(identity);
+    // RigidFunc::Eval negates the Gauss cross-term.
+    EXPECT_NEAR(val, expect_exact ? -exact : -kd, 1e-12) << "scale=" << scale;
+    EXPECT_NEAR(val, -exact, gmmreg::DEFAULT_EPSILON) << "scale=" << scale;
+  }
 }

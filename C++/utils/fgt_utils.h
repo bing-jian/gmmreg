@@ -9,6 +9,11 @@
 #include <algorithm>
 
 #include "gauss_transform.h"
+// Trees are built single-threaded (queries run under OpenMP), so nanoflann's
+// std::async build path is not needed.
+#ifndef NANOFLANN_NO_THREADS
+#define NANOFLANN_NO_THREADS
+#endif
 #include "nanoflann.hpp"
 
 using namespace nanoflann;
@@ -77,12 +82,21 @@ using MyKdTree =
     KDTreeSingleIndexAdaptor<L2_Simple_Adaptor<T, MatrixAdaptor<T>>,
                              MatrixAdaptor<T>>;
 
+/// Result list of MyKdTree<T>::radiusSearch: (index, squared distance) pairs.
+template <typename T>
+using NeighborList =
+    std::vector<nanoflann::ResultItem<typename MyKdTree<T>::IndexType, T>>;
+
 template <typename T>
 struct NanoflannTree {
   NanoflannTree(const PointCloud<T>& source)
       : matrix_adaptor({source}),
+        // Callers build the index with tree.buildIndex(), as nanoflann 1.3
+        // required; skip the constructor's build so it is not done twice.
         tree(int(source.cols()), matrix_adaptor,
-             KDTreeSingleIndexAdaptorParams(10 /* max leaf */)) {}
+             KDTreeSingleIndexAdaptorParams(
+                 10 /* max leaf */,
+                 KDTreeSingleIndexAdaptorFlags::SkipInitialBuildIndex)) {}
 
   NanoflannTree(const NanoflannTree&) = delete;
   NanoflannTree& operator=(const NanoflannTree&) = delete;
@@ -115,7 +129,7 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   T h2 = scale * scale;
   T inv_h2 = 1.0 / h2;
 
-  nanoflann::SearchParams params;
+  nanoflann::SearchParameters params;
   params.sorted = false;
 
   // Per-row sums added in index order: deterministic for any thread count
@@ -123,7 +137,7 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   std::vector<T> row_sum(m, T(0));
   #pragma omp parallel for
   for (int j = 0; j < m; ++j) {
-    std::vector<std::pair<size_t, T>> indices_distances;
+    NeighborList<T> indices_distances;
     indices_distances.reserve(unsigned(n));
 
     size_t nfound =
@@ -214,12 +228,12 @@ template <typename T>
   T cutoff_radius = scale * DEFAULT_EPSILON_COEFF;
   T r2 = cutoff_radius * cutoff_radius;
 
-  nanoflann::SearchParams params;
+  nanoflann::SearchParameters params;
   params.sorted = false;
 
   #pragma omp for
   for (int j = 0; j < m; ++j) {
-    std::vector<std::pair<size_t, T>> indices_distances;
+    NeighborList<T> indices_distances;
     indices_distances.reserve(unsigned(n));
 
     size_t nfound =

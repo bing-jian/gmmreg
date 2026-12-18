@@ -54,13 +54,13 @@ T FastGaussTransformReuse(const NanoflannTree<T>& tree, const vnl_matrix<T>& mov
   int n = tree.matrix_adaptor.derived().rows();
   T cutoff = scale * DEFAULT_EPSILON_COEFF, r2 = cutoff * cutoff;
   T inv_h2 = 1.0 / (scale * scale);
-  nanoflann::SearchParams params;
+  nanoflann::SearchParameters params;
   params.sorted = false;
   T cross = 0;
   long pairs = 0;
 #pragma omp parallel reduction(+ : cross, pairs)
   {
-    std::vector<std::pair<size_t, T>> nb;
+    NeighborList<T> nb;
 #pragma omp for
     for (int j = 0; j < m; ++j) {
       nb.clear();

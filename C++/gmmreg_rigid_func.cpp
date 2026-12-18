@@ -19,14 +19,14 @@ double RigidFunc::Eval(const double& f, vnl_matrix<double>* g) {
 double RigidFunc::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
 #ifdef USE_KDTREE
-  if (use_exact_ < 0) {
-    use_exact_ =
-        UseExactGaussTransform(base_->transformed_model_, base_->scene_, scale_);
+  if (use_grid_ < 0) {
+    use_grid_ = UseHashGrid(base_->transformed_model_, base_->scene_, scale_) &&
+                grid_.Build(base_->scene_, scale_ * DEFAULT_EPSILON_COEFF);
   }
   double energy =
-      use_exact_
-          ? GaussTransform(base_->transformed_model_, base_->scene_, scale_,
-                           gradient_)
+      use_grid_
+          ? grid_.CutoffGaussTransform(base_->transformed_model_, scale_,
+                                       gradient_)
           : FastGaussTransform(*(base_->scene_tree_.get()),
                                base_->transformed_model_, scale_, gradient_);
 #else

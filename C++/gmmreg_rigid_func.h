@@ -3,6 +3,7 @@
 
 #include <vnl/vnl_cost_function.h>
 #include "gmmreg_base.h"
+#include "utils/hash_grid.h"
 
 namespace gmmreg {
 
@@ -18,7 +19,7 @@ class RigidFunc : public vnl_cost_function {
 
   inline void SetScale(const double scale) {
     this->scale_ = scale;
-    this->use_exact_ = -1;  // re-decide exact vs kd-tree at the next f()
+    this->use_grid_ = -1;  // re-decide hash grid vs k-d tree at the next f()
   }
   inline double GetScale() const { return this->scale_; }
 
@@ -41,8 +42,10 @@ class RigidFunc : public vnl_cost_function {
  private:
   double scale_;
   int m_, d_;
-  // -1: undecided; 0: kd-tree sum; 1: exact sum. Fixed per scale level.
-  int use_exact_ = -1;
+  // -1: undecided; 0: k-d tree sum; 1: hash grid sum. Fixed per scale level;
+  // grid_ is built on the scene when the grid is chosen.
+  int use_grid_ = -1;
+  HashGrid<double> grid_;
 };
 
 }  // namespace gmmreg

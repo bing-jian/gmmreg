@@ -25,12 +25,6 @@ const double DEFAULT_EPSILON = 1e-4;
 const double DEFAULT_EPSILON_COEFF = 3.034854258770293;
 // std::sqrt(std::log(1.0 / DEFAULT_EPSILON))
 
-/// Above this fraction of (moving, fixed) pairs within the cutoff radius, the
-/// kd-tree search costs more than it saves and the exact O(mn) sum is faster.
-/// bench_gauss_transform on the dragon scans measured the crossover at ~0.45
-/// (the kd-tree costs ~2.2x more per visited pair than the exact loop).
-const double DEFAULT_EXACT_PAIR_FRACTION = 0.4;
-
 template <typename T>
 using PointCloud = vnl_matrix<T>;
 
@@ -165,7 +159,7 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
 }
 
 // Estimates the fraction of (moving, fixed) pairs whose distance is within the
-// FastGaussTransform cutoff radius, by brute-force counting for up to
+// FastGaussTransform cutoff radius (see UseHashGrid in hash_grid.h), by brute-force counting for up to
 // `max_samples` evenly spaced moving points. Costs O(max_samples * n).
 template <typename T>
 double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving,
@@ -191,17 +185,6 @@ double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving,
     }
   }
   return double(count) / (double(samples) * n);
-}
-
-// Returns true when the exact GaussTransform is expected to be faster than
-// the kd-tree FastGaussTransform at this scale. Callers should decide once
-// per scale level, not per evaluation: the two sums differ by up to
-// DEFAULT_EPSILON, and switching mid-optimization would make the cost jump.
-template <typename T>
-bool UseExactGaussTransform(const vnl_matrix<T>& moving,
-                            const vnl_matrix<T>& fixed, T scale,
-                            double threshold = DEFAULT_EXACT_PAIR_FRACTION) {
-  return EstimatePairFractionWithinCutoff(moving, fixed, scale) > threshold;
 }
 
 // Finds all pairs (j, i) of points of `moving` within the k-d tree cutoff,

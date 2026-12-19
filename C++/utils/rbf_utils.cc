@@ -1,6 +1,10 @@
 #include "rbf_utils.h"
 
+#include <cmath>
+#include <type_traits>
+
 #include "macros.h"
+#include "vnl_eigen.h"
 
 namespace gmmreg {
 
@@ -9,7 +13,6 @@ void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim,
                             T scale, T* dist) {
   scale = -2.0 * SQR(scale);
   int k = 0;
-#pragma omp for
   for (int i = 0; i < m; ++i) {
     for (int j = 0; j < n; ++j) {
       T dist_ij = 0;
@@ -22,59 +25,70 @@ void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim,
   }
 }
 
-// TODO: add one more version when the model is same as ctrl_pts
+namespace internal {
+
+// Squared distance between row i of A and row j of B, summed in coordinate
+// order.
+template <typename DerivedA, typename DerivedB>
+typename DerivedA::Scalar SquaredDistance(const Eigen::MatrixBase<DerivedA>& A,
+                                          int i,
+                                          const Eigen::MatrixBase<DerivedB>& B,
+                                          int j) {
+  typename DerivedA::Scalar r = 0;
+  for (int k = 0; k < A.cols(); ++k) {
+    r += SQR(A(i, k) - B(j, k));
+  }
+  return r;
+}
+
+// The TPS radial basis function of the squared distance r2 in dimension d.
+template <typename T>
+T TpsBasis(T r2, int d) {
+  if (d == 2) {
+    return r2 > T(1e-6) ? r2 * std::log(r2) / 2 : T(0);
+  }
+  if (d == 3) {
+    return -std::sqrt(r2);
+  }
+  return T(0);
+}
+
+}  // namespace internal
+
 // reference:  Landmark-based Image Analysis, Karl Rohr, p195
+template <typename DerivedM, typename DerivedC>
+void ComputeTPSKernel(const Eigen::MatrixBase<DerivedM>& model,
+                      const Eigen::MatrixBase<DerivedC>& ctrl_pts,
+                      DenseMatrix<typename DerivedM::Scalar>& U,
+                      DenseMatrix<typename DerivedM::Scalar>& K) {
+  static_assert(std::is_same<typename DerivedM::Scalar,
+                             typename DerivedC::Scalar>::value,
+                "model and ctrl_pts must have the same scalar type");
+  const int m = model.rows();
+  const int n = ctrl_pts.rows();
+  const int d = ctrl_pts.cols();
+  U.setZero(m, n);
+  K.setZero(n, n);
+  for (int j = 0; j < n; ++j) {
+    for (int i = 0; i < m; ++i) {
+      U(i, j) = internal::TpsBasis(internal::SquaredDistance(model, i, ctrl_pts, j), d);
+    }
+  }
+  for (int j = 0; j < n; ++j) {
+    for (int i = 0; i < j; ++i) {
+      K(i, j) = K(j, i) =
+          internal::TpsBasis(internal::SquaredDistance(ctrl_pts, i, ctrl_pts, j), d);
+    }
+  }
+}
+
 template <typename T>
 void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
                       vnl_matrix<T>& U, vnl_matrix<T>& K) {
-  int m = model.rows();
-  int n = ctrl_pts.rows();
-  int d = ctrl_pts.cols();
-  // asssert(model.cols()==d==(2|3));
-  K.set_size(n, n);
-  K.fill(0);
-  U.set_size(m, n);
-  U.fill(0);
-  T eps = 1e-006;
-
-#pragma omp for
-  for (int i = 0; i < m; ++i) {
-    for (int j = 0; j < n; ++j) {
-      vnl_vector<T> v_ij = model.get_row(i) - ctrl_pts.get_row(j);
-      if (d == 2) {
-        T r = v_ij.squared_magnitude();
-        if (r > eps) {
-          U(i, j) = r * log(r) / 2;
-        }
-      } else if (d == 3) {
-        T r = v_ij.two_norm();
-        U(i, j) = -r;
-      }
-    }
-  }
-
-#pragma omp for
-  for (int i = 0; i < n; ++i) {
-    for (int j = i + 1; j < n; ++j) {
-      vnl_vector<T> v_ij = ctrl_pts.get_row(i) - ctrl_pts.get_row(j);
-      if (d == 2) {
-        T r = v_ij.squared_magnitude();
-        if (r > eps) {
-          K(i, j) = r * log(r) / 2;
-        }
-      } else if (d == 3) {
-        T r = v_ij.two_norm();
-        K(i, j) = -r;
-      }
-    }
-  }
-
-#pragma omp for
-  for (int i = 0; i < n; ++i) {
-    for (int j = 0; j < i; ++j) {
-      K(i, j) = K(j, i);
-    }
-  }
+  DenseMatrix<T> u, k;
+  ComputeTPSKernel(AsEigen(model), AsEigen(ctrl_pts), u, k);
+  CopyToVnl(u, U);
+  CopyToVnl(k, K);
 }
 
 /*
@@ -87,28 +101,40 @@ void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
    G=G/k;
    G=exp(G);
    */
+template <typename DerivedM, typename DerivedC>
+void ComputeGaussianKernel(const Eigen::MatrixBase<DerivedM>& model,
+                           const Eigen::MatrixBase<DerivedC>& ctrl_pts,
+                           DenseMatrix<typename DerivedM::Scalar>& G,
+                           DenseMatrix<typename DerivedM::Scalar>& K,
+                           typename DerivedM::Scalar beta) {
+  using T = typename DerivedM::Scalar;
+  static_assert(std::is_same<T, typename DerivedC::Scalar>::value,
+                "model and ctrl_pts must have the same scalar type");
+  const ContiguousRows<DerivedM> x(model);
+  const ContiguousRows<DerivedC> y(ctrl_pts);
+  const int m = x.rows(), n = y.rows(), d = y.cols();
+
+  PointSet<T> rows(m, n);  // GaussianAffinityMatrix writes row by row
+  GaussianAffinityMatrix(x.data(), y.data(), m, n, d, beta, rows.data());
+  G = rows;
+
+  if (m == n && model.cols() == ctrl_pts.cols() && model == ctrl_pts) {
+    K = G;
+  } else {
+    rows.resize(n, n);
+    GaussianAffinityMatrix(y.data(), y.data(), n, n, d, beta, rows.data());
+    K = rows;
+  }
+}
+
 template <typename T>
 void ComputeGaussianKernel(const vnl_matrix<T>& model,
                            const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& G,
-                           vnl_matrix<T>& K, T lambda) {
-  int m, n, d;
-  m = model.rows();
-  n = ctrl_pts.rows();
-  d = ctrl_pts.cols();
-  // asssert(model.cols()==d);
-  // assert(lambda>0);
-
-  G.set_size(m, n);
-  GaussianAffinityMatrix(model.data_block(), ctrl_pts.data_block(), m, n, d,
-                         lambda, G.data_block());
-
-  if (model == ctrl_pts) {
-    K = G;
-  } else {
-    K.set_size(n, n);
-    GaussianAffinityMatrix(ctrl_pts.data_block(), ctrl_pts.data_block(), n, n,
-                           d, lambda, K.data_block());
-  }
+                           vnl_matrix<T>& K, T beta) {
+  DenseMatrix<T> g, k;
+  ComputeGaussianKernel(AsEigen(model), AsEigen(ctrl_pts), g, k, beta);
+  CopyToVnl(g, G);
+  CopyToVnl(k, K);
 }
 
 }  // namespace gmmreg

@@ -82,7 +82,9 @@ For a growing list of recent work on point set registration/matching, please ref
 
 To build the execuatables from the source code, please use [CMake](http://www.cmake.org/). Please note that
 the current C++ implementation depends on [vxl/vnl](http://vxl.sourceforge.net/) 
-for doing matrix computation and numerical optimization.
+for doing matrix computation and numerical optimization. It is moving to the header-only
+[Eigen](https://eigen.tuxfamily.org/) library: CMake uses an installed Eigen 3.4 or newer,
+or downloads one.
 
 * Run registration using the executable and a configuration file
 

@@ -59,6 +59,16 @@ The TPS fish regression test (`TpsL2FishTest.OutputMatchesExpected`) failed occa
 - **Test.** `GaussTransform.CostIndependentOfThreadCount` requires identical costs and gradients for 1, 2, 3 and 8 threads; it fails on the old code.
 - The new TPS output is within 11% of the golden file's tolerances, so the golden file is unchanged.
 
+## Moving from vnl to Eigen
+
+The C++ code is moving from VXL's vnl to [Eigen](https://eigen.tuxfamily.org/), one piece at a time, with vnl kept at the edges until every caller has moved. VXL has to be built from source, which is why the code only builds in the Docker image; Eigen is header-only. CMake uses an installed Eigen 3.4 or newer if it finds one and otherwise downloads Eigen 3.4.1, checked against its SHA-256.
+
+- **Done so far.** The TPS and Gaussian kernel construction (`utils/rbf_utils`) and the exact Gauss transform (`utils/gauss_transform`) take Eigen matrices; their vnl versions now wrap the Eigen ones. Point sets use a row-major type (`PointSet`), so Eigen can view vnl storage without copying (`utils/vnl_eigen.h`, to be deleted with vnl).
+- **Same results.** The 21 registration runs of the test configs (fish full, fish partial and face, 7 methods each) give byte-identical outputs before and after.
+- **Single-threaded Eigen.** Eigen's OpenMP matrix product blocks its work differently with one thread than with several, so its results change in the last bits with `OMP_NUM_THREADS` (checked: identical hashes for 2 to 12 threads, different for 1). The build defines `EIGEN_DONT_PARALLELIZE` to keep results independent of the thread count, as in [the section below](#deterministic-gauss-transform-sums); gmmreg parallelizes its own loops instead.
+- **Speed.** Building the TPS kernels is 4–11× faster (98×25 to 10000×500 points, 2D and 3D), mainly because the vnl code allocated a vector for every pair; this is a one-time setup cost. Measured with a prototype, Eigen's single-threaded matrix products are about 1.3× faster than vnl's at the sizes TPS and GRBF use, its QR 4–13× faster, and an Eigen-expression Gauss transform no faster than the existing loop, which is kept. Eigen 3.4.1 and 5.0.1 performed the same.
+- **Next.** The TPS, GRBF and CPD bases and their products, then the cost functions and the optimizer (vnl's L-BFGS to [LBFGS++](https://github.com/yixuan/LBFGSpp)). Those steps change the order of floating-point sums, so outputs will move in their last bits and need checking against the golden tolerances.
+
 ## Open issues
 
 - **`final_rigid` stays in normalized units.** With normalization on, the raw rigid parameter vector is still written in normalized coordinates; only `final_rigid_matrix` (and `GetTransformMatrix()`) are converted to original coordinates. The header of `RigidRegistration` documents this.

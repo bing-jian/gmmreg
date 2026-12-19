@@ -102,7 +102,7 @@ TEST(FastGaussTransform, GradientNumericalCheck) {
     }
 }
 
-// ── Exact vs kd-tree switch ──────────────────────────────────────────────────
+// ── Pair fraction and cutoff error ──────────────────────────────────────────────────
 
 // Deterministic pseudo-random points in the unit cube (LCG; no <random> state).
 vnl_matrix<double> MakeCloud(int n, int dim, unsigned seed) {
@@ -142,16 +142,10 @@ TEST(EstimatePairFractionWithinCutoff, DecreasesWithScale) {
     }
 }
 
-TEST(UseExactGaussTransform, LargeScaleExactSmallScaleKdTree) {
-    vnl_matrix<double> A = MakeCloud(300, 3, 1), B = MakeCloud(300, 3, 2);
-    EXPECT_TRUE(UseExactGaussTransform(A, B, 0.5));
-    EXPECT_FALSE(UseExactGaussTransform(A, B, 0.02));
-}
-
-// Both sums must give the same cost whichever the switch picks: each pair the
+// The cutoff sum stays within DEFAULT_EPSILON of the exact one: each pair the
 // kd-tree drops contributes less than DEFAULT_EPSILON, so the averaged costs
 // differ by at most DEFAULT_EPSILON.
-TEST(UseExactGaussTransform, ExactAndKdTreeGiveSameCost) {
+TEST(FastGaussTransform, MatchesExactWithinEpsilon) {
     vnl_matrix<double> A = MakeCloud(400, 3, 7), B = MakeCloud(350, 3, 11);
     auto tree = MakeTree(B);
     for (double scale : {0.5, 0.2, 0.1, 0.05, 0.02}) {

@@ -36,7 +36,7 @@ which gives `data/lounge/lounge_trajectory.log` and `data/lounge/depth/000001.pn
 
 ## Running with Docker (recommended)
 
-First build the C++ code into `C++/build/`, as described in the top-level [README](../README.md#with-docker-recommended) (`make compile` also works). Then, from the repository root:
+First build the C++ code into `C++/build/`, as described in [`docs/building.md`](../docs/building.md#with-docker-recommended) (`make compile` also works). Then, from the repository root:
 
 ```bash
 make run-dragon
@@ -55,7 +55,7 @@ make run-dragon DATA_DIR=/path/to/data
 
 ## Running locally
 
-Build the C++ code (see the top-level [README](../README.md#how-to-build-and-test-the-c-code)), then install the Python packages:
+Build the C++ code (see [`docs/building.md`](../docs/building.md)), then install the Python packages:
 
 ```bash
 pip install -r expts/requirements.txt
@@ -88,7 +88,7 @@ Each step's results go to `results/step_N/`: one `transform_*.txt` per pair, `su
 
 ## Experiment 2 — Stanford lounge
 
-`lounge/run.sh` converts each depth image to a point cloud (0.065 voxel grid), registers each frame with the frame 5 later, and prints `results/results.json`. Per-pair transforms and `summary.csv` are written next to it. Registration uses `expts/lounge.ini`. Results of an earlier run are shown in the top-level [README](../README.md).
+`lounge/run.sh` converts each depth image to a point cloud (0.065 voxel grid), registers each frame with the frame 5 later, and prints `results/results.json`. Per-pair transforms and `summary.csv` are written next to it. Registration uses `expts/lounge.ini`. Results of an earlier run are in [`docs/lounge_results.md`](../docs/lounge_results.md).
 
 ## Older scripts
 

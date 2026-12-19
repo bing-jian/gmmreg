@@ -76,122 +76,42 @@ Please see Fig 3. in [Jian&Vemuri PAMI'11](https://github.com/bing-jian/gmmreg/b
 
 For a growing list of recent work on point set registration/matching, please refer to [this actively maintained github repo](https://github.com/gwang-cv/Point-Set-Matching-Registration-Material).
 
-## How to build and test the C++ code
+## Quick start
 
-The C++ code needs CMake 3.10 or newer, a C++17 compiler with OpenMP, [GoogleTest](https://github.com/google/googletest) for the unit tests, and the vnl libraries of [VXL](https://vxl.github.io/) for matrix computation and numerical optimization. VXL is not packaged by the common Linux distributions, so it has to be built from source. Docker avoids that step.
-
-### With Docker (recommended)
-
-The `gmmreg-builder` image (built from [`Dockerfile.builder`](Dockerfile.builder): Ubuntu 24.04, the toolchain and a VXL build) has everything, and CI builds and tests with it. From the repository root:
+The C++ code needs [VXL](https://vxl.github.io/), which has to be built from source; the `gmmreg-builder` Docker image, which CI uses, has it. From the repository root, build and run the tests:
 
 ```bash
-docker run --rm -v "$PWD/C++:/workspace/C++" ghcr.io/bing-jian/gmmreg-builder:latest \
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
+  ghcr.io/bing-jian/gmmreg-builder:latest \
   bash -c "cmake -B build -S . -DCMAKE_BUILD_TYPE=Release &&
            cmake --build build --parallel \$(nproc) &&
            ctest --test-dir build --output-on-failure"
 ```
 
-The executables land in `C++/build/`, owned by root because the container runs as root. `make test` and `make compile` run the same steps, but first rebuild the image locally from `Dockerfile.builder`, which compiles VXL and takes several minutes the first time.
-
-### Without Docker
-
-On Ubuntu 24.04 (other Linux systems need the equivalent packages), build VXL once, then point CMake at it with `VXL_DIR`:
+then register the fish example with a thin-plate spline, also in the container:
 
 ```bash
-sudo apt-get install -y build-essential cmake git libgtest-dev
-
-git clone --depth 1 https://github.com/vxl/vxl.git
-cmake -S vxl -B vxl-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-      -DBUILD_TESTING=OFF -DVXL_BUILD_EXAMPLES=OFF
-cmake --build vxl-build --parallel $(nproc)
-
-git clone https://github.com/bing-jian/gmmreg.git
-cd gmmreg/C++
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVXL_DIR=$PWD/../../vxl-build
-cmake --build build --parallel $(nproc)
-ctest --test-dir build --output-on-failure
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
+  -w /workspace/C++/testdata ghcr.io/bing-jian/gmmreg-builder:latest \
+  ../build/gmmreg_demo ./fish_full.toml tps_l2
 ```
 
-### Running a registration
+The transformed fish is written to `C++/testdata/transformed_model.txt`. The executables in `C++/build/` need glibc 2.38 or newer (Ubuntu 24.04 or later) to run outside the container.
 
-The executable `gmmreg_demo` takes a configuration file and a method name: `rigid`, `tps_l2`, `tps_kc`, `grbf_l2`, `grbf_kc`, `em_tps` or `em_grbf` (case does not matter). Run it without arguments for a description of each method. From `C++/`, after building:
+[`docs/building.md`](docs/building.md) covers building without Docker, the registration methods, and the configuration files.
 
-```bash
-cd ../data
-../C++/build/gmmreg_demo ./fish_full.ini tps_l2
-../C++/build/gmmreg_demo ./face.ini tps_l2
-cd ../C++/testdata
-../build/gmmreg_demo ./fish_full.toml tps_l2
-```
+## Reproducing the experiments
 
-The transformed model is written to the file the config names (`transformed_model.txt` in these examples). Configs that set `output_json`, like those in `C++/testdata`, also get a JSON summary with the parameters and timings.
+* **Stanford dragon stand** (3D rigid; Section 6.1 and Table 2 of the [PAMI'11 paper](gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` registers every pair of scans 24°, 48°, 72° and 96° apart. The current results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md#reproducing-the-dragon-experiment).
+* **Stanford lounge** (3D rigid, RGB-D frames): `expts/lounge/run.sh` registers each frame with the frame 5 later. On 2995 pairs, an earlier version of the code had a median rotation error of 0.41° at about 60 ms per pair; see [`docs/lounge_results.md`](docs/lounge_results.md).
 
-Configuration files can be TOML (`.toml`) or INI (any other extension); both use the same sections and keys. For examples, see [`C++/testdata`](https://github.com/bing-jian/gmmreg/tree/master/C%2B%2B/testdata), which has both formats, and the INI files in [`data`](https://github.com/bing-jian/gmmreg/tree/master/data). TOML configs are checked strictly: a misspelled section or key is reported with its line number instead of being silently ignored. To convert an existing INI config, run `python3 C++/tools/ini_to_toml.py config.ini`, which writes `config.toml` and keeps the comments. For example, the `[GMMREG_OPT]` section of a TOML config:
+[`expts/README.md`](expts/README.md) explains how to get the data and run both, with Docker or locally.
 
-```toml
-[GMMREG_OPT]
-normalize = 1
-level = 4
-sigma = [0.3, 0.2, 0.1, 0.05]
-max_function_evals = [100, 200, 300, 400]
-```
+## Documentation
 
-
-### Reproducing the experiments
-
-* 3D rigid registration on the [Stanford dragon\_stand dataset](http://graphics.stanford.edu/data/3Dscanrep/) (Section 6.1 and Table 2 of the [PAMI'11 paper](https://github.com/bing-jian/gmmreg/blob/master/gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` prepares the scans, runs `C++/build/seq_rigid3d` on every pair at 24°, 48°, 72° and 96° apart, and summarizes the results. It needs Python 3 with the packages in `expts/requirements.txt`. The results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md). The older [`expts/dragon_expts.py`](expts/dragon_expts.py) script is kept for reference.
-* 3D rigid registration on depth frames of the [Stanford lounge dataset](http://qianyi.info/scenedata.html): [`expts/lounge_expts.py`](expts/lounge_expts.py). See the results below.
-
-## Results of running GMMReg-Rigid on [Stanford lounge dataset](http://qianyi.info/scenedata.html)
-
-* Example:  Registering 2nd frame (source, in red) and 12th frame (target, in green), the transformed source is in blue. 
-
-Before| Registration | After|
---|------|---------------|
- <img src="expts/lounge_before_reg.png" width="640"> |  <img src="expts/lounge_reg_sparse.png" width="640"> |  <img src="expts/lounge_after_reg_dense.png" width="640"> | 
-
-```
-Transformation estimated by gmmreg:
-[[ 0.979206  -0.0376796  0.199341  -0.174986 ]
- [ 0.0348325  0.999235   0.0177716  0.106985 ]
- [-0.199858  -0.0104585  0.979769  -0.191445 ]
- [ 0.         0.         0.         1.       ]]
-Transformation from ground truth:
-[[ 0.98046985 -0.0365099   0.19324962 -0.16860252]
- [ 0.03337988  0.99925376  0.01942979  0.10915275]
- [-0.19381476 -0.01259967  0.9809579  -0.19450066]
- [ 0.          0.          0.          1.        ]]
-('pose difference (in degrees) before alignment:', 11.379813087519903)
-('pose difference (in degrees) after alignment:', 0.37620688052421786)
-```
-
-* Test environment and setting
-    * CPU: Intel(R) Core(TM) i7-6850K CPU @ 3.60GHz
-    * OS: Ubuntu 16.04
-    * Algorithm:  GMMReg-Rigid (3D rotation parametrized using quaternion); Gauss transform approximated using k-d tree.
-    * C++: Compiled with OpenMP support and -O3 optimization flag.
-    * Point cloud downsampling: using voxel\_down\_sample(voxel\_size=0.065) from [Open3D](http://www.open3d.org/docs/tutorial/Basic/pointcloud.html#voxel-downsampling)
-    * Multi-scale configuration and optimization solver parameters are specified [here](https://github.com/bing-jian/gmmreg/blob/master/expts/lounge.ini)
-    * Note that error in rotation estimation is measured as angle discrepancy in degrees, using a formula described in http://www.boris-belousov.net/2016/12/01/quat-dist/)
-
-
-* Results on 295 pairs (every 5 frames from the first 300 frames, e.g. registering i-th and (i+5)-th for i from 1 to 295). 
-The avg pair-wise pose difference among these 295 pairs is ~4.84 degree.  
-The median angle error against the ground truth is ~0.6 degree and the median fps is ~8 with Intel i7-6850K CPU.
-
-
-Metric| Avg | Min | Max | Median |
---|------|-----|-----|------|
-Rotation angle error (in degrees)  | 0.96 | 0.07 | 9.08| 0.60 |
-Run time per pair (in milliseconds)| 120.14 | 47.09 | 413.48 | 116.62 |
-
-* Results on 2995 pairs (every 5 frames from the entire 3000 frames, e.g. registering i-th and (i+5)-th for i from 1 to 2995). 
-The avg pair-wise pose difference among these 2995 pairs is ~5.43 degree.
-The median angle error against the ground truth is ~0.4 degree and the median fps is ~16 fps with Intel i7-6850K CPU.
- 
-Metric| Avg | Min | Max | Median | 
---|------|-----|-----|------|
-Rotation angle error (in degrees)  | 0.65 | 0.01 | 19.49| 0.41 |
-Run time per pair (in milliseconds)| 76.18 | 18.27 | 508.25 | 60.06 |
-
-* Note that always downsampling to ~5000 points (instead of downsampling using a fixed voxel size) leads to less mistakes (much smaller max angle error with similar averge/median angle errors) at the cost of running longer time (about twice time as reported above).
+* [`docs/building.md`](docs/building.md): building, testing, running a registration, configuration files.
+* [`expts/README.md`](expts/README.md): the dragon and lounge experiments.
+* [`docs/implementation_notes.md`](docs/implementation_notes.md): reproducing the paper's dragon results, performance of the Gauss transform, fixes and open issues.
+* [`docs/lounge_results.md`](docs/lounge_results.md): earlier results on the lounge dataset.
+* [`docs/paper_review.md`](docs/paper_review.md): a review of the paper's theory, presentation and experiments.
+* [`docs/paper_reception.md`](docs/paper_reception.md): how the paper has been received since 2011.

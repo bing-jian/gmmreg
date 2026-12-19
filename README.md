@@ -76,17 +76,55 @@ Please see Fig 3. in [Jian&Vemuri PAMI'11](https://github.com/bing-jian/gmmreg/b
 
 For a growing list of recent work on point set registration/matching, please refer to [this actively maintained github repo](https://github.com/gwang-cv/Point-Set-Matching-Registration-Material).
 
-## How to compile and test the C++ code
+## How to build and test the C++ code
 
-* Build the C++ code using CMake
+The C++ code needs CMake 3.10 or newer, a C++17 compiler with OpenMP, [GoogleTest](https://github.com/google/googletest) for the unit tests, and the vnl libraries of [VXL](https://vxl.github.io/) for matrix computation and numerical optimization. VXL is not packaged by the common Linux distributions, so it has to be built from source. Docker avoids that step.
 
-To build the execuatables from the source code, please use [CMake](http://www.cmake.org/). Please note that
-the current C++ implementation depends on [vxl/vnl](http://vxl.sourceforge.net/) 
-for doing matrix computation and numerical optimization.
+### With Docker (recommended)
 
-* Run registration using the executable and a configuration file
+The `gmmreg-builder` image (built from [`Dockerfile.builder`](Dockerfile.builder): Ubuntu 24.04, the toolchain and a VXL build) has everything, and CI builds and tests with it. From the repository root:
 
-The executable (named "gmmreg\_demo") takes a configuration file and a tag string from command line. For more on usage, please check [this file](https://github.com/bing-jian/gmmreg/blob/master/C%2B%2B/gmmreg_api.cpp).
+```bash
+docker run --rm -v "$PWD/C++:/workspace/C++" ghcr.io/bing-jian/gmmreg-builder:latest \
+  bash -c "cmake -B build -S . -DCMAKE_BUILD_TYPE=Release &&
+           cmake --build build --parallel \$(nproc) &&
+           ctest --test-dir build --output-on-failure"
+```
+
+The executables land in `C++/build/`, owned by root because the container runs as root. `make test` and `make compile` run the same steps, but first rebuild the image locally from `Dockerfile.builder`, which compiles VXL and takes several minutes the first time.
+
+### Without Docker
+
+On Ubuntu 24.04 (other Linux systems need the equivalent packages), build VXL once, then point CMake at it with `VXL_DIR`:
+
+```bash
+sudo apt-get install -y build-essential cmake git libgtest-dev
+
+git clone --depth 1 https://github.com/vxl/vxl.git
+cmake -S vxl -B vxl-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+      -DBUILD_TESTING=OFF -DVXL_BUILD_EXAMPLES=OFF
+cmake --build vxl-build --parallel $(nproc)
+
+git clone https://github.com/bing-jian/gmmreg.git
+cd gmmreg/C++
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVXL_DIR=$PWD/../../vxl-build
+cmake --build build --parallel $(nproc)
+ctest --test-dir build --output-on-failure
+```
+
+### Running a registration
+
+The executable `gmmreg_demo` takes a configuration file and a method name: `rigid`, `tps_l2`, `tps_kc`, `grbf_l2`, `grbf_kc`, `em_tps` or `em_grbf` (case does not matter). Run it without arguments for a description of each method. From `C++/`, after building:
+
+```bash
+cd ../data
+../C++/build/gmmreg_demo ./fish_full.ini tps_l2
+../C++/build/gmmreg_demo ./face.ini tps_l2
+cd ../C++/testdata
+../build/gmmreg_demo ./fish_full.toml tps_l2
+```
+
+The transformed model is written to the file the config names (`transformed_model.txt` in these examples). Configs that set `output_json`, like those in `C++/testdata`, also get a JSON summary with the parameters and timings.
 
 Configuration files can be TOML (`.toml`) or INI (any other extension); both use the same sections and keys. For examples, see [`C++/testdata`](https://github.com/bing-jian/gmmreg/tree/master/C%2B%2B/testdata), which has both formats, and the INI files in [`data`](https://github.com/bing-jian/gmmreg/tree/master/data). TOML configs are checked strictly: a misspelled section or key is reported with its line number instead of being silently ignored. To convert an existing INI config, run `python3 C++/tools/ini_to_toml.py config.ini`, which writes `config.toml` and keeps the comments. For example, the `[GMMREG_OPT]` section of a TOML config:
 
@@ -99,30 +137,10 @@ max_function_evals = [100, 200, 300, 400]
 ```
 
 
-* Test non-rigid registration.
-```
-git clone https://github.com/bing-jian/gmmreg.git --recursive
-cd C++
-mkdir build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release ..
-make
-cd ../../data
-../C++/build/gmmreg_demo ./face.ini tps_l2
-../C++/build/gmmreg_demo ./fish_full.ini tps_l2
-../C++/build/gmmreg_demo ./fish_partial.ini tps_l2
-cd ../C++/testdata
-../build/gmmreg_demo ./fish_full.toml tps_l2
-```
+### Reproducing the experiments
 
-* Test 3D rigid registration on a 3D scan dataset.
-    * [This Python script](https://github.com/bing-jian/gmmreg/blob/master/expts/dragon_expts.py)
- can be used to reproduce the results described in Section 6.1 of [Jian&Vemuri PAMI'11 paper](https://github.com/bing-jian/gmmreg/blob/master/gmmreg_PAMI_preprint.pdf)
-using the [Stanford dragon\_stand dataset](http://graphics.stanford.edu/data/3Dscanrep/).
-
-* Test 3D rigid registration on a RGB-D dataset.
-    * [This Python script](https://github.com/bing-jian/gmmreg/blob/master/expts/lounge_expts.py)
- can be used to register depth frames in the [Stanford lounge dataset](http://qianyi.info/scenedata.html).
- Please see section below for results.
+* 3D rigid registration on the [Stanford dragon\_stand dataset](http://graphics.stanford.edu/data/3Dscanrep/) (Section 6.1 and Table 2 of the [PAMI'11 paper](https://github.com/bing-jian/gmmreg/blob/master/gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` prepares the scans, runs `C++/build/seq_rigid3d` on every pair at 24°, 48°, 72° and 96° apart, and summarizes the results. It needs Python 3 with the packages in `expts/requirements.txt`. The results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md). The older [`expts/dragon_expts.py`](expts/dragon_expts.py) script is kept for reference.
+* 3D rigid registration on depth frames of the [Stanford lounge dataset](http://qianyi.info/scenedata.html): [`expts/lounge_expts.py`](expts/lounge_expts.py). See the results below.
 
 ## Results of running GMMReg-Rigid on [Stanford lounge dataset](http://qianyi.info/scenedata.html)
 

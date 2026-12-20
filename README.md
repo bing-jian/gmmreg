@@ -76,106 +76,42 @@ Please see Fig 3. in [Jian&Vemuri PAMI'11](https://github.com/bing-jian/gmmreg/b
 
 For a growing list of recent work on point set registration/matching, please refer to [this actively maintained github repo](https://github.com/gwang-cv/Point-Set-Matching-Registration-Material).
 
-## How to compile and test the C++ code
+## Quick start
 
-* Build the C++ code using CMake
+The C++ code needs [VXL](https://vxl.github.io/), which has to be built from source; the `gmmreg-builder` Docker image, which CI uses, has it. From the repository root, build and run the tests:
 
-To build the execuatables from the source code, please use [CMake](http://www.cmake.org/). Please note that
-the current C++ implementation depends on [vxl/vnl](http://vxl.sourceforge.net/) 
-for doing matrix computation and numerical optimization. It is moving to the header-only
-[Eigen](https://eigen.tuxfamily.org/) library: CMake uses an installed Eigen 3.4 or newer,
-or downloads one.
-
-* Run registration using the executable and a configuration file
-
-The executable (named "gmmreg\_demo") takes a configuration file and a tag string from command line. For more on usage, please check [this file](https://github.com/bing-jian/gmmreg/blob/master/C%2B%2B/gmmreg_api.cpp).
-
-Configuration files can be TOML (`.toml`) or INI (any other extension); both use the same sections and keys. For examples, see [`C++/testdata`](https://github.com/bing-jian/gmmreg/tree/master/C%2B%2B/testdata), which has both formats, and the INI files in [`data`](https://github.com/bing-jian/gmmreg/tree/master/data). TOML configs are checked strictly: a misspelled section or key is reported with its line number instead of being silently ignored. To convert an existing INI config, run `python3 C++/tools/ini_to_toml.py config.ini`, which writes `config.toml` and keeps the comments. For example, the `[GMMREG_OPT]` section of a TOML config:
-
-```toml
-[GMMREG_OPT]
-normalize = 1
-level = 4
-sigma = [0.3, 0.2, 0.1, 0.05]
-max_function_evals = [100, 200, 300, 400]
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
+  ghcr.io/bing-jian/gmmreg-builder:latest \
+  bash -c "cmake -B build -S . -DCMAKE_BUILD_TYPE=Release &&
+           cmake --build build --parallel \$(nproc) &&
+           ctest --test-dir build --output-on-failure"
 ```
 
+then register the fish example with a thin-plate spline, also in the container:
 
-* Test non-rigid registration.
-```
-git clone https://github.com/bing-jian/gmmreg.git --recursive
-cd C++
-mkdir build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release ..
-make
-cd ../../data
-../C++/build/gmmreg_demo ./face.ini tps_l2
-../C++/build/gmmreg_demo ./fish_full.ini tps_l2
-../C++/build/gmmreg_demo ./fish_partial.ini tps_l2
-cd ../C++/testdata
-../build/gmmreg_demo ./fish_full.toml tps_l2
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
+  -w /workspace/C++/testdata ghcr.io/bing-jian/gmmreg-builder:latest \
+  ../build/gmmreg_demo ./fish_full.toml tps_l2
 ```
 
-* Test 3D rigid registration on a 3D scan dataset.
-    * [This Python script](https://github.com/bing-jian/gmmreg/blob/master/expts/dragon_expts.py)
- can be used to reproduce the results described in Section 6.1 of [Jian&Vemuri PAMI'11 paper](https://github.com/bing-jian/gmmreg/blob/master/gmmreg_PAMI_preprint.pdf)
-using the [Stanford dragon\_stand dataset](http://graphics.stanford.edu/data/3Dscanrep/).
+The transformed fish is written to `C++/testdata/transformed_model.txt`. The executables in `C++/build/` need glibc 2.38 or newer (Ubuntu 24.04 or later) to run outside the container.
 
-* Test 3D rigid registration on a RGB-D dataset.
-    * [This Python script](https://github.com/bing-jian/gmmreg/blob/master/expts/lounge_expts.py)
- can be used to register depth frames in the [Stanford lounge dataset](http://qianyi.info/scenedata.html).
- Please see section below for results.
+[`docs/building.md`](docs/building.md) covers building without Docker, the registration methods, and the configuration files.
 
-## Results of running GMMReg-Rigid on [Stanford lounge dataset](http://qianyi.info/scenedata.html)
+## Reproducing the experiments
 
-* Example:  Registering 2nd frame (source, in red) and 12th frame (target, in green), the transformed source is in blue. 
+* **Stanford dragon stand** (3D rigid; Section 6.1 and Table 2 of the [PAMI'11 paper](gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` registers every pair of scans 24°, 48°, 72° and 96° apart. The current results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md#reproducing-the-dragon-experiment).
+* **Stanford lounge** (3D rigid, RGB-D frames): `expts/lounge/run.sh` registers each frame with the frame 5 later. On 2995 pairs, an earlier version of the code had a median rotation error of 0.41° at about 60 ms per pair; see [`docs/lounge_results.md`](docs/lounge_results.md).
 
-Before| Registration | After|
---|------|---------------|
- <img src="expts/lounge_before_reg.png" width="640"> |  <img src="expts/lounge_reg_sparse.png" width="640"> |  <img src="expts/lounge_after_reg_dense.png" width="640"> | 
+[`expts/README.md`](expts/README.md) explains how to get the data and run both, with Docker or locally.
 
-```
-Transformation estimated by gmmreg:
-[[ 0.979206  -0.0376796  0.199341  -0.174986 ]
- [ 0.0348325  0.999235   0.0177716  0.106985 ]
- [-0.199858  -0.0104585  0.979769  -0.191445 ]
- [ 0.         0.         0.         1.       ]]
-Transformation from ground truth:
-[[ 0.98046985 -0.0365099   0.19324962 -0.16860252]
- [ 0.03337988  0.99925376  0.01942979  0.10915275]
- [-0.19381476 -0.01259967  0.9809579  -0.19450066]
- [ 0.          0.          0.          1.        ]]
-('pose difference (in degrees) before alignment:', 11.379813087519903)
-('pose difference (in degrees) after alignment:', 0.37620688052421786)
-```
+## Documentation
 
-* Test environment and setting
-    * CPU: Intel(R) Core(TM) i7-6850K CPU @ 3.60GHz
-    * OS: Ubuntu 16.04
-    * Algorithm:  GMMReg-Rigid (3D rotation parametrized using quaternion); Gauss transform approximated using k-d tree.
-    * C++: Compiled with OpenMP support and -O3 optimization flag.
-    * Point cloud downsampling: using voxel\_down\_sample(voxel\_size=0.065) from [Open3D](http://www.open3d.org/docs/tutorial/Basic/pointcloud.html#voxel-downsampling)
-    * Multi-scale configuration and optimization solver parameters are specified [here](https://github.com/bing-jian/gmmreg/blob/master/expts/lounge.ini)
-    * Note that error in rotation estimation is measured as angle discrepancy in degrees, using a formula described in http://www.boris-belousov.net/2016/12/01/quat-dist/)
-
-
-* Results on 295 pairs (every 5 frames from the first 300 frames, e.g. registering i-th and (i+5)-th for i from 1 to 295). 
-The avg pair-wise pose difference among these 295 pairs is ~4.84 degree.  
-The median angle error against the ground truth is ~0.6 degree and the median fps is ~8 with Intel i7-6850K CPU.
-
-
-Metric| Avg | Min | Max | Median |
---|------|-----|-----|------|
-Rotation angle error (in degrees)  | 0.96 | 0.07 | 9.08| 0.60 |
-Run time per pair (in milliseconds)| 120.14 | 47.09 | 413.48 | 116.62 |
-
-* Results on 2995 pairs (every 5 frames from the entire 3000 frames, e.g. registering i-th and (i+5)-th for i from 1 to 2995). 
-The avg pair-wise pose difference among these 2995 pairs is ~5.43 degree.
-The median angle error against the ground truth is ~0.4 degree and the median fps is ~16 fps with Intel i7-6850K CPU.
- 
-Metric| Avg | Min | Max | Median | 
---|------|-----|-----|------|
-Rotation angle error (in degrees)  | 0.65 | 0.01 | 19.49| 0.41 |
-Run time per pair (in milliseconds)| 76.18 | 18.27 | 508.25 | 60.06 |
-
-* Note that always downsampling to ~5000 points (instead of downsampling using a fixed voxel size) leads to less mistakes (much smaller max angle error with similar averge/median angle errors) at the cost of running longer time (about twice time as reported above).
+* [`docs/building.md`](docs/building.md): building, testing, running a registration, configuration files.
+* [`expts/README.md`](expts/README.md): the dragon and lounge experiments.
+* [`docs/implementation_notes.md`](docs/implementation_notes.md): reproducing the paper's dragon results, performance of the Gauss transform, fixes and open issues.
+* [`docs/lounge_results.md`](docs/lounge_results.md): earlier results on the lounge dataset.
+* [`docs/paper_review.md`](docs/paper_review.md): a review of the paper's theory, presentation and experiments.
+* [`docs/paper_reception.md`](docs/paper_reception.md): how the paper has been received since 2011.

@@ -1,6 +1,9 @@
 # NeuroPAL neuron positions
 
-Labelled 3D neuron positions from the heads of 10 *C. elegans* worms, for testing non-rigid registration against ground truth. Registering one worm's neurons to another's is a real non-rigid 3D problem, and every neuron carries its name, so the true correspondence is known. `C++/tests/neuropal_test.cc` uses these files.
+Labelled 3D neuron positions from the heads of 10 *C. elegans* worms, for testing non-rigid registration against ground truth. `C++/tests/neuropal_test.cc` uses them in two ways:
+
+- **Within a worm (tracking):** a worm's neurons registered to a copy of themselves under a known smooth warp (`warps/`). This is like following neurons through a recording, and a working method finds almost all of them.
+- **Across worms (identification):** one worm's neurons registered to another's. It's a real non-rigid 3D problem, and every neuron carries its name, so the true correspondence is known. Worms differ in ways no smooth deformation captures, so this case is much harder.
 
 ## Source and license
 
@@ -17,6 +20,9 @@ Changes from the source: only the neuron centroids and names were kept, converte
 | `<worm>.txt` | One neuron per row: `x y z` in micrometres. x runs along the head, about 140–190 µm. |
 | `<worm>_labels.txt` | The neuron's name on the same row (e.g. `AVAL`), or `-` if it was not identified. |
 | `extract_neuropal.py` | Downloads the source files and writes the two files above for each worm. |
+| `warps/<worm>_warp.txt` | A warped copy of `<worm>.txt`, rows shuffled (4 worms). |
+| `warps/<worm>_warp_truth.txt` | For each row of `<worm>.txt`, its row in `<worm>_warp.txt`. |
+| `make_warps.py` | Writes the `warps/` files (seeded; the output is committed). |
 
 | Worm | Neurons | Labelled |
 | --- | --- | --- |
@@ -46,7 +52,30 @@ venv/bin/python extract_neuropal.py --cache /tmp/neuropal_nwb
 
 This downloads about 800 MB through DANDI's public API (no account needed) and rewrites the text files here. The script checks that each neuron's mask is a single voxel and that no names repeat.
 
-## Baseline results
+## Within-worm warps
+
+`make_warps.py` applies three things to each of 4 worms (sub-38, sub-55, sub-7, sub-70):
+
+- a bend of the head in the x-y plane, 10–20° over its length, as a constant-curvature arc;
+- a smooth random displacement: 6 Gaussian bumps, 40 µm wide (standard deviation), each with a random displacement of 6 µm standard deviation per axis;
+- 0.5 µm of jitter per coordinate, for segmentation error.
+
+The warps move neurons 4.9–10.4 µm RMS after centring, comparable to the differences between worms. Results with the test's settings, mean over the 4 cases:
+
+| Method | RMS (µm) | ID accuracy |
+| --- | --- | --- |
+| no registration (centred) | 7.08 | 32% |
+| rigid | 7.09 | 60.6% |
+| tps_l2 | 1.85 | 98.6% |
+| tps_kc | 1.81 | 98.7% |
+| grbf_l2 | 1.68 | 99.0% |
+| grbf_kc | 1.67 | 99.1% |
+| em_tps | 0.81 | 99.7% |
+| em_grbf | 0.80 | 99.6% |
+
+The test requires at least 97% ID accuracy from every non-rigid method.
+
+## Across-worm baseline results
 
 All 20 same-group pairs, using the settings in `neuropal_test.cc`: σ = 0.5, 0.1, 0.02, no TPS/GRBF regularization, model points as control points. Measured 2026-12-19, identical at 1 and 12 threads.
 

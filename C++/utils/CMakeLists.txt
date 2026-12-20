@@ -161,3 +161,16 @@ target_link_libraries(hash_grid_test
     vnl
 )
 gtest_discover_tests(hash_grid_test)
+
+# Eigen type aliases and the temporary vnl-Eigen bridge.
+add_executable(eigen_types_test eigen_types_test.cc)
+target_include_directories(eigen_types_test PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${VXL_VNL_INCLUDE_DIR}
+)
+target_link_libraries(eigen_types_test
+    GTest::gtest_main
+    Threads::Threads
+    vnl
+)
+gtest_discover_tests(eigen_types_test)

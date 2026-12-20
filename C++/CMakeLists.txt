@@ -1,4 +1,4 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 3.10...3.28)
+CMAKE_MINIMUM_REQUIRED(VERSION 3.14...3.28)
 cmake_policy(SET CMP0003 NEW)
 cmake_policy(SET CMP0012 NEW)
 
@@ -16,6 +16,31 @@ if(NOT CMAKE_BUILD_TYPE AND NOT WIN32)
   set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release"
     "MinSizeRel" "RelWithDebInfo")
 endif()
+
+# Eigen (header-only). An installed Eigen 3.4 or newer is used when CMake finds
+# one (e.g. apt's libeigen3-dev); otherwise Eigen 3.4.1 is downloaded at
+# configure time, checked against its SHA-256.
+find_package(Eigen3 3.4 QUIET NO_MODULE)
+if(TARGET Eigen3::Eigen)
+  get_target_property(GMMREG_EIGEN_INCLUDE_DIR Eigen3::Eigen INTERFACE_INCLUDE_DIRECTORIES)
+  message(STATUS "Using Eigen ${Eigen3_VERSION} from ${GMMREG_EIGEN_INCLUDE_DIR}")
+else()
+  include(FetchContent)
+  FetchContent_Declare(eigen
+    URL https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
+    URL_HASH SHA256=b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2
+    # Only the headers are needed: point at a directory with no CMakeLists.txt
+    # so Eigen's own project (tests, docs) is not configured.
+    SOURCE_SUBDIR headers-only
+  )
+  FetchContent_MakeAvailable(eigen)
+  set(GMMREG_EIGEN_INCLUDE_DIR ${eigen_SOURCE_DIR})
+  message(STATUS "Using downloaded Eigen 3.4.1 from ${GMMREG_EIGEN_INCLUDE_DIR}")
+endif()
+include_directories(SYSTEM ${GMMREG_EIGEN_INCLUDE_DIR})
+# Eigen's own OpenMP matrix product gives thread-count-dependent results; keep
+# gmmreg's results independent of OMP_NUM_THREADS (see utils/eigen_types.h).
+add_compile_definitions(EIGEN_DONT_PARALLELIZE)
 
 SET(GCC_FASTMATH_FLAGS "-ffast-math -funsafe-math-optimizations -msse4.2")
 SET(CMAKE_CXX_FLAGS  "${CMAKE_CXX_FLAGS} ${GCC_FASTMATH_FLAGS}")

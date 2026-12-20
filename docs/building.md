@@ -6,7 +6,9 @@ How to build the C++ code, run its tests, and run a registration. The project ov
 
 ## Requirements
 
-The C++ code needs CMake 3.10 or newer, a C++17 compiler with OpenMP, [GoogleTest](https://github.com/google/googletest) for the unit tests, and the vnl libraries of [VXL](https://vxl.github.io/) for matrix computation and numerical optimization. VXL is not packaged by the common Linux distributions, so it has to be built from source. Docker avoids that step.
+The C++ code needs CMake 3.14 or newer, a C++17 compiler with OpenMP, [GoogleTest](https://github.com/google/googletest) for the unit tests, and the vnl libraries of [VXL](https://vxl.github.io/) for matrix computation and numerical optimization. VXL is not packaged by the common Linux distributions, so it has to be built from source. Docker avoids that step.
+
+The code is moving from vnl to the header-only [Eigen](https://eigen.tuxfamily.org/) library (see [`implementation_notes.md`](implementation_notes.md#moving-from-vnl-to-eigen)). CMake uses an installed Eigen 3.4 or newer if it finds one (for example Ubuntu's `libeigen3-dev`), and otherwise downloads Eigen 3.4.1 at configure time, so the first configure needs network access.
 
 ## With Docker (recommended)
 

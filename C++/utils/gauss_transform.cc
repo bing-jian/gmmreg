@@ -1,5 +1,6 @@
 #include "gauss_transform.h"
 
+#include <type_traits>
 #include <vector>
 
 #include "macros.h"
@@ -87,6 +88,33 @@ T GaussTransform(const vnl_matrix<T>& A, const vnl_matrix<T>& B, T scale,
   // assert A.cols() == B.cols()
   return GaussTransform(A.data_block(), B.data_block(), A.rows(), B.rows(),
                         A.cols(), scale, gradient.data_block());
+}
+
+template <typename DerivedA, typename DerivedB>
+typename DerivedA::Scalar GaussTransform(const Eigen::MatrixBase<DerivedA>& A,
+                                         const Eigen::MatrixBase<DerivedB>& B,
+                                         typename DerivedA::Scalar scale) {
+  static_assert(std::is_same<typename DerivedA::Scalar,
+                             typename DerivedB::Scalar>::value,
+                "A and B must have the same scalar type");
+  const ContiguousRows<DerivedA> a(A);
+  const ContiguousRows<DerivedB> b(B);
+  return GaussTransform(a.data(), b.data(), a.rows(), b.rows(), a.cols(), scale);
+}
+
+template <typename DerivedA, typename DerivedB>
+typename DerivedA::Scalar GaussTransform(
+    const Eigen::MatrixBase<DerivedA>& A, const Eigen::MatrixBase<DerivedB>& B,
+    typename DerivedA::Scalar scale,
+    PointSet<typename DerivedA::Scalar>& gradient) {
+  static_assert(std::is_same<typename DerivedA::Scalar,
+                             typename DerivedB::Scalar>::value,
+                "A and B must have the same scalar type");
+  const ContiguousRows<DerivedA> a(A);
+  const ContiguousRows<DerivedB> b(B);
+  gradient.resize(a.rows(), a.cols());
+  return GaussTransform(a.data(), b.data(), a.rows(), b.rows(), a.cols(), scale,
+                        gradient.data());
 }
 
 }  // namespace gmmreg

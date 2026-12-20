@@ -17,6 +17,10 @@ A python implementation (unoptimized and mainly for proof of concept) can be fou
 
 ## Featured Applications
 
+ * [Neuron Tracking with Deep Learning and Targeted Augmentation](https://doi.org/10.1038/s41592-023-02096-3)
+
+Park et al. at EPFL segment and track neurons in the moving and deforming brain of *C. elegans* with a neural network. Instead of annotating many brain postures by hand, their "targeted augmentation" synthesizes annotations for new postures by deforming a few manual ones. In ["Automated neuron tracking inside moving and deforming C. elegans using deep learning and targeted augmentation"](https://doi.org/10.1038/s41592-023-02096-3) (Nature Methods, 2024), when neurons are tracked as 3D volumes, they use our algorithm both for the coarse alignment of whole-brain images and to match the neurons of an annotated volume to those of a new posture, before optical flow refines the deformation: *"The Jian-Vemuri method ignores the identities of the neurons and matches the constellation of point clouds."* Their open-source code, [targettrack](https://github.com/rahi-lab/targettrack), calls both [gmmreg-python](https://github.com/bing-jian/gmmreg-python) and this repository's `gmmreg_demo`.
+
  * [Garment Retexturing](https://www.researchgate.net/publication/327835781_From_2D_to_3D_Geodesic-based_Garment_Matching)
 
  <img src="images/garment_retexturing.png">

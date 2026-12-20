@@ -109,8 +109,14 @@ Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
   return {std::sqrt(sum_sq / matched) / c.scale, double(correct) / matched};
 }
 
+double GoldenLambda(const std::string& method) {
+  return method.compare(0, 4, "tps_") == 0 ? 0.001 : 0.0;
+}
+
 void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
-                         const std::string& scene_path, const std::string& transformed_path) {
+                         const std::string& scene_path, const std::string& transformed_path,
+                         const std::string& method) {
+  const double lambda = GoldenLambda(method);
   std::ofstream f(config_path);
   f << "[FILES]\n"
     << "model = \"" << model_path << "\"\n"
@@ -120,7 +126,7 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
     << "normalize = 1\n"
     << "level = 4\n"
     << "sigma = [0.3, 0.2, 0.1, 0.05]\n"
-    << "lambda = [0, 0, 0, 0]\n"
+    << "lambda = [" << lambda << ", " << lambda << ", " << lambda << ", " << lambda << "]\n"
     << "fix_affine = [0, 0, 0, 0]\n"
     << "max_function_evals = [100, 200, 300, 400]\n"
     << "[GMMREG_EM]\n"
@@ -139,7 +145,7 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
 RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix) {
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
-  WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed);
+  WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), method.c_str());
   const double ms = ElapsedMs(start);

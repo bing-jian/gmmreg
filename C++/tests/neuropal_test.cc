@@ -66,7 +66,7 @@ TEST_P(NeuroPalWithinWormTest, MeetsAccuracyThresholds) {
 
 // Measured means over the 4 warped copies (2026-12-20, identical at 1 and
 // 12 threads):
-//   rigid 6.82 um 61.2%, tps_l2 1.19 um 98.8%, tps_kc 1.19 um 99.0%,
+//   rigid 6.82 um 61.2%, tps_l2 0.96 um 99.0%, tps_kc 0.80 um 99.1%,
 //   grbf_l2 1.11 um 99.5%, grbf_kc 1.07 um 99.5%, em_tps 0.81 um 99.7%,
 //   em_grbf 0.80 um 99.6%.
 // Thresholds: RMS + 0.3 um; ID accuracy at least 97% for the non-rigid
@@ -74,8 +74,8 @@ TEST_P(NeuroPalWithinWormTest, MeetsAccuracyThresholds) {
 // Without registering (centred): 7.08 um and 32%.
 INSTANTIATE_TEST_SUITE_P(
     AllMethods, NeuroPalWithinWormTest,
-    ::testing::Values(Expected{"rigid", 7.12, 0.582}, Expected{"tps_l2", 1.49, 0.97},
-                      Expected{"tps_kc", 1.49, 0.97}, Expected{"grbf_l2", 1.41, 0.97},
+    ::testing::Values(Expected{"rigid", 7.12, 0.582}, Expected{"tps_l2", 1.27, 0.97},
+                      Expected{"tps_kc", 1.11, 0.97}, Expected{"grbf_l2", 1.41, 0.97},
                       Expected{"grbf_kc", 1.37, 0.97}, Expected{"em_tps", 1.11, 0.97},
                       Expected{"em_grbf", 1.10, 0.97}),
     [](const ::testing::TestParamInfo<Expected>& info) {
@@ -94,7 +94,7 @@ TEST_P(NeuroPalAcrossWormsTest, MeetsAccuracyThresholds) {
 // Measured means over the 4 test pairs, NeuroPalTestPairs() (2026-12-20,
 // identical at 1 and 12 threads),
 // plus a margin of 0.3 um RMS and 3 points of ID accuracy:
-//   rigid 8.14 um 35.5%, tps_l2 6.24 um 48.3%, tps_kc 6.44 um 44.9%,
+//   rigid 8.14 um 35.5%, tps_l2 6.46 um 44.8%, tps_kc 6.68 um 43.2%,
 //   grbf_l2 6.78 um 41.4%, grbf_kc 6.90 um 39.8%, em_tps 6.41 um 45.7%,
 //   em_grbf 6.38 um 45.0%.
 // For reference on the same pairs: centring the model on the scene without
@@ -102,8 +102,8 @@ TEST_P(NeuroPalAcrossWormsTest, MeetsAccuracyThresholds) {
 // 5.4 um and 50%.
 INSTANTIATE_TEST_SUITE_P(
     AllMethods, NeuroPalAcrossWormsTest,
-    ::testing::Values(Expected{"rigid", 8.44, 0.325}, Expected{"tps_l2", 6.54, 0.453},
-                      Expected{"tps_kc", 6.74, 0.419}, Expected{"grbf_l2", 7.08, 0.384},
+    ::testing::Values(Expected{"rigid", 8.44, 0.325}, Expected{"tps_l2", 6.76, 0.417},
+                      Expected{"tps_kc", 6.98, 0.401}, Expected{"grbf_l2", 7.08, 0.384},
                       Expected{"grbf_kc", 7.20, 0.368}, Expected{"em_tps", 6.71, 0.427},
                       Expected{"em_grbf", 6.68, 0.420}),
     [](const ::testing::TestParamInfo<Expected>& info) {

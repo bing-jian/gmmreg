@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ACROSS = ("sub-38-YAaDV", "sub-64-YAaDV")
 WITHIN = "sub-55-YAaDV"
 
-# Same settings as golden/golden_cases.cc (WriteNonRigidConfig).
+# Same settings as golden/golden_cases.cc (WriteNonRigidConfig) for TPS-L2.
 CONFIG = """[FILES]
 model = "{model}"
 scene = "{scene}"
@@ -43,7 +43,7 @@ transformed_model = "{out}"
 normalize = 1
 level = 4
 sigma = [0.3, 0.2, 0.1, 0.05]
-lambda = [0, 0, 0, 0]
+lambda = [0.001, 0.001, 0.001, 0.001]
 fix_affine = [0, 0, 0, 0]
 max_function_evals = [100, 200, 300, 400]
 """

@@ -56,17 +56,17 @@ TEST_P(SyntheticTest, MeetsAccuracyThresholds) {
 
 // Measured means over the 8 cases (2026-12-20, identical at 1 and 12
 // threads), RMS in % of scale and ID accuracy:
-//   rigid 16.97 39.1%, tps_l2 10.98 84.4%, tps_kc 6.73 90.4%,
+//   rigid 16.97 39.1%, tps_l2 2.52 93.6%, tps_kc 2.60 92.9%,
 //   grbf_l2 9.60 88.0%, grbf_kc 9.19 88.7%, em_tps 4.71 89.6%,
 //   em_grbf 8.19 82.7%.
 // Thresholds: RMS + 0.5, ID accuracy - 3 points. The means include single
-// failures: tps_l2 and em_grbf on the face with outliers (RMS 30-34%), and
-// the TPS and GRBF methods on the face with a missing part (RMS 28-34%).
+// failures: em_grbf on the face with outliers (RMS 30%), and the GRBF
+// methods on the face with a missing part (RMS 33-34%).
 INSTANTIATE_TEST_SUITE_P(
     AllMethods, SyntheticTest,
     ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
-                      std::make_pair("tps_l2", Limits{11.48, 0.814}),
-                      std::make_pair("tps_kc", Limits{7.23, 0.874}),
+                      std::make_pair("tps_l2", Limits{3.03, 0.905}),
+                      std::make_pair("tps_kc", Limits{3.10, 0.899}),
                       std::make_pair("grbf_l2", Limits{10.10, 0.850}),
                       std::make_pair("grbf_kc", Limits{9.69, 0.857}),
                       std::make_pair("em_tps", Limits{5.21, 0.866}),

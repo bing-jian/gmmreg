@@ -7,7 +7,7 @@ Labelled 3D neuron positions from the heads of 10 *C. elegans* worms, for testin
 
 ![A worm's neurons registered to a warped copy of themselves, and to another worm, before and after TPS-L2](registration.png)
 
-The figure shows one case of each kind, before and after TPS-L2, from above and from the side. After registration, a green dot is a neuron whose nearest scene neuron is its true partner; a red cross is a miss, with a line to the true partner. Within the worm, 98.4% of neurons are found. Across worms, 51.4% are, and most misses land on a neighbouring neuron. `plot_registration.py` draws it.
+The figure shows one case of each kind, before and after TPS-L2, from above and from the side. After registration, a green dot is a neuron whose nearest scene neuron is its true partner; a red cross is a miss, with a line to the true partner. Within the worm, 97.9% of neurons are found. Across worms, 50.8% are, and most misses land on a neighbouring neuron. `plot_registration.py` draws it.
 
 ## Source and license
 
@@ -80,8 +80,8 @@ The warps move neurons 4.9–10.4 µm RMS after centring, comparable to the diff
 | --- | --- | --- |
 | no registration (centred) | 7.08 | 32% |
 | rigid | 6.82 | 61.2% |
-| tps_l2 | 1.19 | 98.8% |
-| tps_kc | 1.19 | 99.0% |
+| tps_l2 | 0.96 | 99.0% |
+| tps_kc | 0.80 | 99.1% |
 | grbf_l2 | 1.11 | 99.5% |
 | grbf_kc | 1.07 | 99.5% |
 | em_tps | 0.81 | 99.7% |
@@ -91,7 +91,7 @@ The test requires at least 97% ID accuracy from every non-rigid method.
 
 ## Across-worm baseline results
 
-All 20 same-group pairs, using the settings of the golden cases (`C++/golden/golden_cases.cc`): σ = 0.3, 0.2, 0.1, 0.05, no TPS/GRBF regularization, model points as control points. Measured 2026-12-20 with `bench_golden --groups neuropal-across-all`, identical at 1 and 12 threads. (The EM methods don't use the σ schedule.)
+All 20 same-group pairs, using the settings of the golden cases (`C++/golden/golden_cases.cc`): σ = 0.3, 0.2, 0.1, 0.05, a TPS bending penalty of λ = 0.001 and none for GRBF, model points as control points. Measured 2026-12-20 with `bench_golden --groups neuropal-across-all`, identical at 1 and 12 threads. (The EM methods don't use the σ schedule.)
 
 - **RMS:** distance in µm from each transformed model neuron to the scene neuron with the same name.
 - **ID accuracy:** how often a model neuron's nearest scene neuron after registration has its name.
@@ -100,8 +100,8 @@ All 20 same-group pairs, using the settings of the golden cases (`C++/golden/gol
 | --- | --- | --- | --- | --- | --- |
 | no registration (centred) | 8.8 | | | 25% | |
 | rigid | 8.8 | 8.6 | 12.2 | 31% | 19% |
-| tps_l2 | 7.1 | 7.1 | 9.1 | 45% | 29% |
-| tps_kc | 7.3 | 7.4 | 9.4 | 43% | 28% |
+| tps_l2 | 7.1 | 6.9 | 9.2 | 45% | 35% |
+| tps_kc | 7.3 | 7.3 | 9.2 | 42% | 31% |
 | grbf_l2 | 7.6 | 7.3 | 9.4 | 38% | 26% |
 | grbf_kc | 7.7 | 7.6 | 9.4 | 37% | 26% |
 | em_tps | 8.4 | 7.6 | 17.7 | 33% | 3% |

@@ -10,11 +10,12 @@ accuracy. The findings in README.md come from this script with --draws 10.
 
 Usage (from this folder; needs numpy):
   python3 study_draws.py --demo /path/to/gmmreg_demo [--draws 10] [--jobs 8]
-                         [--schedule golden|face-test]
+                         [--schedule golden|initial]
 
 --schedule golden (default) uses the golden cases' settings
-(golden/golden_cases.cc); face-test uses the face test's sigma schedule
-(0.5, 0.1, 0.02), which the golden cases used at first, for comparison.
+(golden/golden_cases.cc): sigma 0.3, 0.2, 0.1, 0.05 and lambda 0.001 for
+TPS, 0 for the others. initial uses the settings the golden cases started
+from (sigma 0.5, 0.1, 0.02, lambda 0), for comparison.
 --demo may be a command with arguments, e.g. a `docker run ... gmmreg_demo`
 wrapper; it runs from a temporary folder inside this one, so the paths it
 reads must resolve there too.
@@ -38,17 +39,22 @@ METHODS = ["rigid", "tps_l2", "tps_kc", "grbf_l2", "grbf_kc", "em_tps", "em_grbf
 SCHEDULES = {
     "golden": """level = 4
 sigma = [0.3, 0.2, 0.1, 0.05]
-lambda = [0, 0, 0, 0]
+lambda = [{lam}, {lam}, {lam}, {lam}]
 fix_affine = [0, 0, 0, 0]
 max_function_evals = [100, 200, 300, 400]
 """,
-    "face-test": """level = 3
+    "initial": """level = 3
 sigma = [0.5, 0.1, 0.02]
 lambda = [0, 0, 0]
 fix_affine = [0, 0, 0]
 max_function_evals = [100, 100, 200]
 """,
 }
+
+
+def golden_lambda(method):
+    """As GoldenLambda in golden/golden_cases.cc."""
+    return 0.001 if method.startswith("tps_") else 0
 EM = """[GMMREG_EM]
 normalize = 1
 outliers = 1
@@ -102,7 +108,8 @@ def main():
                                     f'scene = "{name}_scene.txt"\n'
                                     f'transformed_model = "{name}__{m}_out.txt"\n'
                                     f"[GMMREG_OPT]\nnormalize = 1\n"
-                                    + SCHEDULES[args.schedule] + EM)
+                                    + SCHEDULES[args.schedule].format(lam=golden_lambda(m))
+                                    + EM)
                         jobs.append((name, m))
 
         def run(job):

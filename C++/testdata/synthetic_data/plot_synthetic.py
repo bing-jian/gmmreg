@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KINDS = ["clean", "noise", "outliers", "missing"]
 METHOD = "tps_kc"
 
-# Same settings as golden/golden_cases.cc (WriteNonRigidConfig).
+# Same settings as golden/golden_cases.cc (WriteNonRigidConfig) for TPS-KC.
 CONFIG = """[FILES]
 model = "{model}"
 scene = "{scene}"
@@ -43,7 +43,7 @@ transformed_model = "{out}"
 normalize = 1
 level = 4
 sigma = [0.3, 0.2, 0.1, 0.05]
-lambda = [0, 0, 0, 0]
+lambda = [0.001, 0.001, 0.001, 0.001]
 fix_affine = [0, 0, 0, 0]
 max_function_evals = [100, 200, 300, 400]
 """
@@ -135,7 +135,7 @@ def main():
     fig.savefig(args.out, dpi=110)
     try:  # quantize to keep the PNG small; optional
         from PIL import Image
-        Image.open(args.out).convert("RGB").quantize(64).save(args.out, optimize=True)
+        Image.open(args.out).convert("RGB").quantize(128).save(args.out, optimize=True)
     except ImportError:
         pass
     print(f"wrote {args.out}")

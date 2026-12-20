@@ -43,14 +43,17 @@ struct Score {
 // Scores `transformed` (the model after registration) against the case.
 Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c);
 
-// Registration settings used for all non-rigid golden cases, model points
-// as control points. The L2/KC methods use four levels, sigma 0.3, 0.2,
-// 0.1, 0.05 (the schedule of data/fish_partial.ini) with no bending
-// penalty: starting at sigma 0.5 instead lets outliers pull TPS-L2's model
-// apart and holds TPS-KC back on the face (see synthetic_data/README.md).
-// The EM methods use the face test's EM settings.
+// Registration settings used for all non-rigid golden cases, with the
+// model points as control points. The L2/KC methods use four levels,
+// sigma 0.3, 0.2, 0.1, 0.05 (the schedule of data/fish_partial.ini), and a
+// bending penalty that depends on the method: lambda 0.001 for TPS, 0 for
+// GRBF, whose penalty also resists the warp's rotation and scaling. The EM
+// methods use the EM settings of data/face.ini. synthetic_data/README.md
+// has the measurements behind these choices.
+double GoldenLambda(const std::string& method);
 void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
-                         const std::string& scene_path, const std::string& transformed_path);
+                         const std::string& scene_path, const std::string& transformed_path,
+                         const std::string& method);
 
 struct RunResult {
   bool ok;           // gmmreg_api returned 0 and wrote a result of the right size

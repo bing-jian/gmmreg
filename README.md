@@ -34,6 +34,14 @@ Gaussian mixtures provide robust results even if
 the shapes have different features, such as different neck
 lines, hand positions and folds."*
 
+ * [Tracking Neurons in a Moving and Deforming Brain](https://doi.org/10.1371/journal.pcbi.1005517)
+
+ <img src="images/celegans_neuron_registration.png" width="720">
+
+To record whole-brain neural activity in freely moving *C. elegans*, Nguyen et al. at Princeton had to keep track of which neuron is which while the worm's head bends and deforms. In ["Automatically tracking neurons in a moving and deforming brain"](https://doi.org/10.1371/journal.pcbi.1005517) (PLOS Computational Biology, 2017), they modified our point set registration algorithm for this. Each brain volume is represented as a Gaussian mixture, one Gaussian per neuron, with the brightness and size of the neuron setting its amplitude and width, and registered to 300 reference volumes with a thin-plate spline deformation (panel A above). The matches form a feature vector for each neuron (B), and clustering these vectors (C) gives each neuron a consistent identity over time (D). The pipeline tracked 156 neurons through an 8-minute recording.
+
+<sub>Figure: Fig 4 of J. P. Nguyen, A. N. Linder, G. S. Plummer, J. W. Shaevitz and A. M. Leifer, "Automatically tracking neurons in a moving and deforming brain", PLOS Comput. Biol. 13(5): e1005517 (2017), [doi:10.1371/journal.pcbi.1005517](https://doi.org/10.1371/journal.pcbi.1005517). © 2017 Nguyen et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized.</sub>
+
  * [Block Assembly for Global Registration of Building Scans](https://3d.bk.tudelft.nl/liangliang/publications/2016/block_assembly/block_assembly.html)
 <p align="middle">
  <img src="images/portal_detection_and_matching.png" width="480">

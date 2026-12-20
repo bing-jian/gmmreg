@@ -5,6 +5,10 @@ Labelled 3D neuron positions from the heads of 10 *C. elegans* worms, for testin
 - **Within a worm (tracking):** a worm's neurons registered to a copy of themselves under a known smooth warp (`warps/`). This is like following neurons through a recording, and a working method finds almost all of them.
 - **Across worms (identification):** one worm's neurons registered to another's. It's a real non-rigid 3D problem, and every neuron carries its name, so the true correspondence is known. Worms differ in ways no smooth deformation captures, so this case is much harder.
 
+![A worm's neurons registered to a warped copy of themselves, and to another worm, before and after TPS-L2](registration.png)
+
+The figure shows one case of each kind, before and after TPS-L2, from above and from the side. After registration, a green dot is a neuron whose nearest scene neuron is its true partner; a red cross is a miss, with a line to the true partner. Within the worm, 99.5% of neurons are found. Across worms, 49.7% are, and most misses land on a neighbouring neuron. `plot_registration.py` draws it.
+
 ## Source and license
 
 Extracted from DANDI dandiset 000715, version 0.241009.1514: Yemini E., Hobert lab, *NeuroPAL: Atlas of C. elegans neuron locations and colors in NeuroPAL worm*, <https://doi.org/10.48324/dandi.000715/0.241009.1514>. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). These are the 10 reference worms of:
@@ -23,6 +27,7 @@ Changes from the source: only the neuron centroids and names were kept, converte
 | `warps/<worm>_warp.txt` | A warped copy of `<worm>.txt`, rows shuffled (4 worms). |
 | `warps/<worm>_warp_truth.txt` | For each row of `<worm>.txt`, its row in `<worm>_warp.txt`. |
 | `make_warps.py` | Writes the `warps/` files (seeded; the output is committed). |
+| `registration.png`, `plot_registration.py` | The figure above, and the script that runs `gmmreg_demo` and draws it. |
 
 | Worm | Neurons | Labelled |
 | --- | --- | --- |
@@ -51,6 +56,15 @@ venv/bin/python extract_neuropal.py --cache /tmp/neuropal_nwb
 ```
 
 This downloads about 800 MB through DANDI's public API (no account needed) and rewrites the text files here. The script checks that each neuron's mask is a single voxel and that no names repeat.
+
+To redraw the figure (needs matplotlib, and Pillow to keep the file small):
+
+```bash
+venv/bin/pip install matplotlib pillow
+venv/bin/python plot_registration.py --demo /path/to/gmmreg_demo
+```
+
+`--demo` can also be a wrapper that runs `gmmreg_demo` in the Docker image, as long as this folder is mounted at the same path inside it.
 
 ## Within-worm warps
 

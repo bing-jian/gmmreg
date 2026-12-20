@@ -1,0 +1,98 @@
+// Accuracy tests on synthetic non-rigid cases with ground truth: the fish (2D)
+// and face (3D) under known random smooth warps, each with one degradation
+// of the scene (testdata/synthetic_data, see its README):
+//   clean, noise, outliers (50% extra points), missing (a quarter removed).
+//
+// Scores, over model points that have a partner in the scene:
+//   - RMS error from each transformed model point to its partner, as a
+//     percentage of the model's scale (RMS distance from its centroid);
+//   - ID accuracy: how often a point's nearest scene point is its partner.
+//
+// The thresholds are this code's results with a margin: they catch changes
+// that make registration worse.
+
+#include <cstdio>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "golden/golden_cases.h"
+
+namespace {
+
+using gmmreg::golden::Case;
+
+const char* kDataDir = ".";  // tests run in C++/testdata
+
+struct Limits {
+  double max_rms;          // % of scale
+  double min_id_accuracy;  // fraction
+};
+
+class SyntheticTest : public ::testing::TestWithParam<std::pair<const char*, Limits>> {};
+
+// Runs the method on all 8 cases and checks the mean scores.
+TEST_P(SyntheticTest, MeetsAccuracyThresholds) {
+  const char* method = GetParam().first;
+  const Limits limits = GetParam().second;
+  const std::vector<Case> cases = gmmreg::golden::SyntheticCases(kDataDir);
+  ASSERT_EQ(cases.size(), 8u);
+  double sum_rms = 0, sum_acc = 0;
+  for (const Case& c : cases) {
+    const auto r = gmmreg::golden::RunCase(c, method, std::string("synthetic_") + method);
+    ASSERT_TRUE(r.ok) << method << " failed on " << c.name;
+    std::printf("  %-8s %-14s RMS %6.2f%%, ID accuracy %5.1f%%\n", method, c.name.c_str(),
+                r.score.rms, 100 * r.score.id_accuracy);
+    sum_rms += r.score.rms;
+    sum_acc += r.score.id_accuracy;
+  }
+  const double rms = sum_rms / cases.size(), acc = sum_acc / cases.size();
+  std::printf("  %-8s mean: RMS %.2f%% of scale, ID accuracy %.1f%%\n", method, rms, 100 * acc);
+  EXPECT_LE(rms, limits.max_rms) << method;
+  EXPECT_GE(acc, limits.min_id_accuracy) << method;
+}
+
+// Measured means over the 8 cases (2026-12-20, identical at 1 and 12
+// threads), RMS in % of scale and ID accuracy:
+//   rigid 16.97 39.1%, tps_l2 10.98 84.4%, tps_kc 6.73 90.4%,
+//   grbf_l2 9.60 88.0%, grbf_kc 9.19 88.7%, em_tps 4.71 89.6%,
+//   em_grbf 8.19 82.7%.
+// Thresholds: RMS + 0.5, ID accuracy - 3 points. The means include single
+// failures: tps_l2 and em_grbf on the face with outliers (RMS 30-34%), and
+// the TPS and GRBF methods on the face with a missing part (RMS 28-34%).
+INSTANTIATE_TEST_SUITE_P(
+    AllMethods, SyntheticTest,
+    ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
+                      std::make_pair("tps_l2", Limits{11.48, 0.814}),
+                      std::make_pair("tps_kc", Limits{7.23, 0.874}),
+                      std::make_pair("grbf_l2", Limits{10.10, 0.850}),
+                      std::make_pair("grbf_kc", Limits{9.69, 0.857}),
+                      std::make_pair("em_tps", Limits{5.21, 0.866}),
+                      std::make_pair("em_grbf", Limits{8.69, 0.797})),
+    [](const ::testing::TestParamInfo<std::pair<const char*, Limits>>& info) {
+      return std::string(info.param.first);
+    });
+
+TEST(SyntheticData, TruthIsConsistent) {
+  for (const Case& c : gmmreg::golden::SyntheticCases(kDataDir)) {
+    ASSERT_EQ(c.partner.size(), c.model.rows()) << c.name;
+    std::vector<bool> used(c.scene.rows(), false);
+    int with_partner = 0;
+    for (int row : c.partner) {
+      if (row < 0) continue;
+      ASSERT_LT(row, int(c.scene.rows())) << c.name;
+      EXPECT_FALSE(used[row]) << c.name << ": scene row " << row << " used twice";
+      used[row] = true;
+      ++with_partner;
+    }
+    // Every model point has a partner except in the "missing" cases.
+    if (c.name.find("missing") == std::string::npos)
+      EXPECT_EQ(with_partner, int(c.model.rows())) << c.name;
+    else
+      EXPECT_EQ(with_partner, int(c.model.rows()) - int(c.model.rows()) / 4) << c.name;
+  }
+}
+
+}  // namespace

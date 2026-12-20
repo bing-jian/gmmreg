@@ -1,8 +1,8 @@
 # Building, testing and running gmmreg
 
-*Last updated 2026-12-19.*
+*Last updated 2026-12-20.*
 
-How to build the C++ code, run its tests, and run a registration. The project overview is in the [README](../README.md); the experiment pipelines are in [`expts/README.md`](../expts/README.md).
+How to build the C++ code, run its tests and benchmarks, and run a registration. The project overview is in the [README](../README.md); the experiment pipelines are in [`expts/README.md`](../expts/README.md).
 
 ## Requirements
 
@@ -48,6 +48,33 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVXL_DIR=$PWD/../../vxl-build
 cmake --build build --parallel $(nproc)
 ctest --test-dir build --output-on-failure
 ```
+
+## Benchmarking on golden data
+
+`bench_golden` runs the methods on the golden cases: data with known answers, in `C++/testdata`. It prints accuracy and time as Markdown tables, so a change can be judged on both. The cases are:
+
+| Group | Cases | Data |
+| --- | --- | --- |
+| `synthetic` | Fish (2D) and face (3D) under known warps, each with no degradation, noise, outliers or a missing part. | [`synthetic_data`](../C++/testdata/synthetic_data/README.md) |
+| `neuropal-within` | 4 worms' neurons registered to a warped copy of themselves. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
+| `neuropal-across` | 4 pairs of worms, with neurons matched by name. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
+| `neuropal-across-all` | All 20 pairs of worms imaged in the same orientation. Not run by default. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
+| `dragon` | 15 scan pairs at each of 24°, 48°, 72° and 96° apart. Rigid only. | [`dragon_data`](../C++/testdata/dragon_data/README.md) |
+
+From `C++/testdata`, after building:
+
+```bash
+OMP_NUM_THREADS=1 ../build/bench_golden                       # all default groups and methods
+../build/bench_golden --groups synthetic --methods tps_l2,tps_kc --repeat 5
+../build/bench_golden --groups neuropal-across-all --csv results.csv
+```
+
+Options:
+- `--repeat N` reports the median time of N runs. Accuracy doesn't depend on it, nor on the thread count.
+- `--csv` writes one row per case and method.
+- `--verbose` keeps the registration code's own progress output.
+
+The accuracy tests (`synthetic_test`, `neuropal_test`, `dragon_test`) run the same cases through the same code, in `C++/golden/`.
 
 ## Running a registration
 

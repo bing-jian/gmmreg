@@ -34,18 +34,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ACROSS = ("sub-38-YAaDV", "sub-64-YAaDV")
 WITHIN = "sub-55-YAaDV"
 
-# Same settings as tests/neuropal_test.cc.
+# Same settings as golden/golden_cases.cc (WriteNonRigidConfig).
 CONFIG = """[FILES]
 model = "{model}"
 scene = "{scene}"
 transformed_model = "{out}"
 [GMMREG_OPT]
 normalize = 1
-level = 3
-sigma = [0.5, 0.1, 0.02]
-lambda = [0, 0, 0]
-fix_affine = [0, 0, 0]
-max_function_evals = [100, 100, 200]
+level = 4
+sigma = [0.3, 0.2, 0.1, 0.05]
+lambda = [0, 0, 0, 0]
+fix_affine = [0, 0, 0, 0]
+max_function_evals = [100, 200, 300, 400]
 """
 
 MODEL = "#257de0"     # blue

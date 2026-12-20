@@ -1,0 +1,325 @@
+#include "golden/golden_cases.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <limits>
+#include <sstream>
+
+#include <vnl/algo/vnl_svd.h>
+#include <vnl/vnl_det.h>
+#include <vnl/vnl_inverse.h>
+
+#include "gmmreg_api.h"
+#include "utils/io_utils.h"
+
+namespace gmmreg {
+namespace golden {
+
+namespace {
+
+const double kPi = 3.14159265358979323846;
+
+vnl_matrix<double> LoadPoints(const std::string& path) {
+  vnl_matrix<double> m;
+  if (LoadMatrixFromTxt(path.c_str(), m) <= 0) {
+    std::fprintf(stderr, "golden: cannot read %s\n", path.c_str());
+  }
+  return m;
+}
+
+std::vector<std::string> LoadLines(const std::string& path) {
+  std::vector<std::string> lines;
+  std::ifstream in(path);
+  for (std::string line; std::getline(in, line);) lines.push_back(line);
+  return lines;
+}
+
+Partners LoadPartners(const std::string& path) {
+  Partners p;
+  std::ifstream in(path);
+  for (int row; in >> row;) p.push_back(row);
+  return p;
+}
+
+// Partners by name: model points whose label ("-" = none) is in the scene.
+Partners PartnersByName(const std::vector<std::string>& model,
+                        const std::vector<std::string>& scene) {
+  std::map<std::string, int> index;
+  for (unsigned j = 0; j < scene.size(); ++j)
+    if (scene[j] != "-") index[scene[j]] = j;
+  Partners p(model.size(), -1);
+  for (unsigned i = 0; i < model.size(); ++i) {
+    auto it = index.find(model[i]);
+    if (it != index.end()) p[i] = it->second;
+  }
+  return p;
+}
+
+// RMS distance of the points from their centroid.
+double ShapeScale(const vnl_matrix<double>& x) {
+  const unsigned d = x.cols();
+  std::vector<double> mean(d, 0);
+  for (unsigned i = 0; i < x.rows(); ++i)
+    for (unsigned k = 0; k < d; ++k) mean[k] += x(i, k) / x.rows();
+  double sum_sq = 0;
+  for (unsigned i = 0; i < x.rows(); ++i)
+    for (unsigned k = 0; k < d; ++k) sum_sq += (x(i, k) - mean[k]) * (x(i, k) - mean[k]);
+  return std::sqrt(sum_sq / x.rows());
+}
+
+vnl_matrix<double> Apply(const Mat4& T, const vnl_matrix<double>& x) {
+  vnl_matrix<double> y(x.rows(), 3);
+  for (unsigned i = 0; i < x.rows(); ++i)
+    for (unsigned r = 0; r < 3; ++r)
+      y(i, r) = T(r, 0) * x(i, 0) + T(r, 1) * x(i, 1) + T(r, 2) * x(i, 2) + T(r, 3);
+  return y;
+}
+
+double ElapsedMs(std::chrono::steady_clock::time_point start) {
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+      .count();
+}
+
+}  // namespace
+
+Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
+  const unsigned d = c.scene.cols();
+  double sum_sq = 0;
+  int matched = 0, correct = 0;
+  for (unsigned i = 0; i < c.partner.size(); ++i) {
+    if (c.partner[i] < 0) continue;
+    double best = std::numeric_limits<double>::max();
+    int nearest = -1;
+    for (unsigned j = 0; j < c.scene.rows(); ++j) {
+      double d2 = 0;
+      for (unsigned k = 0; k < d; ++k) {
+        double t = transformed(i, k) - c.scene(j, k);
+        d2 += t * t;
+      }
+      if (d2 < best) { best = d2; nearest = j; }
+      if (int(j) == c.partner[i]) sum_sq += d2;
+    }
+    correct += (nearest == c.partner[i]);
+    ++matched;
+  }
+  if (matched == 0) return {0, 0};
+  return {std::sqrt(sum_sq / matched) / c.scale, double(correct) / matched};
+}
+
+void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
+                         const std::string& scene_path, const std::string& transformed_path) {
+  std::ofstream f(config_path);
+  f << "[FILES]\n"
+    << "model = \"" << model_path << "\"\n"
+    << "scene = \"" << scene_path << "\"\n"
+    << "transformed_model = \"" << transformed_path << "\"\n"
+    << "[GMMREG_OPT]\n"
+    << "normalize = 1\n"
+    << "level = 4\n"
+    << "sigma = [0.3, 0.2, 0.1, 0.05]\n"
+    << "lambda = [0, 0, 0, 0]\n"
+    << "fix_affine = [0, 0, 0, 0]\n"
+    << "max_function_evals = [100, 200, 300, 400]\n"
+    << "[GMMREG_EM]\n"
+    << "normalize = 1\n"
+    << "outliers = 1\n"
+    << "sigma = 0.5\n"
+    << "beta = 1\n"
+    << "lambda = 1\n"
+    << "anneal = 0.97\n"
+    << "tol = 1e-18\n"
+    << "emtol = 1e-15\n"
+    << "max_iter = 80\n"
+    << "max_em_iter = 8\n";
+}
+
+RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix) {
+  const std::string config = prefix + ".toml";
+  const std::string transformed = "./" + prefix + "_transformed.txt";
+  WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed);
+  const auto start = std::chrono::steady_clock::now();
+  const int status = gmmreg_api(config.c_str(), method.c_str());
+  const double ms = ElapsedMs(start);
+  vnl_matrix<double> result;
+  const bool read = status == 0 && LoadMatrixFromTxt(transformed.c_str(), result) > 0;
+  std::remove(config.c_str());
+  std::remove(transformed.c_str());
+  if (!read || result.rows() != c.model.rows()) return {false, {0, 0}, ms};
+  return {true, ScoreRegistration(result, c), ms};
+}
+
+// ── NeuroPAL ────────────────────────────────────────────────────────────────
+
+std::vector<std::pair<std::string, std::string>> NeuroPalTestPairs() {
+  return {{"sub-38-YAaDV", "sub-64-YAaDV"},
+          {"sub-55-YAaDV", "sub-76-YAaDV"},
+          {"sub-7-YAaLR", "sub-70-YAaLR"},
+          {"sub-62-YAaLR", "sub-70-YAaLR"}};
+}
+
+std::vector<std::pair<std::string, std::string>> NeuroPalAllPairs() {
+  const std::vector<std::vector<std::string>> groups = {
+      {"sub-38-YAaDV", "sub-55-YAaDV", "sub-56-YAaDV", "sub-64-YAaDV", "sub-76-YAaDV"},
+      {"sub-7-YAaLR", "sub-11-YAaLR", "sub-20-YAaLR", "sub-62-YAaLR", "sub-70-YAaLR"}};
+  std::vector<std::pair<std::string, std::string>> pairs;
+  for (const auto& g : groups)
+    for (unsigned i = 0; i < g.size(); ++i)
+      for (unsigned j = i + 1; j < g.size(); ++j) pairs.push_back({g[i], g[j]});
+  return pairs;
+}
+
+std::vector<Case> NeuroPalAcrossWormCases(
+    const std::string& data_dir, const std::vector<std::pair<std::string, std::string>>& pairs) {
+  const std::string dir = data_dir + "/neuropal_data/";
+  std::vector<Case> cases;
+  for (const auto& p : pairs) {
+    Case c;
+    c.group = "neuropal-across";
+    c.name = p.first + " -> " + p.second;
+    c.model_path = dir + p.first + ".txt";
+    c.scene_path = dir + p.second + ".txt";
+    c.model = LoadPoints(c.model_path);
+    c.scene = LoadPoints(c.scene_path);
+    c.partner = PartnersByName(LoadLines(dir + p.first + "_labels.txt"),
+                               LoadLines(dir + p.second + "_labels.txt"));
+    c.unit = "um";
+    cases.push_back(c);
+  }
+  return cases;
+}
+
+std::vector<Case> NeuroPalWithinWormCases(const std::string& data_dir) {
+  const std::string dir = data_dir + "/neuropal_data/";
+  std::vector<Case> cases;
+  for (const char* worm : {"sub-38-YAaDV", "sub-55-YAaDV", "sub-7-YAaLR", "sub-70-YAaLR"}) {
+    Case c;
+    c.group = "neuropal-within";
+    c.name = std::string(worm) + " -> warped copy";
+    c.model_path = dir + worm + ".txt";
+    c.scene_path = dir + "warps/" + worm + "_warp.txt";
+    c.model = LoadPoints(c.model_path);
+    c.scene = LoadPoints(c.scene_path);
+    c.partner = LoadPartners(dir + "warps/" + worm + "_warp_truth.txt");
+    c.unit = "um";
+    cases.push_back(c);
+  }
+  return cases;
+}
+
+// ── Synthetic ───────────────────────────────────────────────────────────────
+
+std::vector<std::string> SyntheticDegradations() {
+  return {"clean", "noise", "outliers", "missing"};
+}
+
+std::vector<Case> SyntheticCases(const std::string& data_dir) {
+  const std::vector<std::pair<std::string, std::string>> shapes = {
+      {"fish", data_dir + "/fish_data/fish_X.txt"},
+      {"face", data_dir + "/face_data/face_X.txt"}};
+  std::vector<Case> cases;
+  for (const auto& shape : shapes) {
+    for (const auto& kind : SyntheticDegradations()) {
+      const std::string stem = data_dir + "/synthetic_data/" + shape.first + "_" + kind;
+      Case c;
+      c.group = "synthetic";
+      c.name = shape.first + " " + kind;
+      c.model_path = shape.second;
+      c.scene_path = stem + "_scene.txt";
+      c.model = LoadPoints(c.model_path);
+      c.scene = LoadPoints(c.scene_path);
+      c.partner = LoadPartners(stem + "_truth.txt");
+      c.scale = ShapeScale(c.model) / 100;  // report errors in % of the scale
+      c.unit = "% of scale";
+      cases.push_back(c);
+    }
+  }
+  return cases;
+}
+
+// ── Dragon ──────────────────────────────────────────────────────────────────
+
+std::map<int, Mat4> LoadDragonPoses(const std::string& data_dir) {
+  std::map<int, Mat4> poses;
+  std::ifstream in(data_dir + "/dragon_data/poses.txt");
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream row(line);
+    int deg;
+    row >> deg;
+    Mat4 T;
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) row >> T(i, j);
+    poses[deg] = T;
+  }
+  return poses;
+}
+
+vnl_matrix<double> LoadDragonView(const std::string& data_dir, int degrees) {
+  return LoadPoints(data_dir + "/dragon_data/view_" + std::to_string(degrees) + ".txt");
+}
+
+Mat3 FitRotation(const vnl_matrix<double>& a, const vnl_matrix<double>& b) {
+  double ma[3] = {0, 0, 0}, mb[3] = {0, 0, 0};
+  for (unsigned i = 0; i < a.rows(); ++i)
+    for (int k = 0; k < 3; ++k) { ma[k] += a(i, k) / a.rows(); mb[k] += b(i, k) / b.rows(); }
+  vnl_matrix<double> H(3, 3, 0.0);  // sum (b_i - mb)(a_i - ma)^T
+  for (unsigned i = 0; i < a.rows(); ++i)
+    for (int r = 0; r < 3; ++r)
+      for (int c = 0; c < 3; ++c) H(r, c) += (b(i, r) - mb[r]) * (a(i, c) - ma[c]);
+  vnl_svd<double> svd(H);
+  vnl_matrix<double> U = svd.U(), V = svd.V();
+  vnl_matrix<double> D(3, 3, 0.0);
+  D(0, 0) = D(1, 1) = 1;
+  D(2, 2) = vnl_det(Mat3((U * V.transpose()).data_block())) < 0 ? -1 : 1;
+  return Mat3((U * D * V.transpose()).data_block());
+}
+
+double RotationAngleDegrees(const Mat3& R) {
+  double c = (R(0, 0) + R(1, 1) + R(2, 2) - 1) / 2;
+  return std::acos(std::max(-1.0, std::min(1.0, c))) * 180 / kPi;
+}
+
+double DragonSuccessDegrees() { return 2 * std::acos(0.99) * 180 / kPi; }
+
+DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
+                           const std::map<int, Mat4>& poses, const std::string& prefix) {
+  const std::string dir = data_dir + "/dragon_data/";
+  const std::string config = prefix + ".toml";
+  const std::string transformed = "./" + prefix + "_transformed.txt";
+  {
+    std::ofstream f(config);
+    f << "[FILES]\n"
+      << "model = \"" << dir << "view_" << a << ".txt\"\n"
+      << "scene = \"" << dir << "view_" << b << ".txt\"\n"
+      << "transformed_model = \"" << transformed << "\"\n"
+      << "[GMMREG_OPT]\n"
+      << "normalize = 1\n"
+      << "level = 4\n"
+      << "sigma = [0.5, 0.2, 0.1, 0.05]\n"
+      << "max_function_evals = [100, 100, 100, 100]\n";
+  }
+  const auto start = std::chrono::steady_clock::now();
+  const int status = gmmreg_api(config.c_str(), "rigid");
+  const double ms = ElapsedMs(start);
+  vnl_matrix<double> model = LoadDragonView(data_dir, a), result;
+  const bool read = status == 0 && LoadMatrixFromTxt(transformed.c_str(), result) > 0;
+  std::remove(config.c_str());
+  std::remove(transformed.c_str());
+  if (!read || result.rows() != model.rows()) return {false, 180, 1e9, ms};
+
+  const Mat4 T = poses.at(b) * vnl_inverse(poses.at(a));  // a -> world -> b
+  Mat3 R_true;
+  for (int r = 0; r < 3; ++r)
+    for (int c = 0; c < 3; ++c) R_true(r, c) = T(r, c);
+  const vnl_matrix<double> truth = Apply(T, model);
+  double sum_sq = 0;
+  for (unsigned i = 0; i < model.rows(); ++i)
+    for (int k = 0; k < 3; ++k) sum_sq += std::pow(result(i, k) - truth(i, k), 2);
+  return {true, RotationAngleDegrees(FitRotation(model, result) * R_true.transpose()),
+          1000 * std::sqrt(sum_sq / model.rows()), ms};
+}
+
+}  // namespace golden
+}  // namespace gmmreg

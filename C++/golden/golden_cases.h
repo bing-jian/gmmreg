@@ -1,0 +1,102 @@
+// Registration problems with known answers ("golden cases"), and how to run
+// and score them. Shared by the accuracy tests (tests/neuropal_test.cc,
+// tests/synthetic_test.cc, tests/dragon_test.cc) and bench_golden.
+//
+// The data lives under C++/testdata; every function takes the path of that
+// folder (`data_dir`), and the READMEs in its subfolders describe the data.
+
+#ifndef GMMREG_GOLDEN_CASES_H_
+#define GMMREG_GOLDEN_CASES_H_
+
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_matrix_fixed.h>
+
+namespace gmmreg {
+namespace golden {
+
+// partner[i] is the scene row of model point i, or -1 if it has none.
+using Partners = std::vector<int>;
+
+// A non-rigid problem: register `model` to `scene`, whose true
+// correspondence is `partner`. Errors are reported in `unit`, after
+// dividing by `scale` (1 to keep the data's own units).
+struct Case {
+  std::string group;       // e.g. "neuropal-within"
+  std::string name;        // e.g. "sub-55-YAaDV -> warped copy"
+  std::string model_path, scene_path;
+  vnl_matrix<double> model, scene;
+  Partners partner;
+  double scale = 1;
+  std::string unit;
+};
+
+struct Score {
+  double rms;          // over model points with a partner, in the case's unit
+  double id_accuracy;  // fraction whose nearest scene point is their partner
+};
+
+// Scores `transformed` (the model after registration) against the case.
+Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c);
+
+// Registration settings used for all non-rigid golden cases: the face
+// test's schedule (sigma 0.5, 0.1, 0.02 for the L2/KC methods; the face
+// test's EM settings), model points as control points.
+void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
+                         const std::string& scene_path, const std::string& transformed_path);
+
+struct RunResult {
+  bool ok;           // gmmreg_api returned 0 and wrote a result of the right size
+  Score score;
+  double elapsed_ms; // wall time of the gmmreg_api call
+};
+
+// Runs `method` on `c`, using `prefix` for the temporary config and result
+// files (removed afterwards).
+RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix);
+
+// NeuroPAL worms (neuropal_data/). Errors in micrometres.
+std::vector<Case> NeuroPalWithinWormCases(const std::string& data_dir);
+std::vector<Case> NeuroPalAcrossWormCases(
+    const std::string& data_dir, const std::vector<std::pair<std::string, std::string>>& pairs);
+// The 4 pairs the tests use (two per orientation group), and all 20
+// same-orientation pairs.
+std::vector<std::pair<std::string, std::string>> NeuroPalTestPairs();
+std::vector<std::pair<std::string, std::string>> NeuroPalAllPairs();
+
+// Synthetic warps of the fish and face (synthetic_data/). Errors as a
+// percentage of the model's scale (RMS distance from its centroid).
+std::vector<Case> SyntheticCases(const std::string& data_dir);
+std::vector<std::string> SyntheticDegradations();  // clean, noise, outliers, missing
+
+// Dragon scans (dragon_data/): rigid only.
+using Mat3 = vnl_matrix_fixed<double, 3, 3>;
+using Mat4 = vnl_matrix_fixed<double, 4, 4>;
+std::map<int, Mat4> LoadDragonPoses(const std::string& data_dir);
+vnl_matrix<double> LoadDragonView(const std::string& data_dir, int degrees);
+
+// The rotation that best maps a (centred) onto b (centred).
+Mat3 FitRotation(const vnl_matrix<double>& a, const vnl_matrix<double>& b);
+double RotationAngleDegrees(const Mat3& R);
+// The paper's success criterion: cos(error / 2) > 0.99, about 16.22 degrees.
+double DragonSuccessDegrees();
+
+struct DragonResult {
+  bool ok;
+  double rotation_error;  // degrees
+  double rms;             // millimetres, transformed model vs. true positions
+  double elapsed_ms;
+};
+
+// Rigidly registers view `a` to view `b` (4 levels, sigma 0.5 to 0.05).
+DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
+                           const std::map<int, Mat4>& poses, const std::string& prefix);
+
+}  // namespace golden
+}  // namespace gmmreg
+
+#endif  // GMMREG_GOLDEN_CASES_H_

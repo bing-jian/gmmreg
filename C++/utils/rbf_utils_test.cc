@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstdlib>
 
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
@@ -136,4 +137,79 @@ TEST(ComputeGaussianKernel, KSymmetric) {
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             EXPECT_NEAR(K(i, j), K(j, i), 1e-10);
+}
+
+// ── ComputeTPSKernel matches the earlier implementation ──────────────────────
+
+namespace {
+
+vnl_matrix<double> RandomPoints(int rows, int cols, unsigned seed) {
+    std::srand(seed);
+    vnl_matrix<double> m(rows, cols);
+    for (int i = 0; i < rows; ++i)
+        for (int j = 0; j < cols; ++j)
+            m(i, j) = std::rand() / double(RAND_MAX) * 2.0 - 1.0;
+    return m;
+}
+
+// The implementation before the allocation-free rewrite, kept to check that
+// the rewrite computes the same bits.
+void ReferenceTPSKernel(const vnl_matrix<double>& model,
+                        const vnl_matrix<double>& ctrl_pts,
+                        vnl_matrix<double>& U, vnl_matrix<double>& K) {
+    const int m = model.rows(), n = ctrl_pts.rows(), d = ctrl_pts.cols();
+    U.set_size(m, n); U.fill(0);
+    K.set_size(n, n); K.fill(0);
+    for (int i = 0; i < m; ++i)
+        for (int j = 0; j < n; ++j) {
+            vnl_vector<double> v = model.get_row(i) - ctrl_pts.get_row(j);
+            if (d == 2) {
+                double r = v.squared_magnitude();
+                if (r > 1e-6) U(i, j) = r * log(r) / 2;
+            } else if (d == 3) {
+                U(i, j) = -v.two_norm();
+            }
+        }
+    for (int i = 0; i < n; ++i)
+        for (int j = i + 1; j < n; ++j) {
+            vnl_vector<double> v = ctrl_pts.get_row(i) - ctrl_pts.get_row(j);
+            if (d == 2) {
+                double r = v.squared_magnitude();
+                if (r > 1e-6) K(i, j) = r * log(r) / 2;
+            } else if (d == 3) {
+                K(i, j) = -v.two_norm();
+            }
+            K(j, i) = K(i, j);
+        }
+}
+
+}  // namespace
+
+TEST(ComputeTPSKernel, MatchesReferenceBitForBit) {
+    for (int d : {2, 3}) {
+        vnl_matrix<double> model = RandomPoints(40, d, 1), ctrl = RandomPoints(12, d, 2);
+        vnl_matrix<double> U, K, U_ref, K_ref;
+        ComputeTPSKernel(model, ctrl, U, K);
+        ReferenceTPSKernel(model, ctrl, U_ref, K_ref);
+        EXPECT_TRUE(U == U_ref) << "d=" << d;
+        EXPECT_TRUE(K == K_ref) << "d=" << d;
+        // Model points equal to the control points (r = 0 on the diagonal).
+        ComputeTPSKernel(ctrl, ctrl, U, K);
+        ReferenceTPSKernel(ctrl, ctrl, U_ref, K_ref);
+        EXPECT_TRUE(U == U_ref) << "d=" << d << ", model = ctrl";
+        EXPECT_TRUE(K == K_ref) << "d=" << d << ", model = ctrl";
+    }
+}
+
+// Points closer than the 2D cutoff (r^2 <= 1e-6) get a zero kernel value.
+TEST(ComputeTPSKernel, NearbyPointsBelowCutoffAreZero2D) {
+    vnl_matrix<double> model(1, 2), ctrl(2, 2);
+    model(0, 0) = 0.0; model(0, 1) = 0.0;
+    ctrl(0, 0) = 5e-4; ctrl(0, 1) = 0.0;   // r^2 = 2.5e-7
+    ctrl(1, 0) = 1.0;  ctrl(1, 1) = 0.0;   // r^2 = 1
+    vnl_matrix<double> U, K;
+    ComputeTPSKernel(model, ctrl, U, K);
+    EXPECT_EQ(U(0, 0), 0.0);
+    EXPECT_EQ(U(0, 1), 0.0);  // r^2 log r^2 / 2 = 0 at r^2 = 1
+    EXPECT_NEAR(K(0, 1), (1 - 5e-4) * (1 - 5e-4) * std::log((1 - 5e-4) * (1 - 5e-4)) / 2, 1e-15);
 }

@@ -17,6 +17,10 @@ A python implementation (unoptimized and mainly for proof of concept) can be fou
 
 ## Featured Applications
 
+ * [Neuron Tracking with Deep Learning and Targeted Augmentation](https://doi.org/10.1038/s41592-023-02096-3)
+
+Park et al. at EPFL segment and track neurons in the moving and deforming brain of *C. elegans* with a neural network. Instead of annotating many brain postures by hand, their "targeted augmentation" synthesizes annotations for new postures by deforming a few manual ones. In ["Automated neuron tracking inside moving and deforming C. elegans using deep learning and targeted augmentation"](https://doi.org/10.1038/s41592-023-02096-3) (Nature Methods, 2024), when neurons are tracked as 3D volumes, they use our algorithm both for the coarse alignment of whole-brain images and to match the neurons of an annotated volume to those of a new posture, before optical flow refines the deformation: *"The Jian-Vemuri method ignores the identities of the neurons and matches the constellation of point clouds."* Their open-source code, [targettrack](https://github.com/rahi-lab/targettrack), calls both [gmmreg-python](https://github.com/bing-jian/gmmreg-python) and this repository's `gmmreg_demo`.
+
  * [Garment Retexturing](https://www.researchgate.net/publication/327835781_From_2D_to_3D_Geodesic-based_Garment_Matching)
 
  <img src="images/garment_retexturing.png">
@@ -33,6 +37,14 @@ under different conditions and fast execution time. Additionally,
 Gaussian mixtures provide robust results even if
 the shapes have different features, such as different neck
 lines, hand positions and folds."*
+
+ * [Tracking Neurons in a Moving and Deforming Brain](https://doi.org/10.1371/journal.pcbi.1005517)
+
+ <img src="images/celegans_neuron_registration.png" width="720">
+
+To record whole-brain neural activity in freely moving *C. elegans*, Nguyen et al. at Princeton had to keep track of which neuron is which while the worm's head bends and deforms. In ["Automatically tracking neurons in a moving and deforming brain"](https://doi.org/10.1371/journal.pcbi.1005517) (PLOS Computational Biology, 2017), they modified our point set registration algorithm for this. Each brain volume is represented as a Gaussian mixture, one Gaussian per neuron, with the brightness and size of the neuron setting its amplitude and width, and registered to 300 reference volumes with a thin-plate spline deformation (panel A above). The matches form a feature vector for each neuron (B), and clustering these vectors (C) gives each neuron a consistent identity over time (D). The pipeline tracked 156 neurons through an 8-minute recording.
+
+<sub>Figure: Fig 4 of J. P. Nguyen, A. N. Linder, G. S. Plummer, J. W. Shaevitz and A. M. Leifer, "Automatically tracking neurons in a moving and deforming brain", PLOS Comput. Biol. 13(5): e1005517 (2017), [doi:10.1371/journal.pcbi.1005517](https://doi.org/10.1371/journal.pcbi.1005517). © 2017 Nguyen et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized.</sub>
 
  * [Block Assembly for Global Registration of Building Scans](https://3d.bk.tudelft.nl/liangliang/publications/2016/block_assembly/block_assembly.html)
 <p align="middle">

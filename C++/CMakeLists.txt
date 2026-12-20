@@ -275,6 +275,17 @@ gtest_discover_tests(neuropal_test
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
 )
 
+add_executable(dragon_test tests/dragon_test.cc)
+target_include_directories(dragon_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(dragon_test
+    GTest::gtest_main
+    Threads::Threads
+    gmmreg_api
+)
+gtest_discover_tests(dragon_test
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+)
+
 add_executable(gmmreg_rigid_func_test tests/gmmreg_rigid_func_test.cc)
 target_include_directories(gmmreg_rigid_func_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gmmreg_rigid_func_test

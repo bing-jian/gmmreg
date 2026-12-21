@@ -22,7 +22,7 @@ A point `p` in view `a`'s frame is at `T_b · T_a⁻¹ · p` in view `b`'s frame
 
 ## How the test uses them
 
-For a separation of 24°, 48° or 72°, each of the 15 views is registered to the view that far round the turntable. The settings are `normalize = 1` and four levels with σ = 0.5, 0.2, 0.1, 0.05. A case succeeds if the rotation error is below 16.26°, the paper's criterion (cos(error/2) > 0.99). The rotation is fitted from the model to the transformed model, so the test doesn't depend on how parameters are stored.
+For a separation of 24°, 48° or 72°, each of the 15 views is registered to the view that far round the turntable. The settings are `normalize = 1` and four levels with σ = 0.5, 0.2, 0.1, 0.05. A case succeeds if the rotation error is below 16.22°, the paper's criterion (cos(error/2) > 0.99). The rotation is fitted from the model to the transformed model, so the test doesn't depend on how parameters are stored.
 
 Results measured 2026-12-19, identical at 1 and 12 threads:
 

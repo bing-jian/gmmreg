@@ -133,6 +133,14 @@ TARGET_LINK_LIBRARIES(extract_correspondence vnl vnl_algo)
 
 ADD_LIBRARY(gmmreg_api ${API_LIBRARY_TYPE} ${GMMREG_API_SRCS} ${GMMREG_API_HDRS})
 TARGET_LINK_LIBRARIES(gmmreg_api vnl_algo vnl vcl)
+
+# Golden cases (data with known answers): shared by the accuracy tests and
+# bench_golden. See golden/golden_cases.h.
+add_library(golden_cases STATIC golden/golden_cases.cc)
+target_include_directories(golden_cases PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(golden_cases gmmreg_api vnl_algo vnl vcl)
+add_executable(bench_golden golden/bench_golden.cpp)
+target_link_libraries(bench_golden golden_cases)
 IF(UNIX)
   TARGET_LINK_LIBRARIES(gmmreg_api m)
 ENDIF(UNIX)
@@ -270,8 +278,21 @@ target_link_libraries(neuropal_test
     GTest::gtest_main
     Threads::Threads
     gmmreg_api
+    golden_cases
 )
 gtest_discover_tests(neuropal_test
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+)
+
+add_executable(synthetic_test tests/synthetic_test.cc)
+target_include_directories(synthetic_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(synthetic_test
+    GTest::gtest_main
+    Threads::Threads
+    gmmreg_api
+    golden_cases
+)
+gtest_discover_tests(synthetic_test
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
 )
 
@@ -281,6 +302,7 @@ target_link_libraries(dragon_test
     GTest::gtest_main
     Threads::Threads
     gmmreg_api
+    golden_cases
 )
 gtest_discover_tests(dragon_test
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata

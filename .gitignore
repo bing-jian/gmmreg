@@ -210,3 +210,6 @@ data/lounge/LoungeRGBDImages.zip
 data/lounge/color/
 data/lounge/depth/
 data/lounge/lounge.ply
+
+# Generated on demand by C++/testdata/scaling_data/make_scaling.py
+C++/testdata/scaling_data/blob_*

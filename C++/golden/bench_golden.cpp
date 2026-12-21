@@ -7,12 +7,18 @@
 //                      of the CMU road, rigid only), neuropal-within,
 //                      neuropal-across (the tests' 4 pairs), neuropal-across-all
 //                      (all 20 same-orientation pairs), dragon (24/48/72/96
-//                      degrees, rigid only)
+//                      degrees, rigid only), scaling (a 3D shape at 1k, 5k and
+//                      20k points, one row per method and size; needs
+//                      scaling_data/make_scaling.py first)
 //                      (default: synthetic,road,neuropal-within,neuropal-across,
 //                      dragon)
+//   --em_max_points N  in the scaling group, skip the EM methods on cases
+//                      with more than N points (default 5000): they store
+//                      dense model x scene matrices
 //   --methods LIST     comma-separated (default: all 7)
 //   --repeat N         run each case N times and report the median time (default 1)
-//   --csv FILE         also write one row per case and method
+//   --csv FILE         also write one row per case and method (off_surface_rms
+//                      is filled in for the scaling group only)
 //   --verbose          keep the registration code's own progress output
 //
 // Accuracy is deterministic (results don't depend on the thread count), so
@@ -64,6 +70,7 @@ struct Options {
   std::vector<std::string> methods = {"rigid",   "tps_l2", "tps_kc", "grbf_l2",
                                       "grbf_kc", "em_tps", "em_grbf"};
   int repeat = 1;
+  int em_max_points = 5000;
   std::string csv;
   bool verbose = false;
 };
@@ -77,6 +84,7 @@ bool ParseArgs(int argc, char** argv, Options* o) {
     else if (a == "--groups" && (v = next())) o->groups = Split(v);
     else if (a == "--methods" && (v = next())) o->methods = Split(v);
     else if (a == "--repeat" && (v = next())) o->repeat = std::max(1, std::atoi(v));
+    else if (a == "--em_max_points" && (v = next())) o->em_max_points = std::atoi(v);
     else if (a == "--csv" && (v = next())) o->csv = v;
     else if (a == "--verbose") o->verbose = true;
     else {
@@ -141,7 +149,7 @@ void RunCaseGroup(const std::string& group, const Options& o, std::ofstream* csv
       }
       if (csv)
         *csv << group << "," << c.name << "," << method << "," << (r.ok ? 1 : 0) << ","
-             << r.score.rms << "," << r.score.id_accuracy << "," << ms << "\n";
+             << r.score.rms << "," << r.score.id_accuracy << "," << ms << ",\n";
     }
     double mean_rms = 0, mean_acc = 0;
     for (double x : rms) mean_rms += x / rms.size();
@@ -151,6 +159,50 @@ void RunCaseGroup(const std::string& group, const Options& o, std::ofstream* csv
                  100 * mean_acc, acc.empty() ? 0 : 100 * *std::min_element(acc.begin(), acc.end()),
                  failed, Median(case_ms), total_ms / 1000);
     std::fflush(out);
+  }
+}
+
+// Scaling: one row per method and size, since the point is how time grows.
+void RunScaling(const Options& o, std::ofstream* csv) {
+  const std::vector<Case> cases = gmmreg::golden::ScalingCases(o.data_dir);
+  if (cases.empty()) {
+    std::fprintf(stderr,
+                 "bench_golden: no scaling cases; run scaling_data/make_scaling.py first\n");
+    return;
+  }
+  std::fprintf(out,
+               "\n### scaling (3D, 5x5x5 grid of control points; RMS in %% of scale; "
+               "off-surface RMS counts only the error along the scene's surface normal)\n\n");
+  std::fprintf(out, "| Method | Points | RMS | Off-surface RMS | Median time (s) |\n"
+                    "| --- | --- | --- | --- | --- |\n");
+  for (const auto& method : o.methods) {
+    for (const Case& c : cases) {
+      const int n = c.model.rows();
+      if (method.compare(0, 3, "em_") == 0 && n > o.em_max_points) {
+        std::fprintf(out, "| %s | %d | skipped (--em_max_points %d) | - | - |\n", method.c_str(),
+                     n, o.em_max_points);
+        continue;
+      }
+      std::vector<double> times;
+      gmmreg::golden::RunResult r{};
+      for (int k = 0; k < o.repeat; ++k) {
+        r = gmmreg::golden::RunCase(c, method, "bench_golden");
+        times.push_back(r.elapsed_ms);
+      }
+      const double ms = Median(times);
+      char rms[32] = "failed", normal[32] = "-";
+      if (r.ok) {
+        std::snprintf(rms, sizeof rms, "%.2f", r.score.rms);
+        std::snprintf(normal, sizeof normal, "%.2f", r.score.normal_rms);
+      }
+      std::fprintf(out, "| %s | %d | %s | %s | %.2f |\n", method.c_str(), n, rms, normal,
+                   ms / 1000);
+      std::fflush(out);
+      if (csv)
+        *csv << "scaling," << c.name << "," << method << "," << (r.ok ? 1 : 0) << ","
+             << r.score.rms << "," << r.score.id_accuracy << "," << ms << ","
+             << r.score.normal_rms << "\n";
+    }
   }
 }
 
@@ -190,7 +242,7 @@ void RunDragon(const Options& o, std::ofstream* csv) {
       }
       if (csv)
         *csv << "dragon-" << sep << "," << a << " -> " << b << ",rigid," << (r.ok ? 1 : 0)
-             << "," << r.rms << "," << r.rotation_error << "," << Median(times) << "\n";
+             << "," << r.rms << "," << r.rotation_error << "," << Median(times) << ",\n";
     }
     char mean_err[32] = "-", median_rms[32] = "-";
     if (successes) {
@@ -212,7 +264,8 @@ int main(int argc, char** argv) {
   std::ofstream* csv = nullptr;
   if (!o.csv.empty()) {
     csv_file.open(o.csv);
-    csv_file << "group,case,method,ok,rms,id_accuracy_or_rotation_error,time_ms\n";
+    csv_file << "group,case,method,ok,rms,id_accuracy_or_rotation_error,time_ms,"
+                "off_surface_rms\n";
     csv = &csv_file;
   }
   if (!o.verbose) {
@@ -229,6 +282,8 @@ int main(int argc, char** argv) {
   for (const auto& group : o.groups) {
     if (group == "dragon")
       RunDragon(o, csv);
+    else if (group == "scaling")
+      RunScaling(o, csv);
     else
       RunCaseGroup(group, o, csv);
   }

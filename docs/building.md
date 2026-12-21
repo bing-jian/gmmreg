@@ -60,6 +60,7 @@ ctest --test-dir build --output-on-failure
 | `neuropal-within` | 4 worms' neurons registered to a warped copy of themselves. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
 | `neuropal-across` | 4 pairs of worms, with neurons matched by name. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
 | `neuropal-across-all` | All 20 pairs of worms imaged in the same orientation. Not run by default. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
+| `scaling` | One 3D warp sampled at 1k, 5k and 20k points, with a grid of control points, for timing at scale. Not run by default; generate the data with `scaling_data/make_scaling.py` first. | [`scaling_data`](../C++/testdata/scaling_data/README.md) |
 | `dragon` | 15 scan pairs at each of 24°, 48°, 72° and 96° apart. Rigid only. | [`dragon_data`](../C++/testdata/dragon_data/README.md) |
 
 From `C++/testdata`, after building:

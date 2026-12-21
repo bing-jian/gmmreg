@@ -29,7 +29,9 @@ struct Case {
   std::string group;       // e.g. "neuropal-within"
   std::string name;        // e.g. "sub-55-YAaDV -> warped copy"
   std::string model_path, scene_path;
+  std::string ctrl_pts_path;  // empty: the model's own points
   vnl_matrix<double> model, scene;
+  vnl_matrix<double> scene_normals;  // unit surface normals per scene row, or empty
   Partners partner;
   double scale = 1;
   std::string unit;
@@ -39,6 +41,10 @@ struct Case {
 struct Score {
   double rms;          // over model points with a partner, in the case's unit
   double id_accuracy;  // fraction whose nearest scene point is their partner
+  // RMS of the error along the partner's surface normal: how far points end
+  // up off the scene's surface, ignoring sliding along it. 0 if the case has
+  // no normals.
+  double normal_rms = 0;
 };
 
 // Scores `transformed` (the model after registration) against the case.
@@ -52,9 +58,10 @@ Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c);
 // methods use the EM settings of data/face.ini. synthetic_data/README.md
 // has the measurements behind these choices.
 double GoldenLambda(const std::string& method);
+// `ctrl_pts_path`, if not empty, replaces the model points as control points.
 void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
                          const std::string& scene_path, const std::string& transformed_path,
-                         const std::string& method);
+                         const std::string& method, const std::string& ctrl_pts_path = "");
 
 // Registration settings for the rigid golden cases (road and dragon): four
 // levels, sigma 0.5, 0.2, 0.1, 0.05, 100 function evaluations each.
@@ -91,6 +98,12 @@ std::vector<std::string> SyntheticDegradations();  // clean, noise, outliers, mi
 // road's scale.
 std::vector<int> RoadAngles();
 std::vector<Case> RoadCases(const std::string& data_dir);
+
+// Large synthetic 3D cases for timing (scaling_data/): a bumpy sphere at
+// each size, under one smooth warp, with a 5 x 5 x 5 grid of control
+// points. Not committed: make_scaling.py writes them, and only the sizes
+// whose files exist are returned. Errors in % of the model's scale.
+std::vector<Case> ScalingCases(const std::string& data_dir);
 
 // Dragon scans (dragon_data/): rigid only.
 using Mat3 = vnl_matrix_fixed<double, 3, 3>;

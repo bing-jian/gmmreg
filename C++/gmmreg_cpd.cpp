@@ -32,14 +32,12 @@ void CoherentPointDriftGrbf::PrepareBasisKernel() {
 
 double CoherentPointDriftGrbf::UpdateParam() {
   double bending = vnl_trace(param_all_.transpose() * kernel_ * param_all_);
-  double row_sum;
   for (int i = 0; i < m_; ++i) {
-    row_sum  = P.get_row(i).sum();
-    dPG.set_row(i, row_sum * basis_.get_row(i));
-    dPY0.set_row(i, row_sum * model_.get_row(i));
+    dPG.set_row(i, p1_[i] * basis_.get_row(i));
+    dPY0.set_row(i, p1_[i] * model_.get_row(i));
   }
   vnl_qr<double> qr(Gtranspose * dPG + lambda_ * sigma_ * sigma_ * kernel_); //, 1e-18);
-  param_all_ = qr.solve(Gtranspose * (P * scene_ - dPY0));
+  param_all_ = qr.solve(Gtranspose * (py_ - dPY0));
   //param_all = invG*(P*scene-dPY0);
   return bending;
 }
@@ -72,18 +70,21 @@ void CoherentPointDriftTps::PrepareBasisKernel() {
   vnl_matrix<double> Gtranspose;
   Gtranspose = G.transpose();
 
+  // Thin QR of Pm (m x (d+1)): Pm = Q1 R. The full Q is m x m, and its
+  // other columns Q2 enter only through Q2 Q2^T = I - Q1 Q1^T, so neither Q
+  // nor Q2 Q2^T is formed.
   vnl_qr<double> qr_Pm(Pm);
-  Q1 = qr_Pm.Q().extract(m_, d_ + 1);
-  Q2 = qr_Pm.Q().extract(m_, m_ - d_ - 1, 0, d_ + 1);
   R = qr_Pm.R().extract(d_ + 1, d_ + 1);
-
   vnl_svd<double> svd(R);
   invR = svd.inverse();
-  nP.set_size(m_, s_);
+  Q1 = Pm * invR;
+  nPY_.set_size(m_, d_);
+  nPY_.fill(0);
 
-  vnl_matrix<double> A = G.transpose() * Q2 * Q2.transpose() * G + lambda_ * kernel_;
-  vnl_qr<double> qr2(A);
-  invG = qr2.inverse() * G.transpose() * Q2 * Q2.transpose();
+  // G^T Q2 Q2^T = G^T - (G^T Q1) Q1^T.
+  const vnl_matrix<double> GtQ2Q2t = G.transpose() - (G.transpose() * Q1) * Q1.transpose();
+  vnl_qr<double> qr2(GtQ2Q2t * G + lambda_ * kernel_);
+  invG = qr2.inverse() * GtQ2Q2t;
 }
 
 double CoherentPointDriftTps::UpdateParam() {
@@ -91,18 +92,13 @@ double CoherentPointDriftTps::UpdateParam() {
   //std::cout << "before: tps " << tps.array_two_norm() << std::endl;
   double bending = vnl_trace(tps_.transpose() * kernel_ * tps_);
   //std::cout << "bending = " << bending << std::endl;
-  double row_sum;
   for (int i = 0; i < m_; ++i) {
-    row_sum  = P.get_row(i).sum();
-    if (row_sum > eps_) {
-      nP.set_row(i, P.get_row(i) / row_sum);
+    if (p1_[i] > eps_) {
+      nPY_.set_row(i, py_.get_row(i) / p1_[i]);
     }
   }
-  //std::cout << "before: nP " << nP.array_two_norm() << std::endl;
-  //vnl_qr<double> qr(G.transpose()*Q2*Q2.transpose()*G+lambda*kernel);
-  //tps = qr.solve(G.transpose()*Q2*Q2.transpose()*(nP*scene));
-  tps_ = invG * (nP * scene_);
-  affine_ = invR * Q1.transpose() * (nP * scene_ - model_ - G * tps_);
+  tps_ = invG * nPY_;
+  affine_ = invR * Q1.transpose() * (nPY_ - model_ - G * tps_);
   param_all_.update(affine_);
   param_all_.update(tps_, d_+1);
   //std::cout << "after: tps" << tps.array_two_norm() << std::endl;
@@ -121,7 +117,6 @@ void CoherentPointDrift::StartRegistration(vnl_vector<double>& params) {
   //vnl_matrix<double> eye(n,n);
   //eye.set_identity();
   /*PrepareBasisKernel(); already done */
-  P.set_size(model_.rows(), scene_.rows());
   double bending;
   //column_sum.set_size(s);
   while ((iter < max_iter) && (ntol > tol)) {
@@ -133,7 +128,7 @@ void CoherentPointDrift::StartRegistration(vnl_vector<double>& params) {
       //std::cout << "E="<<E<<"\t";
       //std::cout << "sigma="<<sigma<<std::endl;
       E_old = E;
-      ComputeP(moving_model, scene_, P, Eu, sigma_, outliers);
+      ComputePStats(moving_model, scene_, sigma_, outliers, &p1_, &py_, &Eu);
       bending = UpdateParam();
       moving_model = model_ + basis_ * param_all_;
       E = Eu + (lambda_ / 2) * bending;

@@ -129,22 +129,26 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   // Per-row sums added in index order: deterministic for any thread count
   // (an OpenMP reduction adds per-thread partials in arbitrary order).
   std::vector<T> row_sum(m, T(0));
-  #pragma omp parallel for
-  for (int j = 0; j < m; ++j) {
+  #pragma omp parallel
+  {
+    // One neighbor list per thread, reused across queries (radiusSearch
+    // clears it). Reserving n entries per query, as before, allocated
+    // m x n entries per call.
     NeighborList<T> indices_distances;
-    indices_distances.reserve(unsigned(n));
-
-    size_t nfound =
-        tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
-    T cost_ij = 0;
-    for (size_t i = 0; i < nfound; ++i) {
-      const auto entry = indices_distances[i];
-      cost_ij = std::exp(-entry.second * inv_h2);
-      for (int d = 0; d < dim; ++d) {
-        grad[j * dim + d] -=
-            cost_ij * 2.0 * (A[j * dim + d] - B[entry.first * dim + d]);
+    #pragma omp for
+    for (int j = 0; j < m; ++j) {
+      size_t nfound =
+          tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
+      T cost_ij = 0;
+      for (size_t i = 0; i < nfound; ++i) {
+        const auto entry = indices_distances[i];
+        cost_ij = std::exp(-entry.second * inv_h2);
+        for (int d = 0; d < dim; ++d) {
+          grad[j * dim + d] -=
+              cost_ij * 2.0 * (A[j * dim + d] - B[entry.first * dim + d]);
+        }
+        row_sum[j] += cost_ij;
       }
-      row_sum[j] += cost_ij;
     }
   }
   for (int j = 0; j < m; ++j) cross_term += row_sum[j];
@@ -205,8 +209,6 @@ template <typename T>
   int dim = moving.cols();
 
   const T* A = moving.data_block();
-  const T* B = tree.matrix_adaptor.derived().data_block();
-  int n = tree.matrix_adaptor.derived().rows();
 
   T cutoff_radius = scale * DEFAULT_EPSILON_COEFF;
   T r2 = cutoff_radius * cutoff_radius;
@@ -214,11 +216,9 @@ template <typename T>
   nanoflann::SearchParameters params;
   params.sorted = false;
 
+  NeighborList<T> indices_distances;  // reused: radiusSearch clears it
   #pragma omp for
   for (int j = 0; j < m; ++j) {
-    NeighborList<T> indices_distances;
-    indices_distances.reserve(unsigned(n));
-
     size_t nfound =
         tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
     for (size_t i = 0; i < nfound; ++i) {

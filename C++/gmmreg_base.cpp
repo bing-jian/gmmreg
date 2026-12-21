@@ -68,8 +68,6 @@ void Base::BuildTrees() {
 #ifdef USE_KDTREE
   scene_tree_.reset(new NanoflannTree<double>(scene_));
   scene_tree_->tree.buildIndex();
-  model_tree_.reset(new NanoflannTree<double>(model_));
-  model_tree_->tree.buildIndex();
 #endif
 }
 

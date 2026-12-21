@@ -39,9 +39,9 @@ class CoherentPointDrift : public Base {
   vnl_matrix<double> basis_, param_all_;
   double EMtol, tol, beta_, anneal;
   int max_iter, max_em_iter, outliers;
-  //vnl_vector<double> column_sum;
-  //double outlier_term;
-  vnl_matrix<double> P;
+  // From the E step (ComputePStats): p1_[i] = sum_j P(i, j), py_ = P * scene.
+  vnl_vector<double> p1_;
+  vnl_matrix<double> py_;
   double eps_;
 };
 
@@ -49,8 +49,10 @@ class CoherentPointDriftTps: public CoherentPointDrift {
  private:
   vnl_matrix<double> tps_;
   vnl_matrix<double> affine_;
-  vnl_matrix<double> nP;
-  vnl_matrix<double> G, Q1, Q2, R, invR, invG;
+  // Rows of P * scene divided by the row sums of P; a row whose sum is at
+  // most eps_ keeps its previous value.
+  vnl_matrix<double> nPY_;
+  vnl_matrix<double> G, Q1, R, invR, invG;
 
   void PrepareBasisKernel() override;
   double UpdateParam() override;

@@ -11,6 +11,7 @@
 
 #include "fgt_utils.h"
 #include "gauss_transform.h"
+#include "gauss_terms.h"
 #include "hash_grid.h"
 
 using namespace gmmreg;
@@ -215,4 +216,55 @@ TEST(UseHashGrid, LargeScaleGridSmallScaleKdTree) {
 TEST(UseHashGrid, OnlyTwoOrThreeDimensions) {
   const vnl_matrix<double> A = MakeCloud(50, 4, 1), B = MakeCloud(50, 4, 2);
   EXPECT_FALSE(UseHashGrid(A, B, 10.0));
+}
+
+// ── GaussTerms ──────────────────────────────────────────────────────────────
+
+// Through the grid (fraction 0) or the k-d tree (fraction 2), both terms
+// must match FastGaussTransform on k-d trees, in 2D and 3D, at a small and a
+// large scale, and after Reset for a new scale.
+TEST(GaussTerms, MatchesKdTreeBothWays) {
+    for (int dim : {2, 3}) {
+        const vnl_matrix<double> moving = MakeCloud(400, dim, 11u + dim);
+        const vnl_matrix<double> scene = MakeCloud(300, dim, 23u + dim);
+        NanoflannTree<double> scene_tree(scene);
+        scene_tree.tree.buildIndex();
+        for (double fraction : {0.0, 2.0}) {
+            GaussTerms<double> terms(fraction);
+            for (double scale : {0.03, 0.4}) {
+                terms.Reset();
+                vnl_matrix<double> g_self(400, dim), g_cross(400, dim);
+                vnl_matrix<double> k_self(400, dim), k_cross(400, dim);
+                double self = 0, cross = 0;
+                terms.Compute(moving, scene_tree, scale, &self, g_self, &cross, g_cross);
+                const double want_self = KdCost(moving, moving, scale, k_self);
+                const double want_cross = KdCost(moving, scene, scale, k_cross);
+                SCOPED_TRACE(::testing::Message() << "dim " << dim << " fraction "
+                             << fraction << " scale " << scale);
+                EXPECT_NEAR(self, want_self, 1e-12 * want_self);
+                EXPECT_NEAR(cross, want_cross, 1e-12 * want_cross);
+                EXPECT_LT((g_self - k_self).array_inf_norm(),
+                          1e-10 * k_self.array_inf_norm());
+                EXPECT_LT((g_cross - k_cross).array_inf_norm(),
+                          1e-10 * k_cross.array_inf_norm());
+            }
+        }
+    }
+}
+
+// The moving points change between calls at one scale: the self term must
+// follow them, while the scene grid is kept.
+TEST(GaussTerms, FollowsMovingPointsAtOneScale) {
+    const vnl_matrix<double> scene = MakeCloud(300, 3, 5u);
+    NanoflannTree<double> scene_tree(scene);
+    scene_tree.tree.buildIndex();
+    GaussTerms<double> terms(0.0);
+    vnl_matrix<double> moving = MakeCloud(200, 3, 7u);
+    vnl_matrix<double> g1(200, 3), g2(200, 3), k(200, 3);
+    double self = 0, cross = 0;
+    terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
+    moving *= 0.5;
+    terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
+    EXPECT_NEAR(self, KdCost(moving, moving, 0.2, k), 1e-12 * self);
+    EXPECT_NEAR(cross, KdCost(moving, scene, 0.2, k), 1e-12 * cross);
 }

@@ -3,6 +3,7 @@
 
 #include <vnl/vnl_cost_function.h>
 #include "gmmreg_base.h"
+#include "utils/gauss_terms.h"
 
 namespace gmmreg {
 
@@ -27,6 +28,7 @@ class ThinPlateSplineFunc : public vnl_cost_function {
 
   inline void SetScale(const double scale) {
     this->scale_ = scale;
+    gauss_terms_.Reset();  // re-decide hash grid vs k-d tree at the next f()
   }
   inline double GetScale() const {
     return this->scale_;
@@ -60,6 +62,7 @@ class ThinPlateSplineFunc : public vnl_cost_function {
   vnl_matrix<double> gradient_;
 
  private:
+  GaussTerms<double> gauss_terms_;
   double scale_, lambda_;
   int m_, n_, d_;
   vnl_matrix<double> gradient1_, gradient2_, grad_all_;

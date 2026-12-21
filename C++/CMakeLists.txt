@@ -296,6 +296,18 @@ gtest_discover_tests(synthetic_test
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
 )
 
+add_executable(road_test tests/road_test.cc)
+target_include_directories(road_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(road_test
+    GTest::gtest_main
+    Threads::Threads
+    gmmreg_api
+    golden_cases
+)
+gtest_discover_tests(road_test
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+)
+
 add_executable(dragon_test tests/dragon_test.cc)
 target_include_directories(dragon_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(dragon_test

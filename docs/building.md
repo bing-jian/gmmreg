@@ -56,6 +56,7 @@ ctest --test-dir build --output-on-failure
 | Group | Cases | Data |
 | --- | --- | --- |
 | `synthetic` | Fish (2D) and face (3D) under known warps, each with no degradation, noise, outliers or a missing part. | [`synthetic_data`](../C++/testdata/synthetic_data/README.md) |
+| `road` | The CMU road rotated by 30°, 60° and 90° and shifted, each with no degradation, noise, outliers or a missing part. Rigid only. | [`road_data`](../C++/testdata/road_data/README.md) |
 | `neuropal-within` | 4 worms' neurons registered to a warped copy of themselves. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
 | `neuropal-across` | 4 pairs of worms, with neurons matched by name. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
 | `neuropal-across-all` | All 20 pairs of worms imaged in the same orientation. Not run by default. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
@@ -74,7 +75,7 @@ Options:
 - `--csv` writes one row per case and method.
 - `--verbose` keeps the registration code's own progress output.
 
-The accuracy tests (`synthetic_test`, `neuropal_test`, `dragon_test`) run the same cases through the same code, in `C++/golden/`.
+The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`) run the same cases through the same code, in `C++/golden/`.
 
 ## Running a registration
 

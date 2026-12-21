@@ -142,10 +142,27 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
     << "max_em_iter = 8\n";
 }
 
+void WriteRigidConfig(const std::string& config_path, const std::string& model_path,
+                      const std::string& scene_path, const std::string& transformed_path) {
+  std::ofstream f(config_path);
+  f << "[FILES]\n"
+    << "model = \"" << model_path << "\"\n"
+    << "scene = \"" << scene_path << "\"\n"
+    << "transformed_model = \"" << transformed_path << "\"\n"
+    << "[GMMREG_OPT]\n"
+    << "normalize = 1\n"
+    << "level = 4\n"
+    << "sigma = [0.5, 0.2, 0.1, 0.05]\n"
+    << "max_function_evals = [100, 100, 100, 100]\n";
+}
+
 RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix) {
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
-  WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method);
+  if (c.rigid)
+    WriteRigidConfig(config, c.model_path, c.scene_path, transformed);
+  else
+    WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), method.c_str());
   const double ms = ElapsedMs(start);
@@ -245,6 +262,33 @@ std::vector<Case> SyntheticCases(const std::string& data_dir) {
   return cases;
 }
 
+// ── Road ────────────────────────────────────────────────────────────────────
+
+std::vector<int> RoadAngles() { return {30, 60, 90}; }
+
+std::vector<Case> RoadCases(const std::string& data_dir) {
+  std::vector<Case> cases;
+  for (int degrees : RoadAngles()) {
+    for (const auto& kind : SyntheticDegradations()) {
+      const std::string stem =
+          data_dir + "/road_data/road_" + std::to_string(degrees) + "_" + kind;
+      Case c;
+      c.group = "road";
+      c.name = "road " + std::to_string(degrees) + " " + kind;
+      c.model_path = data_dir + "/cmu_road_data.txt";
+      c.scene_path = stem + "_scene.txt";
+      c.model = LoadPoints(c.model_path);
+      c.scene = LoadPoints(c.scene_path);
+      c.partner = LoadPartners(stem + "_truth.txt");
+      c.scale = ShapeScale(c.model) / 100;
+      c.unit = "% of scale";
+      c.rigid = true;
+      cases.push_back(c);
+    }
+  }
+  return cases;
+}
+
 // ── Dragon ──────────────────────────────────────────────────────────────────
 
 std::map<int, Mat4> LoadDragonPoses(const std::string& data_dir) {
@@ -294,18 +338,8 @@ DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
   const std::string dir = data_dir + "/dragon_data/";
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
-  {
-    std::ofstream f(config);
-    f << "[FILES]\n"
-      << "model = \"" << dir << "view_" << a << ".txt\"\n"
-      << "scene = \"" << dir << "view_" << b << ".txt\"\n"
-      << "transformed_model = \"" << transformed << "\"\n"
-      << "[GMMREG_OPT]\n"
-      << "normalize = 1\n"
-      << "level = 4\n"
-      << "sigma = [0.5, 0.2, 0.1, 0.05]\n"
-      << "max_function_evals = [100, 100, 100, 100]\n";
-  }
+  WriteRigidConfig(config, dir + "view_" + std::to_string(a) + ".txt",
+                   dir + "view_" + std::to_string(b) + ".txt", transformed);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), "rigid");
   const double ms = ElapsedMs(start);

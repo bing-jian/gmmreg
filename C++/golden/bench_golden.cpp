@@ -3,11 +3,13 @@
 //
 // Usage: bench_golden [options]   (run from C++/testdata, or pass --data_dir)
 //   --data_dir DIR     folder holding neuropal_data/, dragon_data/, ... (default .)
-//   --groups LIST      comma-separated, from: synthetic, neuropal-within,
+//   --groups LIST      comma-separated, from: synthetic, road (rigid copies
+//                      of the CMU road, rigid only), neuropal-within,
 //                      neuropal-across (the tests' 4 pairs), neuropal-across-all
 //                      (all 20 same-orientation pairs), dragon (24/48/72/96
 //                      degrees, rigid only)
-//                      (default: synthetic,neuropal-within,neuropal-across,dragon)
+//                      (default: synthetic,road,neuropal-within,neuropal-across,
+//                      dragon)
 //   --methods LIST     comma-separated (default: all 7)
 //   --repeat N         run each case N times and report the median time (default 1)
 //   --csv FILE         also write one row per case and method
@@ -57,7 +59,8 @@ double Median(std::vector<double> v) {
 
 struct Options {
   std::string data_dir = ".";
-  std::vector<std::string> groups = {"synthetic", "neuropal-within", "neuropal-across", "dragon"};
+  std::vector<std::string> groups = {"synthetic", "road", "neuropal-within", "neuropal-across",
+                                     "dragon"};
   std::vector<std::string> methods = {"rigid",   "tps_l2", "tps_kc", "grbf_l2",
                                       "grbf_kc", "em_tps", "em_grbf"};
   int repeat = 1;
@@ -87,6 +90,7 @@ bool ParseArgs(int argc, char** argv, Options* o) {
 std::vector<Case> CasesFor(const std::string& group, const std::string& data_dir) {
   namespace g = gmmreg::golden;
   if (group == "synthetic") return g::SyntheticCases(data_dir);
+  if (group == "road") return g::RoadCases(data_dir);
   if (group == "neuropal-within") return g::NeuroPalWithinWormCases(data_dir);
   if (group == "neuropal-across")
     return g::NeuroPalAcrossWormCases(data_dir, g::NeuroPalTestPairs());
@@ -95,12 +99,19 @@ std::vector<Case> CasesFor(const std::string& group, const std::string& data_dir
   return {};
 }
 
-// Non-rigid groups: one table row per method, plus a row per case to the CSV.
-void RunNonRigidGroup(const std::string& group, const Options& o, std::ofstream* csv) {
+// One table row per method, plus a row per case to the CSV. Rigid groups
+// (road) run the rigid method only.
+void RunCaseGroup(const std::string& group, const Options& o, std::ofstream* csv) {
   const std::vector<Case> cases = CasesFor(group, o.data_dir);
   if (cases.empty()) {
     std::fprintf(stderr, "bench_golden: no cases for group %s\n", group.c_str());
     return;
+  }
+  std::vector<std::string> methods = o.methods;
+  if (cases[0].rigid) {
+    const bool has_rigid = std::find(methods.begin(), methods.end(), "rigid") != methods.end();
+    methods.assign(has_rigid ? 1 : 0, "rigid");
+    if (methods.empty()) return;
   }
   const std::string unit = cases[0].unit;
   std::fprintf(out, "\n### %s (%zu cases; RMS in %s)\n\n", group.c_str(), cases.size(),
@@ -108,7 +119,7 @@ void RunNonRigidGroup(const std::string& group, const Options& o, std::ofstream*
   std::fprintf(out, "| Method | Mean RMS | Worst RMS | Mean ID accuracy | Lowest ID accuracy "
                "| Failed runs | Median time (ms) | Total time (s) |\n");
   std::fprintf(out, "| --- | --- | --- | --- | --- | --- | --- | --- |\n");
-  for (const auto& method : o.methods) {
+  for (const auto& method : methods) {
     std::vector<double> rms, acc, case_ms;
     int failed = 0;
     double total_ms = 0;
@@ -219,7 +230,7 @@ int main(int argc, char** argv) {
     if (group == "dragon")
       RunDragon(o, csv);
     else
-      RunNonRigidGroup(group, o, csv);
+      RunCaseGroup(group, o, csv);
   }
   std::cout.flush();
   std::fflush(out);

@@ -1,6 +1,6 @@
 // Registration problems with known answers ("golden cases"), and how to run
 // and score them. Shared by the accuracy tests (tests/neuropal_test.cc,
-// tests/synthetic_test.cc, tests/dragon_test.cc) and bench_golden.
+// tests/synthetic_test.cc, tests/road_test.cc, tests/dragon_test.cc) and bench_golden.
 //
 // The data lives under C++/testdata; every function takes the path of that
 // folder (`data_dir`), and the READMEs in its subfolders describe the data.
@@ -22,7 +22,7 @@ namespace golden {
 // partner[i] is the scene row of model point i, or -1 if it has none.
 using Partners = std::vector<int>;
 
-// A non-rigid problem: register `model` to `scene`, whose true
+// A registration problem: register `model` to `scene`, whose true
 // correspondence is `partner`. Errors are reported in `unit`, after
 // dividing by `scale` (1 to keep the data's own units).
 struct Case {
@@ -33,6 +33,7 @@ struct Case {
   Partners partner;
   double scale = 1;
   std::string unit;
+  bool rigid = false;      // a rigid problem: run with the rigid settings
 };
 
 struct Score {
@@ -55,14 +56,20 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
                          const std::string& scene_path, const std::string& transformed_path,
                          const std::string& method);
 
+// Registration settings for the rigid golden cases (road and dragon): four
+// levels, sigma 0.5, 0.2, 0.1, 0.05, 100 function evaluations each.
+void WriteRigidConfig(const std::string& config_path, const std::string& model_path,
+                      const std::string& scene_path, const std::string& transformed_path);
+
 struct RunResult {
   bool ok;           // gmmreg_api returned 0 and wrote a result of the right size
   Score score;
   double elapsed_ms; // wall time of the gmmreg_api call
 };
 
-// Runs `method` on `c`, using `prefix` for the temporary config and result
-// files (removed afterwards).
+// Runs `method` on `c`, with the rigid settings if `c.rigid` and the
+// non-rigid ones otherwise, using `prefix` for the temporary config and
+// result files (removed afterwards).
 RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix);
 
 // NeuroPAL worms (neuropal_data/). Errors in micrometres.
@@ -78,6 +85,12 @@ std::vector<std::pair<std::string, std::string>> NeuroPalAllPairs();
 // percentage of the model's scale (RMS distance from its centroid).
 std::vector<Case> SyntheticCases(const std::string& data_dir);
 std::vector<std::string> SyntheticDegradations();  // clean, noise, outliers, missing
+
+// The CMU road (road_data/): rigid copies rotated by 30, 60 and 90 degrees,
+// each with the four synthetic degradations. Rigid only; errors in % of the
+// road's scale.
+std::vector<int> RoadAngles();
+std::vector<Case> RoadCases(const std::string& data_dir);
 
 // Dragon scans (dragon_data/): rigid only.
 using Mat3 = vnl_matrix_fixed<double, 3, 3>;
@@ -98,7 +111,7 @@ struct DragonResult {
   double elapsed_ms;
 };
 
-// Rigidly registers view `a` to view `b` (4 levels, sigma 0.5 to 0.05).
+// Rigidly registers view `a` to view `b` with the rigid settings.
 DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
                            const std::map<int, Mat4>& poses, const std::string& prefix);
 

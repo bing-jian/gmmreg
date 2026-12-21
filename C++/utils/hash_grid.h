@@ -8,10 +8,11 @@
 // scale * DEFAULT_EPSILON_COEFF. The grid's cells are at least as wide as the
 // cutoff, so a query point's neighbors lie in its own cell or an adjacent
 // one, and fixed points are counting-sorted by cell, so each row of cells is
-// one contiguous run of memory. That makes the scan cheap when many pairs
-// fall inside the cutoff (large scales), where the k-d tree's traversal
-// costs more than the exact O(mn) sum. At small scales the k-d tree prunes
-// better; see UseHashGrid.
+// one contiguous run of memory (stored per coordinate, so that the AVX2
+// kernel of grid_kernel.h can vectorize over it). That makes the scan cheap
+// when many pairs fall inside the cutoff (large scales), where the k-d
+// tree's traversal costs more than the exact O(mn) sum. At small scales the
+// k-d tree prunes better; see UseHashGrid.
 
 #include <vnl/vnl_matrix.h>
 
@@ -19,9 +20,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <type_traits>
 #include <vector>
 
 #include "fgt_utils.h"
+#include "grid_kernel.h"
 
 namespace gmmreg {
 
@@ -52,7 +55,9 @@ class HashGrid {
   /// `cutoff` is not positive and finite, or a coordinate is not finite.
   /// Finiteness is checked bitwise: gmmreg builds with -ffast-math.
   bool Build(const vnl_matrix<T>& fixed, T cutoff) {
+    const bool use_simd = use_simd_;
     *this = HashGrid();
+    use_simd_ = use_simd;
     const int n = fixed.rows(), dim = fixed.cols();
     if ((dim != 2 && dim != 3) || !IsFiniteBits(cutoff) || cutoff <= 0) {
       return false;
@@ -106,10 +111,14 @@ class HashGrid {
     pts_.resize(size_t(n) * dim);
     for (int i = 0; i < n; ++i) {
       const int k = next[cell_of[i]]++;
-      for (int d = 0; d < dim; ++d) pts_[size_t(k) * dim + d] = B[i * dim + d];
+      for (int d = 0; d < dim; ++d) pts_[size_t(d) * n + k] = B[i * dim + d];
     }
     return true;
   }
+
+  /// Whether CutoffGaussTransform may use the AVX2 kernel (grid_kernel.h)
+  /// when the CPU has it; on by default. Off forces the scalar loop.
+  void set_use_simd(bool use_simd) { use_simd_ = use_simd; }
 
   int dim() const { return dim_; }
   int size() const { return n_; }
@@ -143,6 +152,12 @@ class HashGrid {
     const T cutoff = scale * DEFAULT_EPSILON_COEFF, r2 = cutoff * cutoff;
     const T inv_h2 = T(1) / (scale * scale);
     std::vector<T> row_sum(m, T(0));
+    const GridRunKernel kernel =
+        use_simd_ && std::is_same<T, double>::value ? SimdGridRunKernel(dim)
+                                                    : nullptr;
+    const T* px = pts_.data();
+    const T* py = px + n_;
+    const T* pz = dim == 3 ? py + n_ : nullptr;
     #pragma omp parallel for
     for (int j = 0; j < m; ++j) {
       const T* a = &A[j * dim];
@@ -172,8 +187,18 @@ class HashGrid {
           const int row = (cz * dims_[1] + cy) * dims_[0];
           const int begin = cell_start_[row + lo_c[0]];
           const int end = cell_start_[row + hi_c[0] + 1];
+          if (kernel) {
+            // Only reached with T = double; the casts are no-ops then.
+            kernel(reinterpret_cast<const double*>(px),
+                   reinterpret_cast<const double*>(py),
+                   reinterpret_cast<const double*>(pz), begin, end,
+                   reinterpret_cast<const double*>(a), double(r2),
+                   double(inv_h2), reinterpret_cast<double*>(&s),
+                   reinterpret_cast<double*>(g));
+            continue;
+          }
           for (int k = begin; k < end; ++k) {
-            const T* p = &pts_[size_t(k) * dim];
+            const T p[3] = {px[k], py[k], dim == 3 ? pz[k] : T(0)};
             T diff[3] = {0, 0, 0}, dist2 = 0;
             for (int d = 0; d < dim; ++d) {
               diff[d] = a[d] - p[d];
@@ -201,7 +226,8 @@ class HashGrid {
   T h_ = 0, lo_[3] = {0, 0, 0};
   int dims_[3] = {1, 1, 1};
   std::vector<int> cell_start_;  // ncells + 1 offsets into pts_ (in points)
-  std::vector<T> pts_;           // fixed points sorted by cell, interleaved
+  std::vector<T> pts_;  // fixed points sorted by cell: all x, then y, then z
+  bool use_simd_ = true;
 };
 
 // Returns true when the hash grid is expected to be faster than the k-d tree

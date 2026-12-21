@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -12,6 +13,7 @@
 #include "fgt_utils.h"
 #include "gauss_transform.h"
 #include "gauss_terms.h"
+#include "grid_kernel.h"
 #include "hash_grid.h"
 
 using namespace gmmreg;
@@ -267,4 +269,51 @@ TEST(GaussTerms, FollowsMovingPointsAtOneScale) {
     terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
     EXPECT_NEAR(self, KdCost(moving, moving, 0.2, k), 1e-12 * self);
     EXPECT_NEAR(cross, KdCost(moving, scene, 0.2, k), 1e-12 * cross);
+}
+
+// ── AVX2 kernel ─────────────────────────────────────────────────────────────
+
+// The kernel's exp must match std::exp to about 1 ulp over the range the
+// grid uses (down to -9.2, the cutoff) and beyond, and stay finite and
+// non-negative far below it, where the kernel computes terms it discards.
+TEST(GridKernel, ExpMatchesStdExp) {
+#if defined(GMMREG_HAVE_AVX2_KERNEL)
+    if (!SimdGridRunKernel(3)) GTEST_SKIP() << "CPU lacks AVX2 or FMA";
+    double worst = 0;
+    for (int i = 0; i <= 200000; ++i) {
+        const double x = -20.0 * i / 200000.0;
+        worst = std::max(worst, std::fabs(ExpNonPositiveAvx2(x) / std::exp(x) - 1));
+    }
+    EXPECT_LT(worst, 2e-15);
+    for (double x : {-87.0, -100.0, -1e4, -1e300}) {
+        const double e = ExpNonPositiveAvx2(x);
+        EXPECT_GE(e, 0.0) << x;
+        EXPECT_LT(e, 2e-38) << x;
+    }
+#else
+    GTEST_SKIP() << "built without the AVX2 kernel";
+#endif
+}
+
+// With and without the kernel the grid gives the same cost and gradient, up
+// to summation order and exp rounding, in 2D and 3D, at scales from a few
+// pairs per query to most pairs.
+TEST(GridKernel, SimdMatchesScalar) {
+    for (int dim : {2, 3}) {
+        const vnl_matrix<double> moving = MakeCloud(700, dim, 31u + dim);
+        const vnl_matrix<double> fixed = MakeCloud(900, dim, 37u + dim);
+        for (double scale : {0.01, 0.05, 0.2, 1.0}) {
+            HashGrid<double> simd, scalar;
+            scalar.set_use_simd(false);
+            ASSERT_TRUE(simd.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
+            ASSERT_TRUE(scalar.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
+            vnl_matrix<double> g_simd(700, dim), g_scalar(700, dim);
+            const double e_simd = simd.CutoffGaussTransform(moving, scale, g_simd);
+            const double e_scalar = scalar.CutoffGaussTransform(moving, scale, g_scalar);
+            SCOPED_TRACE(::testing::Message() << "dim " << dim << " scale " << scale);
+            EXPECT_NEAR(e_simd, e_scalar, 1e-13 * e_scalar);
+            EXPECT_LT((g_simd - g_scalar).array_inf_norm(),
+                      1e-12 * g_scalar.array_inf_norm());
+        }
+    }
 }

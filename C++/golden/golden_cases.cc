@@ -87,8 +87,9 @@ double ElapsedMs(std::chrono::steady_clock::time_point start) {
 
 Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
   const unsigned d = c.scene.cols();
-  double sum_sq = 0;
+  double sum_sq = 0, sum_sq_normal = 0;
   int matched = 0, correct = 0;
+  const bool normals = c.scene_normals.rows() == c.scene.rows();
   for (unsigned i = 0; i < c.partner.size(); ++i) {
     if (c.partner[i] < 0) continue;
     double best = std::numeric_limits<double>::max();
@@ -104,9 +105,17 @@ Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
     }
     correct += (nearest == c.partner[i]);
     ++matched;
+    if (normals) {
+      const int j = c.partner[i];
+      double along = 0;
+      for (unsigned k = 0; k < d; ++k)
+        along += (transformed(i, k) - c.scene(j, k)) * c.scene_normals(j, k);
+      sum_sq_normal += along * along;
+    }
   }
   if (matched == 0) return {0, 0};
-  return {std::sqrt(sum_sq / matched) / c.scale, double(correct) / matched};
+  return {std::sqrt(sum_sq / matched) / c.scale, double(correct) / matched,
+          std::sqrt(sum_sq_normal / matched) / c.scale};
 }
 
 double GoldenLambda(const std::string& method) {
@@ -115,14 +124,15 @@ double GoldenLambda(const std::string& method) {
 
 void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
                          const std::string& scene_path, const std::string& transformed_path,
-                         const std::string& method) {
+                         const std::string& method, const std::string& ctrl_pts_path) {
   const double lambda = GoldenLambda(method);
   std::ofstream f(config_path);
   f << "[FILES]\n"
     << "model = \"" << model_path << "\"\n"
     << "scene = \"" << scene_path << "\"\n"
-    << "transformed_model = \"" << transformed_path << "\"\n"
-    << "[GMMREG_OPT]\n"
+    << "transformed_model = \"" << transformed_path << "\"\n";
+  if (!ctrl_pts_path.empty()) f << "ctrl_pts = \"" << ctrl_pts_path << "\"\n";
+  f << "[GMMREG_OPT]\n"
     << "normalize = 1\n"
     << "level = 4\n"
     << "sigma = [0.3, 0.2, 0.1, 0.05]\n"
@@ -162,7 +172,7 @@ RunResult RunCase(const Case& c, const std::string& method, const std::string& p
   if (c.rigid)
     WriteRigidConfig(config, c.model_path, c.scene_path, transformed);
   else
-    WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method);
+    WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method, c.ctrl_pts_path);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), method.c_str());
   const double ms = ElapsedMs(start);
@@ -285,6 +295,30 @@ std::vector<Case> RoadCases(const std::string& data_dir) {
       c.rigid = true;
       cases.push_back(c);
     }
+  }
+  return cases;
+}
+
+// ── Scaling ─────────────────────────────────────────────────────────────────
+
+std::vector<Case> ScalingCases(const std::string& data_dir) {
+  std::vector<Case> cases;
+  for (int n : {1000, 5000, 20000}) {
+    const std::string stem = data_dir + "/scaling_data/blob_" + std::to_string(n);
+    if (!std::ifstream(stem + "_model.txt")) continue;
+    Case c;
+    c.group = "scaling";
+    c.name = "blob " + std::to_string(n);
+    c.model_path = stem + "_model.txt";
+    c.scene_path = stem + "_scene.txt";
+    c.ctrl_pts_path = stem + "_ctrl.txt";
+    c.model = LoadPoints(c.model_path);
+    c.scene = LoadPoints(c.scene_path);
+    c.scene_normals = LoadPoints(stem + "_normals.txt");
+    c.partner = LoadPartners(stem + "_truth.txt");
+    c.scale = ShapeScale(c.model) / 100;
+    c.unit = "% of scale";
+    cases.push_back(c);
   }
   return cases;
 }

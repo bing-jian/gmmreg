@@ -12,9 +12,6 @@
 //                      scaling_data/make_scaling.py first)
 //                      (default: synthetic,road,neuropal-within,neuropal-across,
 //                      dragon)
-//   --em_max_points N  in the scaling group, skip the EM methods on cases
-//                      with more than N points (default 5000): they store
-//                      dense model x scene matrices
 //   --methods LIST     comma-separated (default: all 7)
 //   --repeat N         run each case N times and report the median time (default 1)
 //   --csv FILE         also write one row per case and method (off_surface_rms
@@ -70,7 +67,6 @@ struct Options {
   std::vector<std::string> methods = {"rigid",   "tps_l2", "tps_kc", "grbf_l2",
                                       "grbf_kc", "em_tps", "em_grbf"};
   int repeat = 1;
-  int em_max_points = 5000;
   std::string csv;
   bool verbose = false;
 };
@@ -84,7 +80,6 @@ bool ParseArgs(int argc, char** argv, Options* o) {
     else if (a == "--groups" && (v = next())) o->groups = Split(v);
     else if (a == "--methods" && (v = next())) o->methods = Split(v);
     else if (a == "--repeat" && (v = next())) o->repeat = std::max(1, std::atoi(v));
-    else if (a == "--em_max_points" && (v = next())) o->em_max_points = std::atoi(v);
     else if (a == "--csv" && (v = next())) o->csv = v;
     else if (a == "--verbose") o->verbose = true;
     else {
@@ -178,11 +173,6 @@ void RunScaling(const Options& o, std::ofstream* csv) {
   for (const auto& method : o.methods) {
     for (const Case& c : cases) {
       const int n = c.model.rows();
-      if (method.compare(0, 3, "em_") == 0 && n > o.em_max_points) {
-        std::fprintf(out, "| %s | %d | skipped (--em_max_points %d) | - | - |\n", method.c_str(),
-                     n, o.em_max_points);
-        continue;
-      }
       std::vector<double> times;
       gmmreg::golden::RunResult r{};
       for (int k = 0; k < o.repeat; ++k) {

@@ -34,7 +34,7 @@ The two differ once the surface is sampled more finely than the smallest σ. At 
 
 ## Results
 
-Measured 2026-12-20 with `OMP_NUM_THREADS=12`. Times are medians of 3 runs at 1,000 and 5,000 points, and single runs at 20,000. Each cell is RMS / off-surface RMS / time:
+Measured 2026-12-20 with `OMP_NUM_THREADS=12`. Times are medians of 3 runs at 1,000 and 5,000 points and single runs at 20,000, except the EM rows, which are single runs throughout. Each cell is RMS / off-surface RMS / time:
 
 | Method | 1,000 points | 5,000 points | 20,000 points |
 | --- | --- | --- | --- |
@@ -43,14 +43,14 @@ Measured 2026-12-20 with `OMP_NUM_THREADS=12`. Times are medians of 3 runs at 1,
 | tps_kc | 0.6 / 0.3 / 0.61 s | 5.4 / 0.7 / 5.1 s | 5.6 / 0.7 / 69 s |
 | grbf_l2 | 1.1 / 0.6 / 0.79 s | 5.7 / 0.5 / 9.3 s | 5.8 / 0.5 / 112 s |
 | grbf_kc | 1.1 / 0.6 / 0.79 s | 5.5 / 0.5 / 9.1 s | 5.7 / 0.5 / 112 s |
-| em_tps | 12.4 / 1.3 / 2.5 s | 13.8 / 1.4 / 98 s | skipped |
-| em_grbf | 14.2 / 1.4 / 2.8 s | 14.4 / 1.5 / 58 s | skipped |
+| em_tps | 12.4 / 1.3 / 0.28 s | 13.8 / 1.4 / 5.1 s | 14.5 / 1.5 / 80 s |
+| em_grbf | 14.2 / 1.4 / 1.3 s | 14.4 / 1.5 / 9.6 s | 14.7 / 1.6 / 118 s |
 
 Findings:
 - **TPS and GRBF grow roughly as the number of points squared,** 10–15× for each 4–5× more points. Their two Gauss transforms (model to model, model to scene) skip pairs more than about 3σ apart, but with the normalized shape's radius near 1, a 3σ ball at the coarse levels (σ = 0.3, 0.2) covers a large part of the shape, so those levels still cost nearly all pairs. At 20,000 points a registration takes 1–2 minutes on 12 threads.
 - **The TPS and GRBF rows were measured on 2026-12-21,** after two changes: the k-d tree transform no longer allocates room for all n neighbors on every query, and both terms use the hash grid that rigid uses wherever `UseHashGrid` expects it to be faster than the k-d tree, with the scene grid built once per σ and the model's grid rebuilt by a counting sort at each evaluation (a k-d tree was rebuilt before). Against the code before that change, run the same day: TPS 0.86 → 0.58 s, 8.3 → 5.1 s and 123 → 67 s at 1,000, 5,000 and 20,000 points; GRBF 0.98 → 0.79 s, 12.9 → 9.3 s and 187 → 112 s. GRBF-L2's RMS moved (5.4 → 5.7 at 5,000 points, 6.8 → 5.8 at 20,000) because the sums are added in another order and the optimizer takes another path; the off-surface RMS did not.
 - **Rigid is much cheaper** (0.03 s → 3.7 s): it has one Gauss transform per evaluation (model to scene, with a fixed scene tree or hash grid) and converges in about 40 evaluations over the four levels, against about 500 for TPS (5,000 points).
-- **The EM methods are the slowest at 5,000 points, and impractical beyond.** They store a dense model × scene matrix of match probabilities, and EM-TPS also takes a QR decomposition of a model × model matrix. At 20,000 points, EM-GRBF took 17 minutes and 3 GB; EM-TPS had used 9 GB and was still running after 17 minutes. `bench_golden` skips them above 5,000 points (`--em_max_points`).
+- **The EM methods:** the EM rows were measured after the E step was changed to keep only the row sums of P and P × scene, computed in parallel, and EM-TPS's setup to avoid model × model matrices. Before that change, EM stored the dense model × scene matrix P and computed it on one thread: EM-TPS took 95 s and EM-GRBF 55 s at 5,000 points, and at 20,000 points EM-GRBF took 17 minutes and 3 GB while EM-TPS was still running after 17 minutes at 9 GB.
 - **Accuracy:** all non-rigid methods put the model within 0.5–0.7% of *s* of the scene's surface at 5,000 points and above. The RMS to the true partners grows to 5–7% because of sliding along the surface (see Scores above), and 5,000 and 20,000 points give the same answer.
 - **EM slides even at 1,000 points:** 12–14% RMS, but within 1.3–1.4% of the surface. With these settings EM finds the surface but not the correspondence along it.
 

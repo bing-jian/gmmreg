@@ -233,14 +233,20 @@ bool ValidateConfigFile(const char* path, std::string* error) {
   return Config::LoadStrict(path, error) != nullptr;
 }
 
-int GetConfigString(const char* section, const char* key, const char* def,
-                    char* buffer, int size, const char* path) {
-  if (buffer == nullptr || size <= 0) return 0;
+std::string GetConfigString(const char* section, const char* key, const char* def,
+                            const char* path) {
   std::string value = def ? def : "";
   if (path != nullptr) {
     std::unique_ptr<Config> config = Config::Load(path);
     if (config) value = config->GetString(section, key, value);
   }
+  return value;
+}
+
+int GetConfigString(const char* section, const char* key, const char* def,
+                    char* buffer, int size, const char* path) {
+  if (buffer == nullptr || size <= 0) return 0;
+  const std::string value = GetConfigString(section, key, def, path);
   size_t n = std::min(value.size(), static_cast<size_t>(size - 1));
   std::memcpy(buffer, value.data(), n);
   buffer[n] = '\0';

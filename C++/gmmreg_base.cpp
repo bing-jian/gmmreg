@@ -21,8 +21,11 @@ typedef std::chrono::high_resolution_clock::time_point TimeVar;
 #define time_now() std::chrono::high_resolution_clock::now()
 
 
-void Base::Run(const char* f_config) {
-  Initialize(f_config);
+int Base::Run(const char* f_config) {
+  if (Initialize(f_config) < 0) {
+    std::cerr << "Error: cannot read the inputs named in " << f_config << std::endl;
+    return -1;
+  }
   vnl_vector<double> params;
   TimeVar t1 = time_now();
   StartRegistration(params);
@@ -31,6 +34,7 @@ void Base::Run(const char* f_config) {
       << std::endl;
   SaveResults(f_config, params);
   SaveJsonOutput(f_config, params);
+  return 0;
 }
 
 int Base::Initialize(const char* f_config) {
@@ -119,18 +123,17 @@ int Base::RunWithData(const RegistrationInput& input) {
 }
 
 int Base::PrepareInput(const char* f_config) {
-  char f_model[256] = {0}, f_scene[256] = {0};
-  gmmreg::GetConfigString(common_section_, "model", NULL,
-      f_model, 256, f_config);
+  const std::string f_model =
+      gmmreg::GetConfigString(common_section_, "model", nullptr, f_config);
   vnl_matrix<double> model;
-  if (LoadMatrixFromTxt(f_model, model) < 0) {
+  if (LoadMatrixFromTxt(f_model.c_str(), model) < 0) {
     return -1;
   }
 
-  gmmreg::GetConfigString(common_section_, "scene", NULL,
-      f_scene, 256, f_config);
+  const std::string f_scene =
+      gmmreg::GetConfigString(common_section_, "scene", nullptr, f_config);
   vnl_matrix<double> scene;
-  if (LoadMatrixFromTxt(f_scene, scene) < 0) {
+  if (LoadMatrixFromTxt(f_scene.c_str(), scene) < 0) {
     return -1;
   }
 
@@ -166,11 +169,10 @@ void Base::SaveElapsedTime(const char* f_config) {
   vnl_vector<double> elapsed_time;
   elapsed_time.set_size(1);
   elapsed_time[0] = elapsed_time_in_ms_;
-  char f_elapsed_time[256] = {0};
-  gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", NULL,
-                          f_elapsed_time, 256, f_config);
+  const std::string f_elapsed_time =
+      gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", nullptr, f_config);
 
-  SaveVectorToAsciiFile(f_elapsed_time, elapsed_time);
+  SaveVectorToAsciiFile(f_elapsed_time.c_str(), elapsed_time);
 }
 
 void Base::SaveTransformed(const char* filename,
@@ -250,10 +252,9 @@ void Base::NormalizeModelAndScene() {
 
 void Base::SaveJsonOutput(const char* f_config,
                           const vnl_vector<double>& params) {
-  char f_json[256] = {0};
-  gmmreg::GetConfigString(common_section_, "output_json", NULL,
-                          f_json, 256, f_config);
-  SaveOutputToJson(f_json, params, transformed_model_,
+  const std::string f_json =
+      gmmreg::GetConfigString(common_section_, "output_json", nullptr, f_config);
+  SaveOutputToJson(f_json.c_str(), params, transformed_model_,
                    elapsed_time_in_ms_, initialization_time_in_ms_);
 }
 

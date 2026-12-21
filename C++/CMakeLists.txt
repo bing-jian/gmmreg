@@ -272,6 +272,17 @@ gtest_discover_tests(em_grbf_test
     PROPERTIES RESOURCE_LOCK fish_full_testdata
 )
 
+add_executable(long_path_test tests/long_path_test.cc)
+target_include_directories(long_path_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(long_path_test
+    GTest::gtest_main
+    Threads::Threads
+    gmmreg_api
+)
+gtest_discover_tests(long_path_test
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
+)
+
 add_executable(neuropal_test tests/neuropal_test.cc)
 target_include_directories(neuropal_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(neuropal_test

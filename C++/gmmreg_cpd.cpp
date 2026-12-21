@@ -11,11 +11,10 @@
 namespace gmmreg {
 
 int CoherentPointDrift::PrepareInput(const char* f_config) {
-  Base::PrepareInput(f_config);
-  char f_ctrl_pts[80]={0};
-  gmmreg::GetConfigString(common_section_, "ctrl_pts", NULL,
-      f_ctrl_pts, 80, f_config);
-  if (SetCtrlPts(f_ctrl_pts) < 0) {
+  if (Base::PrepareInput(f_config) < 0) return -1;
+  const std::string f_ctrl_pts =
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
+  if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {
     //todo: compute the ctrl pts on the fly
     return -1;
   }
@@ -156,17 +155,16 @@ void CoherentPointDrift::ApplyInitParams(const RegistrationInput& input) {
 }
 
 int CoherentPointDrift::SetInitParams(const char* f_config) {
-  char f_init_params[80] = {0};
-  gmmreg::GetConfigString(common_section_, "init_params", NULL,
-      f_init_params, 80, f_config);
-  if (strlen(f_init_params) == 0) {
+  const std::string f_init_params =
+      gmmreg::GetConfigString(common_section_, "init_params", nullptr, f_config);
+  if (f_init_params.empty()) {
     assert(n_ > 0);
     assert(d_ > 0);
     param_all_.set_size(n_, d_);
     param_all_.fill(0);
     return 0;
   } else {
-    std::ifstream infile(f_init_params, std::ios_base::in);
+    std::ifstream infile(f_init_params.c_str(), std::ios_base::in);
     param_all_.read_ascii(infile);
     assert(param_all_.cols() == d_);
     assert(param_all_.rows() == n_);
@@ -185,15 +183,13 @@ double CoherentPointDrift::BendingEnergy() {
 
 void CoherentPointDrift::SaveResults(const char* f_config,
     const vnl_vector<double>& params) {
-  char f_transformed[256] = {0};
-  gmmreg::GetConfigString(common_section_, "transformed_model", NULL,
-      f_transformed, 255, f_config);
-  SaveTransformed(f_transformed, params, f_config);
+  const std::string f_transformed =
+      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, f_config);
+  SaveTransformed(f_transformed.c_str(), params, f_config);
 
-  char f_final_params[256] = {0};
-  gmmreg::GetConfigString(common_section_, "final_params", NULL,
-      f_final_params, 255, f_config);
-  SaveMatrixToAsciiFile(f_final_params, param_all_);
+  const std::string f_final_params =
+      gmmreg::GetConfigString(common_section_, "final_params", nullptr, f_config);
+  SaveMatrixToAsciiFile(f_final_params.c_str(), param_all_);
 }
 
 void CoherentPointDrift::PrepareOwnOptions(const char* f_config) {

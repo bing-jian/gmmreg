@@ -29,6 +29,5 @@ int main(int argc, char* argv[]) {
     std::cout << "Copyright Bing Jian & Baba C. Vemuri" << std::endl;
   }
 
-  gmmreg_api(args[0], args[1]);
-  return 0;
+  return gmmreg_api(args[0], args[1]) == 0 ? 0 : 1;
 }

@@ -96,6 +96,15 @@ TEST(ConfigIni, LongValuesAreTruncatedToBufferSize) {
   EXPECT_EQ(Str("S", "k", nullptr, p, 10), std::string(9, 'x'));
 }
 
+// The string version has no length limit: file paths are read with it.
+TEST(ConfigIni, StringVersionReturnsWholeValue) {
+  std::string long_path = "/" + std::string(150, 'a') + "/" + std::string(150, 'b') + "/x.txt";
+  std::string p = WriteFile("long_path.ini", "[FILES]\nctrl_pts = " + long_path + "\n");
+  EXPECT_EQ(GetConfigString("FILES", "ctrl_pts", nullptr, p.c_str()), long_path);
+  EXPECT_EQ(GetConfigString("FILES", "missing", nullptr, p.c_str()), "");
+  EXPECT_EQ(GetConfigString("FILES", "missing", "def", p.c_str()), "def");
+}
+
 TEST(ConfigIni, CrlfAndNoTrailingNewline) {
   std::string p = WriteFile("crlf.ini", "[S]\r\na = 1\r\nb = last");
   EXPECT_EQ(Str("S", "a", nullptr, p), "1");

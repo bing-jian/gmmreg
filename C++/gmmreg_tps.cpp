@@ -16,11 +16,10 @@
 namespace gmmreg {
 
 int TpsRegistration::PrepareInput(const char* f_config) {
-  Base::PrepareInput(f_config);
-  char f_ctrl_pts[256] = {0};
-  gmmreg::GetConfigString(common_section_, "ctrl_pts", NULL,
-      f_ctrl_pts, 256, f_config);
-  if (SetCtrlPts(f_ctrl_pts) < 0) {
+  if (Base::PrepareInput(f_config) < 0) return -1;
+  const std::string f_ctrl_pts =
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
+  if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {
     // TODO: compute the ctrl pts on the fly
     return -1;
   }
@@ -62,13 +61,12 @@ void TpsRegistration::ApplyInitParams(const RegistrationInput& input) {
 }
 
 int TpsRegistration::SetInitParams(const char* f_config) {
-  char f_init_affine[256] = {0}, f_init_tps[256] = {0};
-  gmmreg::GetConfigString(common_section_, "init_affine", NULL,
-      f_init_affine, 256, f_config);
-  SetInitAffine(f_init_affine);
-  gmmreg::GetConfigString(common_section_, "init_tps", NULL,
-      f_init_tps, 256, f_config);
-  SetInitTps(f_init_tps);
+  const std::string f_init_affine =
+      gmmreg::GetConfigString(common_section_, "init_affine", nullptr, f_config);
+  SetInitAffine(f_init_affine.c_str());
+  const std::string f_init_tps =
+      gmmreg::GetConfigString(common_section_, "init_tps", nullptr, f_config);
+  SetInitTps(f_init_tps.c_str());
   param_all_.set_size(n_, d_);
   param_all_.update(param_affine_);
   param_all_.update(param_tps_, d_ + 1);
@@ -196,20 +194,16 @@ void TpsRegistration::SaveResults(const char* f_config,
     const vnl_vector<double>& params) {
   SaveElapsedTime(f_config);
 
-  char f_transformed[256] = {0};
-  char f_final_affine[256] = {0};
-  char f_final_tps[256] = {0};
+  const std::string f_final_affine =
+      gmmreg::GetConfigString(common_section_, "final_affine", nullptr, f_config);
+  const std::string f_final_tps =
+      gmmreg::GetConfigString(common_section_, "final_tps", nullptr, f_config);
+  const std::string f_transformed =
+      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, f_config);
 
-  gmmreg::GetConfigString(common_section_, "final_affine", NULL,
-      f_final_affine, 255, f_config);
-  gmmreg::GetConfigString(common_section_, "final_tps", NULL,
-      f_final_tps, 255, f_config);
-  gmmreg::GetConfigString(common_section_, "transformed_model", NULL,
-      f_transformed, 255, f_config);
-
-  SaveTransformed(f_transformed, params, f_config);
-  SaveMatrixToAsciiFile(f_final_affine, param_affine_);
-  SaveMatrixToAsciiFile(f_final_tps, param_tps_);
+  SaveTransformed(f_transformed.c_str(), params, f_config);
+  SaveMatrixToAsciiFile(f_final_affine.c_str(), param_affine_);
+  SaveMatrixToAsciiFile(f_final_tps.c_str(), param_tps_);
 }
 
 

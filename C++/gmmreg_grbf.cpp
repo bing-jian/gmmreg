@@ -16,11 +16,10 @@
 namespace gmmreg {
 
 int GrbfRegistration::PrepareInput(const char* f_config) {
-  Base::PrepareInput(f_config);
-  char f_ctrl_pts[256] = {0};
-  gmmreg::GetConfigString(common_section_, "ctrl_pts", NULL,
-      f_ctrl_pts, 80, f_config);
-  if (SetCtrlPts(f_ctrl_pts) < 0) {
+  if (Base::PrepareInput(f_config) < 0) return -1;
+  const std::string f_ctrl_pts =
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
+  if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {
     // TODO(bing-jian): compute the ctrl pts on the fly
     return -1;
   }
@@ -58,10 +57,9 @@ void GrbfRegistration::ApplyInitParams(const RegistrationInput& input) {
 }
 
 int GrbfRegistration::SetInitParams(const char* f_config) {
-  char f_init_grbf[80] = {0};
-  gmmreg::GetConfigString(common_section_, "init_grbf", NULL,
-      f_init_grbf, 80, f_config);
-  SetInitGrbf(f_init_grbf);
+  const std::string f_init_grbf =
+      gmmreg::GetConfigString(common_section_, "init_grbf", nullptr, f_config);
+  SetInitGrbf(f_init_grbf.c_str());
   param_all_.set_size(n_, d_);
   return 0;
 }
@@ -107,14 +105,12 @@ void GrbfRegistration::SaveResults(const char* f_config,
     const vnl_vector<double>& params) {
   SaveElapsedTime(f_config);
 
-  char f_transformed[256] = {0};
-  char f_final_grbf[256] = {0};
-  gmmreg::GetConfigString(common_section_, "final_grbf", NULL,
-      f_final_grbf, 255, f_config);
-  gmmreg::GetConfigString(common_section_, "transformed_model", NULL,
-      f_transformed, 255, f_config);
-  SaveTransformed(f_transformed, params, f_config);
-  SaveMatrixToAsciiFile(f_final_grbf, param_grbf_);
+  const std::string f_final_grbf =
+      gmmreg::GetConfigString(common_section_, "final_grbf", nullptr, f_config);
+  const std::string f_transformed =
+      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, f_config);
+  SaveTransformed(f_transformed.c_str(), params, f_config);
+  SaveMatrixToAsciiFile(f_final_grbf.c_str(), param_grbf_);
 }
 
 void GrbfRegistration::PrepareOwnOptions(const char* f_config) {

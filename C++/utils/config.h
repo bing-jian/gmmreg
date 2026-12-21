@@ -83,6 +83,10 @@ int GetConfigString(const char* section, const char* key, const char* def,
                     char* buffer, int size, const char* path);
 int GetConfigInt(const char* section, const char* key, int def,
                  const char* path);
+// Returns the value (or `def`, or "" if `def` is null) whole, with no length
+// limit. Use it for file paths.
+std::string GetConfigString(const char* section, const char* key, const char* def,
+                            const char* path);
 
 }  // namespace gmmreg
 

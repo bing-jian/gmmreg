@@ -52,7 +52,9 @@ class Base {
     strcpy(common_section_, "FILES");
   }
 
-  void Run(const char* f_config);
+  // Reads the config, registers, and saves the results. Returns -1, without
+  // registering, if the inputs named in the config cannot be read.
+  int Run(const char* f_config);
 
   // Set model and scene directly (bypasses file I/O; useful for testing).
   // Returns 0 on success, -1 if model and scene have different column counts.

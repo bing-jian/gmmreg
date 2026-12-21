@@ -66,6 +66,5 @@ int gmmreg_api(const char* input_config, const char* method) {
     print_usage();
     return -1;
   }
-  instance->Run(f_config);
-  return 0;
+  return instance->Run(f_config);
 }

@@ -156,6 +156,7 @@ target_include_directories(hash_grid_test PRIVATE
     ${VXL_VNL_INCLUDE_DIR}
 )
 target_link_libraries(hash_grid_test
+    gmmreg_grid_kernel
     GTest::gtest_main
     Threads::Threads
     vnl

@@ -131,8 +131,20 @@ ADD_EXECUTABLE(extract_correspondence
 )
 TARGET_LINK_LIBRARIES(extract_correspondence vnl vnl_algo)
 
+# HashGrid's vectorized inner loop (utils/grid_kernel.h). Only this file is
+# built for AVX2 and FMA; the rest stays SSE4.2, and the kernel is used only
+# on CPUs that have both. On other compilers or processors the file is
+# empty and HashGrid keeps its scalar loop.
+add_library(gmmreg_grid_kernel STATIC utils/grid_kernel_avx2.cc)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND
+   CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(gmmreg_grid_kernel PRIVATE -mavx2 -mfma)
+  target_compile_definitions(gmmreg_grid_kernel PUBLIC GMMREG_HAVE_AVX2_KERNEL)
+endif()
+set_target_properties(gmmreg_grid_kernel PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 ADD_LIBRARY(gmmreg_api ${API_LIBRARY_TYPE} ${GMMREG_API_SRCS} ${GMMREG_API_HDRS})
-TARGET_LINK_LIBRARIES(gmmreg_api vnl_algo vnl vcl)
+TARGET_LINK_LIBRARIES(gmmreg_api gmmreg_grid_kernel vnl_algo vnl vcl)
 
 # Golden cases (data with known answers): shared by the accuracy tests and
 # bench_golden. See golden/golden_cases.h.

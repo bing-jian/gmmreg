@@ -124,7 +124,8 @@ double GoldenLambda(const std::string& method) {
 
 void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
                          const std::string& scene_path, const std::string& transformed_path,
-                         const std::string& method, const std::string& ctrl_pts_path) {
+                         const std::string& method, const std::string& ctrl_pts_path,
+                         bool single_precision) {
   const double lambda = GoldenLambda(method);
   std::ofstream f(config_path);
   f << "[FILES]\n"
@@ -139,6 +140,7 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
     << "lambda = [" << lambda << ", " << lambda << ", " << lambda << ", " << lambda << "]\n"
     << "fix_affine = [0, 0, 0, 0]\n"
     << "max_function_evals = [100, 200, 300, 400]\n"
+    << "single_precision = " << int(single_precision) << "\n"
     << "[GMMREG_EM]\n"
     << "normalize = 1\n"
     << "outliers = 1\n"
@@ -153,7 +155,8 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
 }
 
 void WriteRigidConfig(const std::string& config_path, const std::string& model_path,
-                      const std::string& scene_path, const std::string& transformed_path) {
+                      const std::string& scene_path, const std::string& transformed_path,
+                      bool single_precision) {
   std::ofstream f(config_path);
   f << "[FILES]\n"
     << "model = \"" << model_path << "\"\n"
@@ -163,16 +166,19 @@ void WriteRigidConfig(const std::string& config_path, const std::string& model_p
     << "normalize = 1\n"
     << "level = 4\n"
     << "sigma = [0.5, 0.2, 0.1, 0.05]\n"
-    << "max_function_evals = [100, 100, 100, 100]\n";
+    << "max_function_evals = [100, 100, 100, 100]\n"
+    << "single_precision = " << int(single_precision) << "\n";
 }
 
-RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix) {
+RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix,
+                  bool single_precision) {
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
   if (c.rigid)
-    WriteRigidConfig(config, c.model_path, c.scene_path, transformed);
+    WriteRigidConfig(config, c.model_path, c.scene_path, transformed, single_precision);
   else
-    WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method, c.ctrl_pts_path);
+    WriteNonRigidConfig(config, c.model_path, c.scene_path, transformed, method, c.ctrl_pts_path,
+                        single_precision);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), method.c_str());
   const double ms = ElapsedMs(start);
@@ -368,12 +374,13 @@ double RotationAngleDegrees(const Mat3& R) {
 double DragonSuccessDegrees() { return 2 * std::acos(0.99) * 180 / kPi; }
 
 DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
-                           const std::map<int, Mat4>& poses, const std::string& prefix) {
+                           const std::map<int, Mat4>& poses, const std::string& prefix,
+                           bool single_precision) {
   const std::string dir = data_dir + "/dragon_data/";
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
   WriteRigidConfig(config, dir + "view_" + std::to_string(a) + ".txt",
-                   dir + "view_" + std::to_string(b) + ".txt", transformed);
+                   dir + "view_" + std::to_string(b) + ".txt", transformed, single_precision);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), "rigid");
   const double ms = ElapsedMs(start);

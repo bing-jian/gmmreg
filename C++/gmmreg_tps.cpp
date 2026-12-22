@@ -30,6 +30,10 @@ void TpsRegistration::StartRegistration(vnl_vector<double>& params) {
   vnl_lbfgs minimizer(*func_);
   func_->SetBase(this);
   for (unsigned int k = 0; k < level_; ++k) {
+    // If enabled, single precision at the coarse levels, which cost the most
+    // (the cutoff ball covers much of the shape); the last level refines in
+    // double.
+    func_->SetSinglePrecision(single_precision_ != 0 && k + 1 < level_);
     func_->SetScale(v_scale_[k]);
     func_->SetLambda(v_lambda_[k]);
     bool b_fix_affine = (v_affine_[k] == 1);

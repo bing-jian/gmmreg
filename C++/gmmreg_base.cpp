@@ -258,6 +258,8 @@ void Base::SaveJsonOutput(const char* f_config,
 
 void Base::MultiScaleOptions(const char* f_config) {
   level_ = gmmreg::GetConfigInt(section_, "level", 1, f_config);
+  single_precision_ =
+      gmmreg::GetConfigInt(section_, "single_precision", 0, f_config);
   char s_scale[256] = {0}, s_func_evals[256] = {0};
   char delims[] = " -,;";
   gmmreg::GetConfigString(section_, "sigma", NULL, s_scale, 255, f_config);

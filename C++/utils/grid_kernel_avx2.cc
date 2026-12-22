@@ -46,29 +46,53 @@ inline double ExpNonPositive(double x) {
   return p * double(scale);
 }
 
+// The same in single precision, for the float kernel: a degree-7 polynomial
+// (truncation error below 1e-8) and two fused multiply-adds for x - k ln2
+// (written as x - k*hi - k*lo, -ffast-math folds hi + lo back into one
+// constant). Relative error against std::exp at the same float x is below
+// 2e-7 (hash_grid_test).
+inline float ExpNonPositive(float x) {
+  x = x < -87.0f ? -87.0f : x;
+  const float kf = __builtin_floorf(x * 1.44269504f + 0.5f);
+  float r = __builtin_fmaf(kf, -0.693145751953125f, x);
+  r = __builtin_fmaf(kf, -1.428606765330187e-06f, r);
+  float p = 1.0f / 5040.0f;
+  p = p * r + 1.0f / 720.0f;
+  p = p * r + 1.0f / 120.0f;
+  p = p * r + 1.0f / 24.0f;
+  p = p * r + 1.0f / 6.0f;
+  p = p * r + 0.5f;
+  p = p * r + 1.0f;
+  p = p * r + 1.0f;
+  const std::int32_t bits = (std::int32_t(kf) + 127) << 23;
+  float scale;
+  std::memcpy(&scale, &bits, sizeof scale);
+  return p * scale;
+}
+
 // No branch on the cutoff: terms outside it are computed and multiplied
-// by zero, so the loop vectorizes.
-template <int dim>
-inline void Run(const double* px, const double* py, const double* pz,
-                int begin, int end, const double* a, double r2, double inv_h2,
-                double* s, double* g) {
-  const double a0 = a[0], a1 = a[1], a2 = dim == 3 ? a[2] : 0.0;
-  double s0 = 0, g0 = 0, g1 = 0, g2 = 0;
+// by zero, so the loop vectorizes. In float, the per-run sums are float and
+// are added to the caller's double sums.
+template <typename F, int dim>
+inline void Run(const F* px, const F* py, const F* pz, int begin, int end,
+                const F* a, F r2, F inv_h2, double* s, double* g) {
+  const F a0 = a[0], a1 = a[1], a2 = dim == 3 ? a[2] : F(0);
+  F s0 = 0, g0 = 0, g1 = 0, g2 = 0;
 #pragma omp simd reduction(+ : s0, g0, g1, g2)
   for (int k = begin; k < end; ++k) {
-    const double d0 = a0 - px[k], d1 = a1 - py[k];
-    const double d2 = dim == 3 ? a2 - pz[k] : 0.0;
-    const double dist2 = d0 * d0 + d1 * d1 + d2 * d2;
-    const double c = dist2 < r2 ? ExpNonPositive(-dist2 * inv_h2) : 0.0;
+    const F d0 = a0 - px[k], d1 = a1 - py[k];
+    const F d2 = dim == 3 ? a2 - pz[k] : F(0);
+    const F dist2 = d0 * d0 + d1 * d1 + d2 * d2;
+    const F c = dist2 < r2 ? ExpNonPositive(-dist2 * inv_h2) : F(0);
     s0 += c;
     g0 += c * d0;
     g1 += c * d1;
     g2 += c * d2;
   }
   *s += s0;
-  g[0] -= 2 * g0;
-  g[1] -= 2 * g1;
-  if (dim == 3) g[2] -= 2 * g2;
+  g[0] -= 2.0 * g0;
+  g[1] -= 2.0 * g1;
+  if (dim == 3) g[2] -= 2.0 * g2;
 }
 
 }  // namespace
@@ -76,17 +100,30 @@ inline void Run(const double* px, const double* py, const double* pz,
 void GridRunAvx2Dim2(const double* px, const double* py, const double* pz,
                      int begin, int end, const double* a, double r2,
                      double inv_h2, double* s, double* g) {
-  Run<2>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
+  Run<double, 2>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
 }
 
 void GridRunAvx2Dim3(const double* px, const double* py, const double* pz,
                      int begin, int end, const double* a, double r2,
                      double inv_h2, double* s, double* g) {
-  Run<3>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
+  Run<double, 3>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
 }
 
-// For grid_kernel_test only.
+void GridRunAvx2FloatDim2(const float* px, const float* py, const float* pz,
+                          int begin, int end, const float* a, float r2,
+                          float inv_h2, double* s, double* g) {
+  Run<float, 2>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
+}
+
+void GridRunAvx2FloatDim3(const float* px, const float* py, const float* pz,
+                          int begin, int end, const float* a, float r2,
+                          float inv_h2, double* s, double* g) {
+  Run<float, 3>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
+}
+
+// For hash_grid_test only.
 double ExpNonPositiveAvx2(double x) { return ExpNonPositive(x); }
+float ExpNonPositiveAvx2Float(float x) { return ExpNonPositive(x); }
 
 }  // namespace gmmreg
 

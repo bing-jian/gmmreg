@@ -21,6 +21,11 @@ class RigidFunc : public vnl_cost_function {
     this->scale_ = scale;
     this->use_grid_ = -1;  // re-decide hash grid vs k-d tree at the next f()
   }
+  // Whether the hash grid may sum in single precision (HashGrid). Set before
+  // SetScale.
+  inline void SetSinglePrecision(const bool single) {
+    grid_.set_single_precision(single);
+  }
   inline double GetScale() const { return this->scale_; }
 
   inline void SetBase(Base* base) {

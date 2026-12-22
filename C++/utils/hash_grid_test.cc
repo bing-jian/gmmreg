@@ -317,3 +317,111 @@ TEST(GridKernel, SimdMatchesScalar) {
         }
     }
 }
+
+// The single-precision kernel's exp, against std::exp at the same float x.
+TEST(GridKernel, FloatExpMatchesStdExp) {
+#if defined(GMMREG_HAVE_AVX2_KERNEL)
+    if (!HaveSimdGridKernels()) GTEST_SKIP() << "CPU lacks AVX2 or FMA";
+    double worst = 0;
+    for (int i = 0; i <= 200000; ++i) {
+        const float x = float(-20.0 * i / 200000.0);
+        worst = std::max(worst,
+                         std::fabs(ExpNonPositiveAvx2Float(x) / std::exp(double(x)) - 1));
+    }
+    EXPECT_LT(worst, 2e-7);
+    for (float x : {-87.0f, -100.0f, -1e4f, -1e30f}) {
+        const float e = ExpNonPositiveAvx2Float(x);
+        EXPECT_GE(e, 0.0f) << x;
+        EXPECT_LT(e, 2e-38f) << x;
+    }
+#else
+    GTEST_SKIP() << "built without the AVX2 kernel";
+#endif
+}
+
+// Single precision against double: relative errors measured below 3e-8 in
+// the cost and 3e-7 in the gradient; checked at 1e-6 and 1e-5. The clouds
+// are also moved far from the origin: the float copy is relative to the
+// grid's corner, so precision must not depend on the offset. The result
+// must differ from the double one, which shows the float kernel ran, and
+// must not depend on the thread count.
+TEST(GridKernel, SinglePrecisionMatchesDouble) {
+    if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
+    for (int dim : {2, 3}) {
+        for (double offset : {0.0, 1000.0}) {
+            vnl_matrix<double> moving = MakeCloud(700, dim, 41u + dim);
+            vnl_matrix<double> fixed = MakeCloud(900, dim, 43u + dim);
+            moving += offset;
+            fixed += offset;
+            for (double scale : {0.01, 0.05, 0.2, 1.0}) {
+                HashGrid<double> single, dbl;
+                single.set_single_precision(true);
+                ASSERT_TRUE(single.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
+                ASSERT_TRUE(dbl.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
+                vnl_matrix<double> g_single(700, dim), g_dbl(700, dim), g_one(700, dim);
+                const double e_single = single.CutoffGaussTransform(moving, scale, g_single);
+                const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g_dbl);
+                SCOPED_TRACE(::testing::Message() << "dim " << dim << " offset " << offset
+                             << " scale " << scale);
+                EXPECT_NEAR(e_single, e_dbl, 1e-6 * e_dbl);
+                EXPECT_LT((g_single - g_dbl).array_inf_norm(),
+                          1e-5 * g_dbl.array_inf_norm());
+                EXPECT_NE(e_single, e_dbl);
+#ifdef _OPENMP
+                const int saved = omp_get_max_threads();
+                omp_set_num_threads(1);
+                const double e_one = single.CutoffGaussTransform(moving, scale, g_one);
+                omp_set_num_threads(saved);
+                EXPECT_EQ(e_one, e_single);
+                EXPECT_EQ((g_one - g_single).absolute_value_max(), 0.0);
+#endif
+            }
+        }
+    }
+}
+
+// The flag takes effect at Build and survives it; off again, the grid gives
+// the double result exactly.
+TEST(GridKernel, SinglePrecisionTakesEffectAtBuild) {
+    if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
+    const vnl_matrix<double> moving = MakeCloud(300, 3, 51u);
+    const vnl_matrix<double> fixed = MakeCloud(300, 3, 53u);
+    const double scale = 0.2, cutoff = scale * DEFAULT_EPSILON_COEFF;
+    vnl_matrix<double> g(300, 3);
+    HashGrid<double> dbl;
+    ASSERT_TRUE(dbl.Build(fixed, cutoff));
+    const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g);
+
+    HashGrid<double> grid;
+    ASSERT_TRUE(grid.Build(fixed, cutoff));
+    grid.set_single_precision(true);  // not yet built with it
+    EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_dbl);
+    ASSERT_TRUE(grid.Build(fixed, cutoff));
+    const double e_single = grid.CutoffGaussTransform(moving, scale, g);
+    EXPECT_NE(e_single, e_dbl);
+    ASSERT_TRUE(grid.Build(fixed, cutoff));  // the flag survives Build
+    EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_single);
+    grid.set_single_precision(false);
+    ASSERT_TRUE(grid.Build(fixed, cutoff));
+    EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_dbl);
+}
+
+// GaussTerms passes the flag to both of its grids.
+TEST(GaussTerms, SinglePrecisionMatchesKdTree) {
+    if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
+    const vnl_matrix<double> moving = MakeCloud(400, 3, 61u);
+    const vnl_matrix<double> scene = MakeCloud(300, 3, 63u);
+    NanoflannTree<double> scene_tree(scene);
+    scene_tree.tree.buildIndex();
+    GaussTerms<double> terms(0.0), dbl_terms(0.0);
+    terms.set_single_precision(true);
+    const double scale = 0.4;
+    vnl_matrix<double> g_self(400, 3), g_cross(400, 3), k(400, 3);
+    double self = 0, cross = 0, dbl_self = 0, dbl_cross = 0;
+    terms.Compute(moving, scene_tree, scale, &self, g_self, &cross, g_cross);
+    dbl_terms.Compute(moving, scene_tree, scale, &dbl_self, g_self, &dbl_cross, g_cross);
+    EXPECT_NEAR(self, KdCost(moving, moving, scale, k), 1e-6 * self);
+    EXPECT_NEAR(cross, KdCost(moving, scene, scale, k), 1e-6 * cross);
+    EXPECT_NE(self, dbl_self);
+    EXPECT_NE(cross, dbl_cross);
+}

@@ -16,6 +16,8 @@
 //   --repeat N         run each case N times and report the median time (default 1)
 //   --csv FILE         also write one row per case and method (off_surface_rms
 //                      is filled in for the scaling group only)
+//   --single_precision let the hash grid sum in single precision at every
+//                      level but the last (the config key single_precision)
 //   --verbose          keep the registration code's own progress output
 //
 // Accuracy is deterministic (results don't depend on the thread count), so
@@ -69,6 +71,7 @@ struct Options {
   int repeat = 1;
   std::string csv;
   bool verbose = false;
+  bool single_precision = false;
 };
 
 bool ParseArgs(int argc, char** argv, Options* o) {
@@ -82,6 +85,7 @@ bool ParseArgs(int argc, char** argv, Options* o) {
     else if (a == "--repeat" && (v = next())) o->repeat = std::max(1, std::atoi(v));
     else if (a == "--csv" && (v = next())) o->csv = v;
     else if (a == "--verbose") o->verbose = true;
+    else if (a == "--single_precision") o->single_precision = true;
     else {
       std::fprintf(stderr, "bench_golden: unknown or incomplete option %s\n", a.c_str());
       return false;
@@ -130,7 +134,7 @@ void RunCaseGroup(const std::string& group, const Options& o, std::ofstream* csv
       std::vector<double> times;
       gmmreg::golden::RunResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = gmmreg::golden::RunCase(c, method, "bench_golden");
+        r = gmmreg::golden::RunCase(c, method, "bench_golden", o.single_precision);
         times.push_back(r.elapsed_ms);
         total_ms += r.elapsed_ms;
       }
@@ -176,7 +180,7 @@ void RunScaling(const Options& o, std::ofstream* csv) {
       std::vector<double> times;
       gmmreg::golden::RunResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = gmmreg::golden::RunCase(c, method, "bench_golden");
+        r = gmmreg::golden::RunCase(c, method, "bench_golden", o.single_precision);
         times.push_back(r.elapsed_ms);
       }
       const double ms = Median(times);
@@ -219,7 +223,7 @@ void RunDragon(const Options& o, std::ofstream* csv) {
       std::vector<double> times;
       g::DragonResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = g::RunDragonPair(o.data_dir, a, b, poses, "bench_golden");
+        r = g::RunDragonPair(o.data_dir, a, b, poses, "bench_golden", o.single_precision);
         times.push_back(r.elapsed_ms);
         total_ms += r.elapsed_ms;
       }

@@ -31,17 +31,16 @@ struct Limits {
   double min_id_accuracy;  // fraction
 };
 
-class SyntheticTest : public ::testing::TestWithParam<std::pair<const char*, Limits>> {};
+using Param = std::pair<const char*, Limits>;
 
 // Runs the method on all 8 cases and checks the mean scores.
-TEST_P(SyntheticTest, MeetsAccuracyThresholds) {
-  const char* method = GetParam().first;
-  const Limits limits = GetParam().second;
+void ExpectMeetsThresholds(const char* method, const Limits& limits, bool single_precision) {
   const std::vector<Case> cases = gmmreg::golden::SyntheticCases(kDataDir);
   ASSERT_EQ(cases.size(), 8u);
   double sum_rms = 0, sum_acc = 0;
   for (const Case& c : cases) {
-    const auto r = gmmreg::golden::RunCase(c, method, std::string("synthetic_") + method);
+    const auto r = gmmreg::golden::RunCase(c, method, std::string("synthetic_") + method,
+                                           single_precision);
     ASSERT_TRUE(r.ok) << method << " failed on " << c.name;
     std::printf("  %-8s %-14s RMS %6.2f%%, ID accuracy %5.1f%%\n", method, c.name.c_str(),
                 r.score.rms, 100 * r.score.id_accuracy);
@@ -52,6 +51,26 @@ TEST_P(SyntheticTest, MeetsAccuracyThresholds) {
   std::printf("  %-8s mean: RMS %.2f%% of scale, ID accuracy %.1f%%\n", method, rms, 100 * acc);
   EXPECT_LE(rms, limits.max_rms) << method;
   EXPECT_GE(acc, limits.min_id_accuracy) << method;
+}
+
+std::string ParamName(const ::testing::TestParamInfo<Param>& info) {
+  return std::string(info.param.first);
+}
+
+class SyntheticTest : public ::testing::TestWithParam<Param> {};
+
+TEST_P(SyntheticTest, MeetsAccuracyThresholds) {
+  ExpectMeetsThresholds(GetParam().first, GetParam().second, false);
+}
+
+// With single_precision = 1 (the hash grid in float at all levels but the
+// last), the direct methods must meet the same thresholds (grbf_l2 looser,
+// see below). The EM methods
+// do not use the hash grid.
+class SyntheticSinglePrecisionTest : public ::testing::TestWithParam<Param> {};
+
+TEST_P(SyntheticSinglePrecisionTest, MeetsAccuracyThresholds) {
+  ExpectMeetsThresholds(GetParam().first, GetParam().second, true);
 }
 
 // Measured means over the 8 cases (2026-12-20, identical at 1 and 12
@@ -71,9 +90,21 @@ INSTANTIATE_TEST_SUITE_P(
                       std::make_pair("grbf_kc", Limits{9.69, 0.857}),
                       std::make_pair("em_tps", Limits{5.21, 0.866}),
                       std::make_pair("em_grbf", Limits{8.69, 0.797})),
-    [](const ::testing::TestParamInfo<std::pair<const char*, Limits>>& info) {
-      return std::string(info.param.first);
-    });
+    ParamName);
+
+// Single precision uses the same thresholds except grbf_l2, whose mean
+// measured 11.04 / 88.1% (2026-12-21, -fno-finite-math-only build, identical
+// at 1 and 12 threads); the face with a missing part alone is at 45% RMS.
+// The others measured rigid 16.97 39.1%, tps_l2 2.09 94.9%,
+// tps_kc 2.15 94.5%, grbf_kc 8.49 89.6%.
+INSTANTIATE_TEST_SUITE_P(
+    DirectMethods, SyntheticSinglePrecisionTest,
+    ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
+                      std::make_pair("tps_l2", Limits{3.03, 0.905}),
+                      std::make_pair("tps_kc", Limits{3.10, 0.899}),
+                      std::make_pair("grbf_l2", Limits{11.54, 0.850}),
+                      std::make_pair("grbf_kc", Limits{9.69, 0.857})),
+    ParamName);
 
 TEST(SyntheticData, TruthIsConsistent) {
   for (const Case& c : gmmreg::golden::SyntheticCases(kDataDir)) {

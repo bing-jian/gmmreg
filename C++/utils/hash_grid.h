@@ -19,8 +19,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
-#include <cstring>
 #include <type_traits>
 #include <vector>
 
@@ -37,15 +35,6 @@ namespace gmmreg {
 /// than the exact sum at 66%, so it replaces the exact sum too.
 const double DEFAULT_GRID_PAIR_FRACTION = 0.01;
 
-// True unless `v` is infinite or NaN. Reads the exponent bits because gmmreg
-// builds with -ffast-math, under which std::isfinite and NaN comparisons may
-// be folded to "finite".
-inline bool IsFiniteBits(double v) {
-  std::uint64_t bits;
-  std::memcpy(&bits, &v, sizeof bits);
-  return ((bits >> 52) & 0x7ff) != 0x7ff;
-}
-
 template <typename T>
 class HashGrid {
  public:
@@ -54,14 +43,13 @@ class HashGrid {
   /// until it does not: still correct, with more candidates per query.
   /// Returns false, leaving the grid empty, if the dimension is not 2 or 3,
   /// `cutoff` is not positive and finite, or a coordinate is not finite.
-  /// Finiteness is checked bitwise: gmmreg builds with -ffast-math.
   bool Build(const vnl_matrix<T>& fixed, T cutoff) {
     const bool use_simd = use_simd_, single = single_precision_;
     *this = HashGrid();
     use_simd_ = use_simd;
     single_precision_ = single;
     const int n = fixed.rows(), dim = fixed.cols();
-    if ((dim != 2 && dim != 3) || !IsFiniteBits(cutoff) || cutoff <= 0) {
+    if ((dim != 2 && dim != 3) || !std::isfinite(cutoff) || cutoff <= 0) {
       return false;
     }
     const T* B = fixed.data_block();
@@ -69,7 +57,7 @@ class HashGrid {
     for (int i = 0; i < n; ++i) {
       for (int d = 0; d < dim; ++d) {
         const T v = B[i * dim + d];
-        if (!IsFiniteBits(v)) return false;
+        if (!std::isfinite(v)) return false;
         if (i == 0 || v < lo[d]) lo[d] = v;
         if (i == 0 || v > hi[d]) hi[d] = v;
       }
@@ -187,7 +175,7 @@ class HashGrid {
       int lo_c[3] = {0, 0, 0}, hi_c[3] = {0, 0, 0};
       bool empty = false;
       for (int d = 0; d < dim; ++d) {
-        if (!IsFiniteBits(a[d])) {
+        if (!std::isfinite(a[d])) {
           empty = true;
           break;
         }

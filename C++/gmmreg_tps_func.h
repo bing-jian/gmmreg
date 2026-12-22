@@ -30,6 +30,11 @@ class ThinPlateSplineFunc : public vnl_cost_function {
     this->scale_ = scale;
     gauss_terms_.Reset();  // re-decide hash grid vs k-d tree at the next f()
   }
+  // Whether the hash grid may sum in single precision (HashGrid). Set before
+  // SetScale.
+  inline void SetSinglePrecision(const bool single) {
+    gauss_terms_.set_single_precision(single);
+  }
   inline double GetScale() const {
     return this->scale_;
   }

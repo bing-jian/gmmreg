@@ -54,4 +54,18 @@ Findings:
 - **Accuracy:** all non-rigid methods put the model within 0.5–0.7% of *s* of the scene's surface at 5,000 points and above. The RMS to the true partners grows to 5–7% because of sliding along the surface (see Scores above), and 5,000 and 20,000 points give the same answer.
 - **EM slides even at 1,000 points:** 12–14% RMS, but within 1.3–1.4% of the surface. With these settings EM finds the surface but not the correspondence along it.
 
-Further speedups of the Gauss transform (single precision, for example) should be measured against these numbers.
+### Single precision
+
+With `single_precision = 1` in `[GMMREG_OPT]` (`bench_golden --single_precision`), the hash grid sums in single precision at every level but the last, on CPUs with AVX2 and FMA. Measured 2026-12-21 with `OMP_NUM_THREADS=12`, single runs, against the default (double) in the same session:
+
+| Method | 5,000 points | 20,000 points |
+| --- | --- | --- |
+| rigid | 0.12 → 0.06 s | 1.6 → 0.76 s |
+| tps_l2 | 2.7 → 1.6 s | 31 → 17 s |
+| tps_kc | 3.0 → 1.8 s | 33 → 18 s |
+| grbf_l2 | 6.2 → 4.4 s | 62 → 42 s |
+| grbf_kc | 5.8 → 4.3 s | 63 → 43 s |
+
+- **Where the gain comes from:** an evaluation costs the most at the coarse levels (σ = 0.3, 0.2), where the 3σ ball covers much of the shape. There the float kernel is about 2.5× faster than the double one (8 lanes instead of 4; one Gauss transform of 20,000 × 20,000 points at σ = 0.3 takes 32 ms instead of 80 ms on 12 threads). At the last level (σ = 0.05) under 1% of pairs are within the cutoff, so the k-d tree is used, in double either way.
+- **Accuracy:** off-surface RMS is unchanged (0.44–0.73%), and RMS to the true partners moves by up to 0.74 points, as from any small perturbation. Per evaluation at 20,000 points, the float sums differ from the double ones by under 5e-8 (cost) and 3e-6 (gradient) relative.
+- **Why it is off by default:** on the small fish and face cases, whose levels stop at 10–100 evaluations, the perturbation sends the optimizer down a different path: their outputs move by up to 7e-3 (fish) and 2.6e-2 (face), more than the regression tests allow, with accuracy better on some methods and worse on others. On the synthetic golden cases, single precision meets the same thresholds (`SyntheticSinglePrecisionTest`).

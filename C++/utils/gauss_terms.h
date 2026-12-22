@@ -33,6 +33,13 @@ class GaussTerms {
   /// and the scene grid rebuilt, at the next Compute.
   void Reset() { use_scene_grid_ = use_self_grid_ = -1; }
 
+  /// Whether the grids may use HashGrid's single-precision kernel. Call
+  /// before Reset: the scene grid takes it when rebuilt.
+  void set_single_precision(bool single) {
+    scene_grid_.set_single_precision(single);
+    self_grid_.set_single_precision(single);
+  }
+
   /// self = cutoff Gauss transform of `moving` against itself, cross = of
   /// `moving` against the scene `scene_tree` was built on, each with its
   /// gradient with respect to `moving` (m x dim), scaled as

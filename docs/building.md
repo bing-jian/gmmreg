@@ -103,3 +103,5 @@ level = 4
 sigma = [0.3, 0.2, 0.1, 0.05]
 max_function_evals = [100, 200, 300, 400]
 ```
+
+For large point sets, `single_precision = 1` in `[GMMREG_OPT]` (default 0) lets the rigid, TPS and GRBF methods sum their Gauss transforms in single precision at every level but the last, on CPUs with AVX2 and FMA, wherever they use the hash grid. At 20,000 points it makes TPS and GRBF about 1.5–2× faster ([`scaling_data`](../C++/testdata/scaling_data/README.md)). The result changes slightly, about as much as from a small change to the starting point.

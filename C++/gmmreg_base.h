@@ -110,6 +110,9 @@ class Base {
   char section_[80], common_section_[80];
 
   unsigned int level_;
+  // Nonzero: the hash grid may sum in single precision at every level but
+  // the last ('single_precision' in the config; default 0).
+  int single_precision_ = 0;
   std::vector<float> v_scale_;
   std::vector<int> v_func_evals_;
 

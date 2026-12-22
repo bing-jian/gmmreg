@@ -59,14 +59,17 @@ Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c);
 // has the measurements behind these choices.
 double GoldenLambda(const std::string& method);
 // `ctrl_pts_path`, if not empty, replaces the model points as control points.
+// `single_precision` sets the config key of that name (see data/fish_full.ini).
 void WriteNonRigidConfig(const std::string& config_path, const std::string& model_path,
                          const std::string& scene_path, const std::string& transformed_path,
-                         const std::string& method, const std::string& ctrl_pts_path = "");
+                         const std::string& method, const std::string& ctrl_pts_path = "",
+                         bool single_precision = false);
 
 // Registration settings for the rigid golden cases (road and dragon): four
 // levels, sigma 0.5, 0.2, 0.1, 0.05, 100 function evaluations each.
 void WriteRigidConfig(const std::string& config_path, const std::string& model_path,
-                      const std::string& scene_path, const std::string& transformed_path);
+                      const std::string& scene_path, const std::string& transformed_path,
+                      bool single_precision = false);
 
 struct RunResult {
   bool ok;           // gmmreg_api returned 0 and wrote a result of the right size
@@ -76,8 +79,10 @@ struct RunResult {
 
 // Runs `method` on `c`, with the rigid settings if `c.rigid` and the
 // non-rigid ones otherwise, using `prefix` for the temporary config and
-// result files (removed afterwards).
-RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix);
+// result files (removed afterwards), and single precision at the coarse levels
+// if `single_precision`.
+RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix,
+                  bool single_precision = false);
 
 // NeuroPAL worms (neuropal_data/). Errors in micrometres.
 std::vector<Case> NeuroPalWithinWormCases(const std::string& data_dir);
@@ -126,7 +131,8 @@ struct DragonResult {
 
 // Rigidly registers view `a` to view `b` with the rigid settings.
 DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
-                           const std::map<int, Mat4>& poses, const std::string& prefix);
+                           const std::map<int, Mat4>& poses, const std::string& prefix,
+                           bool single_precision = false);
 
 }  // namespace golden
 }  // namespace gmmreg

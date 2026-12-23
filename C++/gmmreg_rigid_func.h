@@ -3,6 +3,9 @@
 
 #include <vnl/vnl_cost_function.h>
 #include "gmmreg_base.h"
+#include <memory>
+
+#include "cuda/gauss_transform_cuda.h"
 #include "utils/hash_grid.h"
 
 namespace gmmreg {
@@ -20,7 +23,11 @@ class RigidFunc : public vnl_cost_function {
   inline void SetScale(const double scale) {
     this->scale_ = scale;
     this->use_grid_ = -1;  // re-decide hash grid vs k-d tree at the next f()
+    this->gpu_scene_stale_ = true;
   }
+  // Whether to sum on the GPU when this build and machine can
+  // (cuda/gauss_transform_cuda.h); otherwise, or if that fails, the CPU sums.
+  inline void SetGpu(const bool gpu) { gpu_ = gpu; }
   // Whether the hash grid may sum in single precision (HashGrid). Set before
   // SetScale.
   inline void SetSinglePrecision(const bool single) {
@@ -51,6 +58,10 @@ class RigidFunc : public vnl_cost_function {
   // grid_ is built on the scene when the grid is chosen.
   int use_grid_ = -1;
   HashGrid<double> grid_;
+  bool gpu_ = false, gpu_scene_stale_ = true;
+  std::unique_ptr<CudaGaussTerms> gpu_terms_;
+  // The GPU sum into energy and gradient_, if gpu_ and it succeeds.
+  bool GpuGaussTransform(double* energy);
 };
 
 }  // namespace gmmreg

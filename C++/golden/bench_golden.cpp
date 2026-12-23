@@ -18,6 +18,9 @@
 //                      is filled in for the scaling group only)
 //   --single_precision let the hash grid sum in single precision at every
 //                      level but the last (the config key single_precision)
+//   --gpu              sum the Gauss transforms on the GPU at every level but
+//                      the last (the config key gpu; needs a build with
+//                      -DGMMREG_USE_CUDA=ON and a GPU, else the CPU is used)
 //   --verbose          keep the registration code's own progress output
 //
 // Accuracy is deterministic (results don't depend on the thread count), so
@@ -72,6 +75,7 @@ struct Options {
   std::string csv;
   bool verbose = false;
   bool single_precision = false;
+  bool gpu = false;
 };
 
 bool ParseArgs(int argc, char** argv, Options* o) {
@@ -86,6 +90,7 @@ bool ParseArgs(int argc, char** argv, Options* o) {
     else if (a == "--csv" && (v = next())) o->csv = v;
     else if (a == "--verbose") o->verbose = true;
     else if (a == "--single_precision") o->single_precision = true;
+    else if (a == "--gpu") o->gpu = true;
     else {
       std::fprintf(stderr, "bench_golden: unknown or incomplete option %s\n", a.c_str());
       return false;
@@ -134,7 +139,7 @@ void RunCaseGroup(const std::string& group, const Options& o, std::ofstream* csv
       std::vector<double> times;
       gmmreg::golden::RunResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = gmmreg::golden::RunCase(c, method, "bench_golden", o.single_precision);
+        r = gmmreg::golden::RunCase(c, method, "bench_golden", o.single_precision, o.gpu);
         times.push_back(r.elapsed_ms);
         total_ms += r.elapsed_ms;
       }
@@ -180,7 +185,7 @@ void RunScaling(const Options& o, std::ofstream* csv) {
       std::vector<double> times;
       gmmreg::golden::RunResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = gmmreg::golden::RunCase(c, method, "bench_golden", o.single_precision);
+        r = gmmreg::golden::RunCase(c, method, "bench_golden", o.single_precision, o.gpu);
         times.push_back(r.elapsed_ms);
       }
       const double ms = Median(times);
@@ -223,7 +228,8 @@ void RunDragon(const Options& o, std::ofstream* csv) {
       std::vector<double> times;
       g::DragonResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = g::RunDragonPair(o.data_dir, a, b, poses, "bench_golden", o.single_precision);
+        r = g::RunDragonPair(o.data_dir, a, b, poses, "bench_golden", o.single_precision,
+                             o.gpu);
         times.push_back(r.elapsed_ms);
         total_ms += r.elapsed_ms;
       }

@@ -35,6 +35,9 @@ class ThinPlateSplineFunc : public vnl_cost_function {
   inline void SetSinglePrecision(const bool single) {
     gauss_terms_.set_single_precision(single);
   }
+  // Whether to sum both Gauss terms on the GPU when this build and machine
+  // can (GaussTerms::set_gpu); otherwise the CPU sums them.
+  inline void SetGpu(const bool gpu) { gauss_terms_.set_gpu(gpu); }
   inline double GetScale() const {
     return this->scale_;
   }

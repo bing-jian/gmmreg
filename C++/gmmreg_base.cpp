@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iostream>
 
+#include "cuda/gauss_transform_cuda.h"
 #include "utils/io_utils.h"
 #include "utils/json_utils.h"
 #include "utils/match_utils.h"
@@ -260,6 +261,13 @@ void Base::MultiScaleOptions(const char* f_config) {
   level_ = gmmreg::GetConfigInt(section_, "level", 1, f_config);
   single_precision_ =
       gmmreg::GetConfigInt(section_, "single_precision", 0, f_config);
+  gpu_ = gmmreg::GetConfigInt(section_, "gpu", 0, f_config);
+  if (gpu_ && !gmmreg::CudaGaussTransformAvailable()) {
+    std::cerr << "gpu = " << gpu_ << " ignored: "
+              << "this build has no CUDA path or no CUDA device is present; "
+              << "using the CPU." << std::endl;
+    gpu_ = 0;
+  }
   char s_scale[256] = {0}, s_func_evals[256] = {0};
   char delims[] = " -,;";
   gmmreg::GetConfigString(section_, "sigma", NULL, s_scale, 255, f_config);

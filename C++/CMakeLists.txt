@@ -147,8 +147,28 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND
 endif()
 set_target_properties(gmmreg_grid_kernel PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Optional GPU path for the Gauss transforms (the `gpu` config key; see
+# cuda/gauss_transform_cuda.h). Off by default: then the stub is built, and
+# `gpu = 1` falls back to the CPU. Needs the CUDA toolkit, e.g. the image
+# from Dockerfile.builder-cuda. CMAKE_CUDA_ARCHITECTURES defaults to 75
+# (Turing, e.g. RTX 2080 Ti); pass your GPU's, or "native".
+option(GMMREG_USE_CUDA "Build the CUDA path for the Gauss transforms" OFF)
+if(GMMREG_USE_CUDA)
+  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES 75)
+  endif()
+  enable_language(CUDA)
+  find_package(CUDAToolkit REQUIRED)
+  add_library(gmmreg_gpu STATIC cuda/gauss_transform_cuda.cu)
+  target_link_libraries(gmmreg_gpu PUBLIC CUDA::cudart_static)
+  target_compile_definitions(gmmreg_gpu PUBLIC GMMREG_HAVE_CUDA)
+else()
+  add_library(gmmreg_gpu STATIC cuda/gauss_transform_cuda_stub.cc)
+endif()
+set_target_properties(gmmreg_gpu PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 ADD_LIBRARY(gmmreg_api ${API_LIBRARY_TYPE} ${GMMREG_API_SRCS} ${GMMREG_API_HDRS})
-TARGET_LINK_LIBRARIES(gmmreg_api gmmreg_grid_kernel vnl_algo vnl vcl)
+TARGET_LINK_LIBRARIES(gmmreg_api gmmreg_grid_kernel gmmreg_gpu vnl_algo vnl vcl)
 
 # Golden cases (data with known answers): shared by the accuracy tests and
 # bench_golden. See golden/golden_cases.h.
@@ -310,6 +330,16 @@ target_link_libraries(neuropal_test
 gtest_discover_tests(neuropal_test
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/testdata
 )
+
+add_executable(gauss_transform_cuda_test cuda/gauss_transform_cuda_test.cc)
+target_include_directories(gauss_transform_cuda_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(gauss_transform_cuda_test
+    GTest::gtest_main
+    Threads::Threads
+    gmmreg_gpu
+    vnl
+)
+gtest_discover_tests(gauss_transform_cuda_test)
 
 add_executable(synthetic_test tests/synthetic_test.cc)
 target_include_directories(synthetic_test PRIVATE ${VXL_VNL_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR})

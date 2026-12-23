@@ -69,3 +69,19 @@ With `single_precision = 1` in `[GMMREG_OPT]` (`bench_golden --single_precision`
 - **Where the gain comes from:** an evaluation costs the most at the coarse levels (σ = 0.3, 0.2), where the 3σ ball covers much of the shape. There the float kernel is about 2.5× faster than the double one (8 lanes instead of 4; one Gauss transform of 20,000 × 20,000 points at σ = 0.3 takes 32 ms instead of 80 ms on 12 threads). At the last level (σ = 0.05) under 1% of pairs are within the cutoff, so the k-d tree is used, in double either way.
 - **Accuracy:** off-surface RMS is unchanged (0.44–0.73%), and RMS to the true partners moves by up to 0.74 points, as from any small perturbation. Per evaluation at 20,000 points, the float sums differ from the double ones by under 5e-8 (cost) and 3e-6 (gradient) relative.
 - **Why it is off by default:** on the small fish and face cases, whose levels stop at 10–100 evaluations, the perturbation sends the optimizer down a different path: their outputs move by up to 7e-3 (fish) and 2.6e-2 (face), more than the regression tests allow, with accuracy better on some methods and worse on others. On the synthetic golden cases, single precision meets the same thresholds (`SyntheticSinglePrecisionTest`).
+
+### GPU
+
+With `gpu = 1` in `[GMMREG_OPT]` (`bench_golden --gpu`), in a build configured with `-DGMMREG_USE_CUDA=ON` (see [`docs/building.md`](../../../docs/building.md#with-a-gpu-optional)), the Gauss transforms run on the GPU, in single precision, at every level but the last. Measured 2026-12-23 on an RTX 2080 Ti with `OMP_NUM_THREADS=12`, single runs, all three modes in the same session:
+
+| Method | 5,000 points: default / single precision / GPU | 20,000 points: default / single precision / GPU |
+| --- | --- | --- |
+| rigid | 0.29 / 0.13 / 0.29 s | 1.58 / 0.83 / **0.41 s** |
+| tps_l2 | 3.1 / 2.1 / **1.0 s** | 32.2 / 19.5 / **8.4 s** |
+| tps_kc | 2.9 / 1.7 / **1.7 s** | 31.3 / 16.9 / **7.4 s** |
+| grbf_l2 | 7.6 / 5.6 / **4.6 s** | 57.3 / 42.1 / **30.1 s** |
+| grbf_kc | 7.3 / 5.8 / **3.7 s** | 65.0 / 46.8 / **37.3 s** |
+
+- **How:** each GPU thread sums one moving point's row over every fixed point, with the cutoff applied but no grid, so an evaluation costs about the same at every σ: 1.4 ms for 20,000 × 20,000 points, against 71 ms (double) and 33 ms (single precision) for the CPU hash grid at σ = 0.3. Each 256-point tile is summed in float and its subtotal added to a double total; rows are added on the host in index order, so results are deterministic. Errors against the double sums are about 1e-7 (cost) and up to 1e-6 (gradient) relative ([`bench_gauss_transform_cuda.cu`](../../cuda/bench_gauss_transform_cuda.cu)).
+- **What is left:** the last level, in double on the CPU's k-d tree, and the work outside the Gauss transforms. In the CPU profile at 20,000 points, the last level's k-d tree sums took 9% of TPS-KC's time and 21% of GRBF-KC's, and GRBF has more serial matrix work. Starting the GPU (about 0.2 s, once per process) is why rigid at 5,000 points gains nothing.
+- **Accuracy:** off-surface RMS is unchanged (0.45–0.73%), and RMS to the true partners moves by up to 0.4 points. On the synthetic golden cases the GPU meets the single-precision thresholds except grbf_kc, whose face with a missing part (a failure on the CPU too) moves from 33% to 40% RMS (`SyntheticGpuTest`).

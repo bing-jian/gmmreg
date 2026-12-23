@@ -157,6 +157,7 @@ target_include_directories(hash_grid_test PRIVATE
 )
 target_link_libraries(hash_grid_test
     gmmreg_grid_kernel
+    gmmreg_gpu
     GTest::gtest_main
     Threads::Threads
     vnl

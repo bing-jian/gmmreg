@@ -16,8 +16,26 @@ double RigidFunc::Eval(const double& f, vnl_matrix<double>* g) {
   return -f;
 }
 
+bool RigidFunc::GpuGaussTransform(double* energy) {
+  if (!gpu_) return false;
+  if (!gpu_terms_) gpu_terms_.reset(new CudaGaussTerms);
+  const vnl_matrix<double>& scene = base_->scene_;
+  const vnl_matrix<double>& moving = base_->transformed_model_;
+  if (gpu_scene_stale_) {
+    if (!gpu_terms_->SetScene(scene.data_block(), scene.rows(), scene.cols())) {
+      return false;
+    }
+    gpu_scene_stale_ = false;
+  }
+  return gpu_terms_->Compute(moving.data_block(), moving.rows(), scale_,
+                             scale_ * DEFAULT_EPSILON_COEFF, energy,
+                             gradient_.data_block(), nullptr, nullptr);
+}
+
 double RigidFunc::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
+  double gpu_energy = 0;
+  if (GpuGaussTransform(&gpu_energy)) return Eval(gpu_energy, &gradient_);
 #ifdef USE_KDTREE
   if (use_grid_ < 0) {
     use_grid_ = UseHashGrid(base_->transformed_model_, base_->scene_, scale_) &&

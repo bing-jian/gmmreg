@@ -113,6 +113,10 @@ class Base {
   // Nonzero: the hash grid may sum in single precision at every level but
   // the last ('single_precision' in the config; default 0).
   int single_precision_ = 0;
+  // Nonzero: the Gauss transforms run on the GPU at every level but the last,
+  // if this build has the CUDA path and a GPU is present ('gpu' in the
+  // config; default 0). Reset to 0, with a warning, when they are not.
+  int gpu_ = 0;
   std::vector<float> v_scale_;
   std::vector<int> v_func_evals_;
 

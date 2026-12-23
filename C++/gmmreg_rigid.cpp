@@ -94,11 +94,12 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
   SetRigidTransformBound(this->d_, &minimizer);
   func_->SetBase(this);
   for (unsigned int k = 0; k < this->level_; ++k) {
-    // If enabled, single precision at the coarse levels, which cost the most
-    // (the cutoff ball covers much of the shape); the last level refines in
-    // double.
+    // If enabled, single precision or the GPU (also single precision) at the
+    // coarse levels, which cost the most (the cutoff ball covers much of the
+    // shape); the last level refines in double on the CPU.
     func_->SetSinglePrecision(this->single_precision_ != 0 &&
                              k + 1 < this->level_);
+    func_->SetGpu(this->gpu_ != 0 && k + 1 < this->level_);
     func_->SetScale(this->v_scale_[k]);
     SetParam(params);
     minimizer.set_max_function_evals(this->v_func_evals_[k]);

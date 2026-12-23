@@ -18,6 +18,7 @@
 
 #include <gtest/gtest.h>
 
+#include "cuda/gauss_transform_cuda.h"
 #include "golden/golden_cases.h"
 
 namespace {
@@ -34,13 +35,14 @@ struct Limits {
 using Param = std::pair<const char*, Limits>;
 
 // Runs the method on all 8 cases and checks the mean scores.
-void ExpectMeetsThresholds(const char* method, const Limits& limits, bool single_precision) {
+void ExpectMeetsThresholds(const char* method, const Limits& limits, bool single_precision,
+                           bool gpu = false) {
   const std::vector<Case> cases = gmmreg::golden::SyntheticCases(kDataDir);
   ASSERT_EQ(cases.size(), 8u);
   double sum_rms = 0, sum_acc = 0;
   for (const Case& c : cases) {
     const auto r = gmmreg::golden::RunCase(c, method, std::string("synthetic_") + method,
-                                           single_precision);
+                                           single_precision, gpu);
     ASSERT_TRUE(r.ok) << method << " failed on " << c.name;
     std::printf("  %-8s %-14s RMS %6.2f%%, ID accuracy %5.1f%%\n", method, c.name.c_str(),
                 r.score.rms, 100 * r.score.id_accuracy);
@@ -105,6 +107,48 @@ INSTANTIATE_TEST_SUITE_P(
                       std::make_pair("grbf_l2", Limits{11.54, 0.850}),
                       std::make_pair("grbf_kc", Limits{9.69, 0.857})),
     ParamName);
+
+// With gpu = 1 (the GPU, in single precision, at all levels but the last),
+// the direct methods must meet the single-precision thresholds. Skipped
+// without a CUDA build and a GPU.
+class SyntheticGpuTest : public ::testing::TestWithParam<Param> {};
+
+TEST_P(SyntheticGpuTest, MeetsAccuracyThresholds) {
+  if (!gmmreg::CudaGaussTransformAvailable()) {
+    GTEST_SKIP() << "no CUDA path in this build, or no CUDA device";
+  }
+  ExpectMeetsThresholds(GetParam().first, GetParam().second, false, true);
+}
+
+// The GPU uses the single-precision thresholds except grbf_kc, whose mean
+// measured 9.85 / 88.6% (2026-12-23, RTX 2080 Ti): the face with a missing
+// part, a failure on the CPU too (33% RMS), is at 40%; the other cases are
+// within 0.3 points of the CPU. The others measured rigid 16.97 39.1%,
+// tps_l2 2.14 94.9%, tps_kc 2.50 93.2%, grbf_l2 9.91 88.2%.
+INSTANTIATE_TEST_SUITE_P(
+    DirectMethods, SyntheticGpuTest,
+    ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
+                      std::make_pair("tps_l2", Limits{3.03, 0.905}),
+                      std::make_pair("tps_kc", Limits{3.10, 0.899}),
+                      std::make_pair("grbf_l2", Limits{11.54, 0.850}),
+                      std::make_pair("grbf_kc", Limits{10.35, 0.856})),
+    ParamName);
+
+// Without a GPU path, gpu = 1 falls back to the CPU and changes nothing.
+TEST(SyntheticGpuFallback, SameResultWithoutGpu) {
+  if (gmmreg::CudaGaussTransformAvailable()) {
+    GTEST_SKIP() << "a GPU is available; SyntheticGpuTest covers it";
+  }
+  const std::vector<Case> cases = gmmreg::golden::SyntheticCases(kDataDir);
+  ASSERT_FALSE(cases.empty());
+  for (const char* method : {"rigid", "tps_kc", "grbf_l2"}) {
+    const auto r0 = gmmreg::golden::RunCase(cases[0], method, "synthetic_gpu0");
+    const auto r1 = gmmreg::golden::RunCase(cases[0], method, "synthetic_gpu1", false, true);
+    ASSERT_TRUE(r0.ok && r1.ok) << method;
+    EXPECT_EQ(r0.score.rms, r1.score.rms) << method;
+    EXPECT_EQ(r0.score.id_accuracy, r1.score.id_accuracy) << method;
+  }
+}
 
 TEST(SyntheticData, TruthIsConsistent) {
   for (const Case& c : gmmreg::golden::SyntheticCases(kDataDir)) {

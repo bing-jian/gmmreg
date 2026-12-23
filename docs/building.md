@@ -1,6 +1,6 @@
 # Building, testing and running gmmreg
 
-*Last updated 2026-12-20.*
+*Last updated 2026-12-23.*
 
 How to build the C++ code, run its tests and benchmarks, and run a registration. The project overview is in the [README](../README.md); the experiment pipelines are in [`expts/README.md`](../expts/README.md).
 
@@ -49,6 +49,23 @@ cmake --build build --parallel $(nproc)
 ctest --test-dir build --output-on-failure
 ```
 
+## With a GPU (optional)
+
+The rigid, TPS and GRBF methods can sum their Gauss transforms on an NVIDIA GPU, in single precision, at every level but the last (the `gpu` key, see [Configuration files](#configuration-files)). The CUDA code is built only on request: configure with `-DGMMREG_USE_CUDA=ON`, which needs the CUDA toolkit, and set `CMAKE_CUDA_ARCHITECTURES` to your GPU's (default 75, Turing; `native` picks the GPU of the build machine). Without that option, or without a GPU when running, `gpu = 1` prints a warning and the CPU is used.
+
+[`Dockerfile.builder-cuda`](../Dockerfile.builder-cuda) adds the CUDA 12.8 compiler to the `gmmreg-builder` image. Containers need the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host and `--gpus all`:
+
+```bash
+docker build -f Dockerfile.builder-cuda -t gmmreg-builder-cuda .
+docker run --rm --gpus all --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
+  gmmreg-builder-cuda \
+  bash -c "cmake -B build-cuda -S . -DCMAKE_BUILD_TYPE=Release -DGMMREG_USE_CUDA=ON &&
+           cmake --build build-cuda --parallel \$(nproc) &&
+           ctest --test-dir build-cuda --output-on-failure"
+```
+
+The GPU tests (`gauss_transform_cuda_test`, `SyntheticGpuTest`) skip when no GPU is available. CI builds without CUDA.
+
 ## Benchmarking on golden data
 
 `bench_golden` runs the methods on the golden cases: data with known answers, in `C++/testdata`. It prints accuracy and time as Markdown tables, so a change can be judged on both. The cases are:
@@ -75,6 +92,7 @@ Options:
 - `--repeat N` reports the median time of N runs. Accuracy doesn't depend on it, nor on the thread count.
 - `--csv` writes one row per case and method.
 - `--verbose` keeps the registration code's own progress output.
+- `--single_precision` and `--gpu` set the config keys of those names (see [Configuration files](#configuration-files)).
 
 The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`) run the same cases through the same code, in `C++/golden/`.
 
@@ -105,3 +123,5 @@ max_function_evals = [100, 200, 300, 400]
 ```
 
 For large point sets, `single_precision = 1` in `[GMMREG_OPT]` (default 0) lets the rigid, TPS and GRBF methods sum their Gauss transforms in single precision at every level but the last, on CPUs with AVX2 and FMA, wherever they use the hash grid. At 20,000 points it makes TPS and GRBF about 1.5–2× faster ([`scaling_data`](../C++/testdata/scaling_data/README.md)). The result changes slightly, about as much as from a small change to the starting point.
+
+`gpu = 1` (default 0) runs those sums on the GPU instead, at the same levels, if the build has the CUDA path and a GPU is present (see [With a GPU](#with-a-gpu-optional)); `single_precision` then has no effect, since the last level runs in double on the CPU either way. On an RTX 2080 Ti, at 20,000 points with 12 CPU threads, TPS goes from 31 s to 7–8 s and GRBF from 57–65 s to 30–37 s; GRBF's last level, on the CPU, takes most of the rest. The result changes about as much as with `single_precision`.

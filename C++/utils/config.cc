@@ -31,7 +31,7 @@ const std::map<std::string, std::set<std::string>>& KnownKeys() {
         "final_params", "final_grbf", "elapsed_time_in_ms", "output_json"}},
       {"GMMREG_OPT",
        {"normalize", "level", "sigma", "max_function_evals", "lambda",
-        "fix_affine", "beta", "init_rigid", "single_precision"}},
+        "fix_affine", "beta", "init_rigid", "single_precision", "gpu"}},
       {"GMMREG_EM",
        {"normalize", "sigma", "lambda", "beta", "anneal", "emtol", "tol",
         "outliers", "max_iter", "max_em_iter"}},

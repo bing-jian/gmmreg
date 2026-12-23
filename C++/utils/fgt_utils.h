@@ -14,7 +14,7 @@
 #ifndef NANOFLANN_NO_THREADS
 #define NANOFLANN_NO_THREADS
 #endif
-#include "nanoflann.hpp"
+#include "../third_party/nanoflann.hpp"
 
 using namespace nanoflann;
 

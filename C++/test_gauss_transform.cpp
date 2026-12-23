@@ -9,7 +9,7 @@
 #include <vnl/vnl_matrix.h>
 
 #include "utils/fgt_utils.h"
-#include "utils/nanoflann.hpp"
+#include "third_party/nanoflann.hpp"
 #include "utils/gauss_transform.h"
 
 typedef std::chrono::high_resolution_clock::time_point TimeVar;

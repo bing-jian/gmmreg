@@ -7,11 +7,13 @@
 //                      of the CMU road, rigid only), neuropal-within,
 //                      neuropal-across (the tests' 4 pairs), neuropal-across-all
 //                      (all 20 same-orientation pairs), dragon (24/48/72/96
-//                      degrees, rigid only), scaling (a 3D shape at 1k, 5k and
+//                      degrees, rigid only), bunny (neighbouring scans both
+//                      ways, and bun000 -> bun045 with 0-50% outliers; rigid
+//                      only), scaling (a 3D shape at 1k, 5k and
 //                      20k points, one row per method and size; needs
 //                      scaling_data/make_scaling.py first)
 //                      (default: synthetic,road,neuropal-within,neuropal-across,
-//                      dragon)
+//                      dragon,bunny)
 //   --methods LIST     comma-separated (default: all 7)
 //   --repeat N         run each case N times and report the median time (default 1)
 //   --csv FILE         also write one row per case and method (off_surface_rms
@@ -28,6 +30,7 @@
 
 #include <fcntl.h>
 #include <unistd.h>
+#include <vnl/vnl_inverse.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -45,6 +48,8 @@
 namespace {
 
 using gmmreg::golden::Case;
+using gmmreg::golden::Mat3;
+using gmmreg::golden::Mat4;
 
 // The report goes here; stdout itself is silenced unless --verbose, because
 // the registration code prints its progress there.
@@ -67,8 +72,8 @@ double Median(std::vector<double> v) {
 
 struct Options {
   std::string data_dir = ".";
-  std::vector<std::string> groups = {"synthetic", "road", "neuropal-within", "neuropal-across",
-                                     "dragon"};
+  std::vector<std::string> groups = {"synthetic",       "road",   "neuropal-within",
+                                     "neuropal-across", "dragon", "bunny"};
   std::vector<std::string> methods = {"rigid",   "tps_l2", "tps_kc", "grbf_l2",
                                       "grbf_kc", "em_tps", "em_grbf"};
   int repeat = 1;
@@ -264,6 +269,57 @@ void RunDragon(const Options& o, std::ofstream* csv) {
   }
 }
 
+// One row per case: each neighbouring pair of scans both ways, then
+// bun000 -> bun045 with 0-50% uniform outliers added to the model.
+void RunBunny(const Options& o, std::ofstream* csv) {
+  namespace g = gmmreg::golden;
+  const auto poses = g::LoadBunnyPoses(o.data_dir);
+  if (poses.size() != 6) {
+    std::fprintf(stderr, "bench_golden: expected 6 bunny poses, found %zu\n", poses.size());
+    return;
+  }
+  std::fprintf(out,
+               "\n### bunny (rigid; success = rotation error < %.2f deg)\n\n"
+               "| Case | True angle (deg) | Rotation error (deg) | RMS (mm) | Median time (ms) |\n"
+               "| --- | --- | --- | --- | --- |\n",
+               g::DragonSuccessDegrees());
+  struct BunnyCase {
+    std::string a, b;
+    int outlier_percent;
+  };
+  std::vector<BunnyCase> cases;
+  const std::vector<std::string> scans = g::BunnyScans();
+  for (size_t i = 0; i < scans.size(); ++i) {
+    const std::string &a = scans[i], &b = scans[(i + 1) % scans.size()];
+    cases.push_back({a, b, 0});
+    cases.push_back({b, a, 0});
+  }
+  for (int pct : {10, 20, 30, 40, 50}) cases.push_back({"bun000", "bun045", pct});
+  for (const auto& c : cases) {
+    std::vector<double> times;
+    g::RigidPairResult r{};
+    for (int k = 0; k < o.repeat; ++k) {
+      r = g::RunBunnyPair(o.data_dir, c.a, c.b, poses, "bench_golden", c.outlier_percent,
+                          o.single_precision, o.gpu);
+      times.push_back(r.elapsed_ms);
+    }
+    const Mat4 T = poses.at(c.b) * vnl_inverse(poses.at(c.a));
+    Mat3 R;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) R(i, j) = T(i, j);
+    std::string name = c.a + " -> " + c.b;
+    if (c.outlier_percent) name += ", " + std::to_string(c.outlier_percent) + "% outliers";
+    const bool ok = r.ok && r.rotation_error < g::DragonSuccessDegrees();
+    std::fprintf(out, "| %s | %.1f | %.2f%s | %.2f | %.1f |\n", name.c_str(),
+                 g::RotationAngleDegrees(R), r.rotation_error, ok ? "" : " (failed)", r.rms,
+                 Median(times));
+    std::fflush(out);
+    if (csv)
+      *csv << "bunny," << name << ",rigid," << (r.ok ? 1 : 0) << "," << r.rms << ","
+           << r.rotation_error << "," << Median(times) << ",\n";
+  }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -291,6 +347,8 @@ int main(int argc, char** argv) {
   for (const auto& group : o.groups) {
     if (group == "dragon")
       RunDragon(o, csv);
+    else if (group == "bunny")
+      RunBunny(o, csv);
     else if (group == "scaling")
       RunScaling(o, csv);
     else

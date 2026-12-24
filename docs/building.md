@@ -98,6 +98,7 @@ The C++ code follows the [Google C++ Style Guide](https://google.github.io/style
 | `neuropal-across-all` | All 20 pairs of worms imaged in the same orientation. Not run by default. | [`neuropal_data`](../C++/testdata/neuropal_data/README.md) |
 | `scaling` | One 3D warp sampled at 1k, 5k and 20k points, with a grid of control points, for timing at scale. Not run by default; generate the data with `scaling_data/make_scaling.py` first. | [`scaling_data`](../C++/testdata/scaling_data/README.md) |
 | `dragon` | 15 scan pairs at each of 24°, 48°, 72° and 96° apart. Rigid only. | [`dragon_data`](../C++/testdata/dragon_data/README.md) |
+| `bunny` | The Stanford bunny's six neighbouring scan pairs both ways, and `bun000` → `bun045` with 10–50% uniform outliers. Rigid only. | [`bunny_data`](../C++/testdata/bunny_data/README.md) |
 
 From `C++/testdata`, after building:
 
@@ -113,7 +114,7 @@ Options:
 - `--verbose` keeps the registration code's own progress output.
 - `--single_precision` and `--gpu` set the config keys of those names (see [Configuration files](#configuration-files)).
 
-The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`) run the same cases through the same code, in `C++/golden/`.
+The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`, `bunny_test`) run the same cases through the same code, in `C++/golden/`.
 
 ## Running a registration
 

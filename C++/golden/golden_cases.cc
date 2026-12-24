@@ -379,33 +379,104 @@ double RotationAngleDegrees(const Mat3& R) {
 
 double DragonSuccessDegrees() { return 2 * std::acos(0.99) * 180 / kPi; }
 
-DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
-                           const std::map<int, Mat4>& poses, const std::string& prefix,
-                           bool single_precision, bool gpu) {
-  const std::string dir = data_dir + "/dragon_data/";
+namespace {
+
+// Registers the points in model_path to scene_path and scores the first
+// model.rows() rows of the result against T_true applied to `model`.
+RigidPairResult RunRigidPair(const std::string& model_path, const std::string& scene_path,
+                             const vnl_matrix<double>& model, unsigned model_rows,
+                             const Mat4& T_true, const std::string& prefix, bool single_precision,
+                             bool gpu) {
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
-  WriteRigidConfig(config, dir + "view_" + std::to_string(a) + ".txt",
-                   dir + "view_" + std::to_string(b) + ".txt", transformed, single_precision, gpu);
+  WriteRigidConfig(config, model_path, scene_path, transformed, single_precision, gpu);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), "rigid");
   const double ms = ElapsedMs(start);
-  vnl_matrix<double> model = LoadDragonView(data_dir, a), result;
+  vnl_matrix<double> result;
   const bool read = status == 0 && LoadMatrixFromTxt(transformed.c_str(), result) > 0;
   std::remove(config.c_str());
   std::remove(transformed.c_str());
-  if (!read || result.rows() != model.rows()) return {false, 180, 1e9, ms};
+  if (!read || result.rows() != model_rows) return {false, 180, 1e9, ms};
+  result = result.extract(model.rows(), 3);
 
-  const Mat4 T = poses.at(b) * vnl_inverse(poses.at(a));  // a -> world -> b
   Mat3 R_true;
   for (int r = 0; r < 3; ++r)
-    for (int c = 0; c < 3; ++c) R_true(r, c) = T(r, c);
-  const vnl_matrix<double> truth = Apply(T, model);
+    for (int c = 0; c < 3; ++c) R_true(r, c) = T_true(r, c);
+  const vnl_matrix<double> truth = Apply(T_true, model);
   double sum_sq = 0;
   for (unsigned i = 0; i < model.rows(); ++i)
     for (int k = 0; k < 3; ++k) sum_sq += std::pow(result(i, k) - truth(i, k), 2);
   return {true, RotationAngleDegrees(FitRotation(model, result) * R_true.transpose()),
           1000 * std::sqrt(sum_sq / model.rows()), ms};
+}
+
+}  // namespace
+
+DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
+                           const std::map<int, Mat4>& poses, const std::string& prefix,
+                           bool single_precision, bool gpu) {
+  const std::string dir = data_dir + "/dragon_data/";
+  const vnl_matrix<double> model = LoadDragonView(data_dir, a);
+  const Mat4 T = poses.at(b) * vnl_inverse(poses.at(a));  // a -> world -> b
+  return RunRigidPair(dir + "view_" + std::to_string(a) + ".txt",
+                      dir + "view_" + std::to_string(b) + ".txt", model, model.rows(), T, prefix,
+                      single_precision, gpu);
+}
+
+// ── Bunny ───────────────────────────────────────────────────────────────────
+
+std::vector<std::string> BunnyScans() {
+  return {"bun000", "bun045", "bun090", "bun180", "bun270", "bun315"};
+}
+
+std::map<std::string, Mat4> LoadBunnyPoses(const std::string& data_dir) {
+  std::map<std::string, Mat4> poses;
+  std::ifstream in(data_dir + "/bunny_data/poses.txt");
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream row(line);
+    std::string scan;
+    row >> scan;
+    Mat4 T;
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) row >> T(i, j);
+    poses[scan] = T;
+  }
+  return poses;
+}
+
+vnl_matrix<double> LoadBunnyView(const std::string& data_dir, const std::string& scan) {
+  return LoadPoints(data_dir + "/bunny_data/" + scan + ".txt");
+}
+
+RigidPairResult RunBunnyPair(const std::string& data_dir, const std::string& a,
+                             const std::string& b, const std::map<std::string, Mat4>& poses,
+                             const std::string& prefix, double outlier_percent,
+                             bool single_precision, bool gpu) {
+  const std::string dir = data_dir + "/bunny_data/";
+  const vnl_matrix<double> model = LoadBunnyView(data_dir, a);
+  const Mat4 T = poses.at(b) * vnl_inverse(poses.at(a));  // a -> world -> b
+  std::string model_path = dir + a + ".txt";
+  unsigned model_rows = model.rows();
+  if (outlier_percent > 0) {
+    const vnl_matrix<double> outliers = LoadPoints(dir + "outliers.txt");
+    const unsigned k = static_cast<unsigned>(
+        std::lround(model.rows() * outlier_percent / (100 - outlier_percent)));
+    if (k > outliers.rows()) return {false, 180, 1e9, 0};
+    model_path = "./" + prefix + "_model.txt";
+    std::ofstream f(model_path);
+    f.precision(10);
+    for (unsigned i = 0; i < model.rows() + k; ++i) {
+      const vnl_matrix<double>& m = i < model.rows() ? model : outliers;
+      const unsigned r = i < model.rows() ? i : i - model.rows();
+      f << m(r, 0) << " " << m(r, 1) << " " << m(r, 2) << "\n";
+    }
+    model_rows += k;
+  }
+  const RigidPairResult r = RunRigidPair(model_path, dir + b + ".txt", model, model_rows, T, prefix,
+                                         single_precision, gpu);
+  if (outlier_percent > 0) std::remove(model_path.c_str());
+  return r;
 }
 
 }  // namespace golden

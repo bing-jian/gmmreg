@@ -83,7 +83,7 @@ Everything is under `C++/`, and includes are written from there (`#include "gmmr
 
 ## Code style
 
-The C++ code follows the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) with 100-column lines, as set in [`C++/.clang-format`](../C++/.clang-format). One exception: matrices keep the paper's names (`K`, `U`, `P`, `G`, `R`, ...). To format a file, run `clang-format -i --style=file` on it; the tree was formatted with clang-format 18.
+The C++ code follows the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) with 100-column lines, as set in [`C++/.clang-format`](../C++/.clang-format). One exception: matrices keep the paper's names (`K`, `U`, `P`, `G`, `R`, ...). To format a file, run `clang-format -i --style=file` on it, with clang-format 18: CI's "Check formatting" job fails if any file in `gmmreg/`, `apps/`, `bench/`, `golden/` or `tests/` would change. The reformatting commit is listed in [`.git-blame-ignore-revs`](../.git-blame-ignore-revs); run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` skips it (GitHub's blame view already does).
 
 ## Benchmarking on golden data
 

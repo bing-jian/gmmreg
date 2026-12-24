@@ -73,7 +73,7 @@ TEST_P(BunnyRigidTest, RecoversTurntableRotation) {
 // Measured 2026-12-24 (identical at 1 and 12 threads): 6/8 succeed, within
 // 0.54 deg (mean 0.39); bun045 <-> bun090 (55.9 deg apart) fails both ways at
 // about 110 deg. The two 90-degree pairs (bun090 <-> bun180 <-> bun270)
-// succeed on none of their 4 cases (32-77 deg), so they aren't tested. The
+// succeed on none of their 4 cases (34-77 deg), so they aren't tested. The
 // threshold allows one fewer success.
 INSTANTIATE_TEST_SUITE_P(
     Separations, BunnyRigidTest,

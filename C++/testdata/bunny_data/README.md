@@ -34,7 +34,7 @@ Results measured 2026-12-24, identical at 1 and 12 threads:
 | Cases | Result | Test requires |
 | --- | --- | --- |
 | The four pairs 34–56° apart, both ways (8 cases) | 6/8 succeed, within 0.54° (mean 0.39°). `bun045` ↔ `bun090` (55.9°) fails both ways, at about 110°. | at least 5, each under 1.5° |
-| The two 90° pairs, both ways (4 cases) | 0/4 (errors of 32–77°) | not tested |
+| The two 90° pairs, both ways (4 cases) | 0/4 (errors of 34–77°) | not tested |
 | `bun000` → `bun045` with 0, 10, 20, 30, 40, 50% outliers | 0.25–0.26° and RMS 0.23–0.24 mm at every level | each under 1° |
 
 The outlier results back the paper's statement that the method stays accurate "even when the percentage of random points is increased to 50%", which the paper gave without numbers.

@@ -123,17 +123,35 @@ double RotationAngleDegrees(const Mat3& R);
 // The paper's success criterion: cos(error / 2) > 0.99, about 16.22 degrees.
 double DragonSuccessDegrees();
 
-struct DragonResult {
+struct RigidPairResult {
   bool ok;
   double rotation_error;  // degrees
   double rms;             // millimetres, transformed model vs. true positions
   double elapsed_ms;
 };
+using DragonResult = RigidPairResult;
 
 // Rigidly registers view `a` to view `b` with the rigid settings.
 DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
                            const std::map<int, Mat4>& poses, const std::string& prefix,
                            bool single_precision = false, bool gpu = false);
+
+// Bunny scans (bunny_data/): rigid only. Scans are named by their nominal
+// turntable angle (bun000, bun045, bun090, bun180, bun270, bun315); poses
+// use the dragon's convention (world into scan frame).
+std::vector<std::string> BunnyScans();
+std::map<std::string, Mat4> LoadBunnyPoses(const std::string& data_dir);
+vnl_matrix<double> LoadBunnyView(const std::string& data_dir, const std::string& scan);
+
+// Rigidly registers scan `a` to scan `b` with the rigid settings. With
+// outlier_percent > 0 the model is scan a plus enough rows of outliers.txt
+// (uniform in bun000's bounding box) to make up that percentage of all its
+// points; errors are measured on scan a's own points. outliers.txt has as
+// many rows as bun000, so up to 50% with a = bun000.
+RigidPairResult RunBunnyPair(const std::string& data_dir, const std::string& a,
+                             const std::string& b, const std::map<std::string, Mat4>& poses,
+                             const std::string& prefix, double outlier_percent = 0,
+                             bool single_precision = false, bool gpu = false);
 
 }  // namespace golden
 }  // namespace gmmreg

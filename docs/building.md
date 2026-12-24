@@ -114,6 +114,8 @@ Options:
 - `--verbose` keeps the registration code's own progress output.
 - `--single_precision` and `--gpu` set the config keys of those names (see [Configuration files](#configuration-files)).
 
+To compare releases with each other, `C++/bench/perf_history.sh` runs this benchmark on several git refs in one session; results are in [`performance.md`](performance.md).
+
 The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`, `bunny_test`) run the same cases through the same code, in `C++/golden/`.
 
 ## Running a registration

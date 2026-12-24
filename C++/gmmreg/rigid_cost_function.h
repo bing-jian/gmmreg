@@ -12,8 +12,7 @@ namespace gmmreg {
 
 class RigidCostFunction : public vnl_cost_function {
  public:
-  RigidCostFunction() : vnl_cost_function() {}
-  ~RigidCostFunction() {}
+  RigidCostFunction() = default;
 
   double Eval(const double&, vnl_matrix<double>*);
 

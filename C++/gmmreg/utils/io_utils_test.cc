@@ -8,7 +8,8 @@
 
 #include "gmmreg/utils/io_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // RAII wrapper: removes the file on destruction so tests leave no temp files.
 struct TempFile {
@@ -138,3 +139,6 @@ TEST(ReadAll, ReadsFileContents) {
 TEST(ReadAll, MissingFileReturnsEmpty) {
     EXPECT_TRUE(ReadAll("/tmp/gmmreg_nonexistent_readall.txt").empty());
 }
+
+}  // namespace
+}  // namespace gmmreg

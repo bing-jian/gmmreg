@@ -4,7 +4,6 @@
 #include <cstdlib>
 
 namespace gmmreg {
-namespace utils {
 
 namespace {
 
@@ -40,5 +39,4 @@ void ParseTokens(const std::string& str, const char* delims,
   });
 }
 
-}  // namespace utils
 }  // namespace gmmreg

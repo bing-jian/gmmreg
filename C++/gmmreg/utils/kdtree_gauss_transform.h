@@ -16,8 +16,6 @@
 #endif
 #include "third_party/nanoflann.hpp"
 
-using namespace nanoflann;
-
 namespace gmmreg {
 
 // Relative size of the Gauss terms dropped by the cutoff sums.
@@ -31,7 +29,7 @@ using PointCloud = vnl_matrix<T>;
 // This is the "dataset to kd-tree" adaptor class:
 template <typename Derived>
 struct PointCloudAdaptor {
-  typedef typename Derived::element_type CoordType;
+  using CoordType = typename Derived::element_type;
 
   const Derived& obj;  //!< A const ref to the data set origin
 
@@ -73,7 +71,8 @@ using MatrixAdaptor = PointCloudAdaptor<PointCloud<T>>;
 
 template <typename T>
 using KdTree =
-    KDTreeSingleIndexAdaptor<L2_Simple_Adaptor<T, MatrixAdaptor<T>>,
+    nanoflann::KDTreeSingleIndexAdaptor<
+        nanoflann::L2_Simple_Adaptor<T, MatrixAdaptor<T>>,
                              MatrixAdaptor<T>>;
 
 /// Result list of KdTree<T>::radiusSearch: (index, squared distance) pairs.
@@ -88,9 +87,9 @@ struct NanoflannTree {
         // Callers build the index with tree.buildIndex(), as nanoflann 1.3
         // required; skip the constructor's build so it is not done twice.
         tree(int(source.cols()), matrix_adaptor,
-             KDTreeSingleIndexAdaptorParams(
+             nanoflann::KDTreeSingleIndexAdaptorParams(
                  10 /* max leaf */,
-                 KDTreeSingleIndexAdaptorFlags::SkipInitialBuildIndex)) {}
+                 nanoflann::KDTreeSingleIndexAdaptorFlags::SkipInitialBuildIndex)) {}
 
   NanoflannTree(const NanoflannTree&) = delete;
   NanoflannTree& operator=(const NanoflannTree&) = delete;

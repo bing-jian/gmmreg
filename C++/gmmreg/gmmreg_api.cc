@@ -60,7 +60,7 @@ int gmmreg_api(const char* config_file, const char* method) {
   }
 
   auto instance =
-      gmmreg::RegistrationFactory::CreateInstance(gmmreg::utils::ToLower(method));
+      gmmreg::RegistrationFactory::CreateInstance(gmmreg::ToLower(method));
   if (instance == nullptr) {
     print_usage();
     return -1;

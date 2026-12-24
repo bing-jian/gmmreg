@@ -269,16 +269,16 @@ void RegistrationBase::MultiScaleOptions(const std::string& config_file) {
               << "using the CPU." << std::endl;
     gpu_ = 0;
   }
-  utils::ParseTokens(
+  ParseTokens(
       gmmreg::GetConfigString(section_, "sigma", "", config_file),
-      utils::kListDelimiters, &scales_);
+      kListDelimiters, &scales_);
   if (scales_.size() < level_) {
     std::cerr << " Need more 'sigma' parameters. " << std::endl;
     exit(1);
   }
-  utils::ParseTokens(
+  ParseTokens(
       gmmreg::GetConfigString(section_, "max_function_evals", "", config_file),
-      utils::kListDelimiters, &max_func_evals_);
+      kListDelimiters, &max_func_evals_);
   if (max_func_evals_.size() < level_) {
     std::cerr << " Need more 'max_func_evals' parameters. " << std::endl;
     exit(1);

@@ -16,7 +16,8 @@
 #include "gmmreg/utils/grid_kernel.h"
 #include "gmmreg/utils/hash_grid.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 namespace {
 
@@ -425,3 +426,6 @@ TEST(GaussTerms, SinglePrecisionMatchesKdTree) {
     EXPECT_NE(self, dbl_self);
     EXPECT_NE(cross, dbl_cross);
 }
+
+}  // namespace
+}  // namespace gmmreg

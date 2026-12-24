@@ -6,7 +6,8 @@
 
 #include "gmmreg/utils/transform_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 static const double kEps = 1e-10;
 
@@ -132,3 +133,6 @@ TEST(RotationMagnitudeDeg, TranslationIgnored) {
   vnl_matrix<double> T = Trans(10.0, -5.0, 3.0);
   EXPECT_NEAR(RotationMagnitudeDeg(T), 0.0, kEps);
 }
+
+}  // namespace
+}  // namespace gmmreg

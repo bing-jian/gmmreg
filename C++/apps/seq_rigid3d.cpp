@@ -90,9 +90,9 @@ static RegConfig LoadRegConfig(const char* ini_file) {
   int level = gmmreg::GetConfigInt(kSection, "level", 1, ini_file);
 
   std::vector<float> scales;
-  gmmreg::utils::ParseTokens(
+  gmmreg::ParseTokens(
       gmmreg::GetConfigString(kSection, "sigma", "1.0", ini_file),
-      gmmreg::utils::kListDelimiters, &scales);
+      gmmreg::kListDelimiters, &scales);
   if (static_cast<int>(scales.size()) < level) {
     std::cerr << "ERROR: need at least " << level
               << " sigma values in [GMMREG_OPT]\n";
@@ -102,9 +102,9 @@ static RegConfig LoadRegConfig(const char* ini_file) {
   rc.scales.assign(scales.begin(), scales.end());
 
   std::vector<int> max_evals;
-  gmmreg::utils::ParseTokens(
+  gmmreg::ParseTokens(
       gmmreg::GetConfigString(kSection, "max_function_evals", "100", ini_file),
-      gmmreg::utils::kListDelimiters, &max_evals);
+      gmmreg::kListDelimiters, &max_evals);
   if (static_cast<int>(max_evals.size()) < level) {
     std::cerr << "ERROR: need at least " << level
               << " max_function_evals values in [GMMREG_OPT]\n";

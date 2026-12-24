@@ -118,9 +118,9 @@ void GrbfRegistration::SaveResults(const std::string& config_file,
 
 void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
   MultiScaleOptions(config_file);
-  utils::ParseTokens(
+  ParseTokens(
       gmmreg::GetConfigString(section_, "lambda", "", config_file),
-      utils::kListDelimiters, &lambdas_);
+      kListDelimiters, &lambdas_);
   if (lambdas_.size() < level_) {
     std::cerr << " Need more 'lambda' parameters. " << std::endl;
     exit(1);

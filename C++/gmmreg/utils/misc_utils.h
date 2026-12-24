@@ -5,7 +5,6 @@
 #include <vector>
 
 namespace gmmreg {
-namespace utils {
 
 // The separators of the numbers in a list value such as "sigma = .3 .2 .1".
 // '-' is one of them, so list values cannot hold negative numbers or
@@ -23,7 +22,6 @@ void ParseTokens(const std::string& str, const char* delims,
 void ParseTokens(const std::string& str, const char* delims,
                  std::vector<int>* tokens);
 
-}  // namespace utils
 }  // namespace gmmreg
 
 #endif  // GMMREG_UTILS_MISC_UTILS_H_

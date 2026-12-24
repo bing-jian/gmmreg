@@ -214,16 +214,16 @@ void TpsRegistration::SaveResults(const std::string& config_file,
 
 void TpsRegistration::PrepareOwnOptions(const std::string& config_file) {
   MultiScaleOptions(config_file);
-  utils::ParseTokens(
+  ParseTokens(
       gmmreg::GetConfigString(section_, "lambda", "", config_file),
-      utils::kListDelimiters, &lambdas_);
+      kListDelimiters, &lambdas_);
   if (lambdas_.size() < level_) {
     std::cerr<< " Need more 'lambda' parameters. " << std::endl;
     exit(1);
   }
-  utils::ParseTokens(
+  ParseTokens(
       gmmreg::GetConfigString(section_, "fix_affine", "", config_file),
-      utils::kListDelimiters, &fix_affine_levels_);
+      kListDelimiters, &fix_affine_levels_);
   if (fix_affine_levels_.size() < level_) {
     std::cerr<< " Need more 'fixed_affine' parameters. " << std::endl;
     exit(1);

@@ -10,7 +10,6 @@ class EmRegistration : public RegistrationBase {
   EmRegistration(): eps_(0.0000000001) {
     section_ = "GMMREG_EM";
   }
-  virtual ~EmRegistration() {}
 
   // Set initial displacement params directly (no file needed).
   // params: n x d matrix (zero = identity displacement).

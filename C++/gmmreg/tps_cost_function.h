@@ -9,8 +9,7 @@ namespace gmmreg {
 
 class TpsCostFunction : public vnl_cost_function {
  public:
-  TpsCostFunction(): vnl_cost_function() {}
-  virtual ~TpsCostFunction() {}
+  TpsCostFunction() = default;
 
   virtual double Eval(const double f1, const double f2,
       const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) = 0;

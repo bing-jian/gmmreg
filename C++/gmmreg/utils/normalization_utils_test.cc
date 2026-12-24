@@ -6,7 +6,8 @@
 
 #include "gmmreg/utils/normalization_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // ── Normalize ────────────────────────────────────────────────────────────────
 
@@ -109,3 +110,6 @@ TEST(Denormalize, EmptyMatrixNoOp) {
     vnl_vector<double> centroid(2, 0.0);
     EXPECT_NO_THROW(Denormalize(x, centroid, 1.0));
 }
+
+}  // namespace
+}  // namespace gmmreg

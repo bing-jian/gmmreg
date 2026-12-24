@@ -9,7 +9,10 @@
 //                      (all 20 same-orientation pairs), dragon (24/48/72/96
 //                      degrees, rigid only), bunny (neighbouring scans both
 //                      ways, and bun000 -> bun045 with 0-50% outliers; rigid
-//                      only), scaling (a 3D shape at 1k, 5k and
+//                      only), lounge (frame i to frame i+5 for i = 1..295 of
+//                      the Stanford lounge sequence, rigid only), lounge-all
+//                      (i = 1..2995; both need lounge_data/make_lounge.py
+//                      --all first), scaling (a 3D shape at 1k, 5k and
 //                      20k points, one row per method and size; needs
 //                      scaling_data/make_scaling.py first)
 //                      (default: synthetic,road,neuropal-within,neuropal-across,
@@ -320,6 +323,64 @@ void RunBunny(const Options& o, std::ofstream* csv) {
   }
 }
 
+// Frame i to frame i + 5 with the settings of docs/lounge_results.md, for
+// i = 1..295 (lounge) or 1..2995 (lounge-all), and the statistics that
+// document reports.
+void RunLounge(const std::string& group, const Options& o, std::ofstream* csv) {
+  namespace g = gmmreg::golden;
+  const std::string dir = o.data_dir + "/lounge_data/all";
+  const auto poses = g::LoadLoungePoses(dir);
+  if (poses.size() != 3000) {
+    std::fprintf(stderr,
+                 "bench_golden: %s needs lounge_data/make_lounge.py --all (found %zu poses)\n",
+                 group.c_str(), poses.size());
+    return;
+  }
+  const int last = group == "lounge" ? 295 : 2995;
+  std::vector<double> errors, reg_ms, wall_ms, turns;
+  int failed = 0;
+  for (int a = 1; a <= last; ++a) {
+    const int b = a + 5;
+    std::vector<double> times;
+    g::RigidPairResult r{};
+    for (int k = 0; k < o.repeat; ++k) {
+      r = g::RunLoungePair(dir, a, b, poses, "bench_golden", o.single_precision, o.gpu);
+      times.push_back(r.registration_ms);
+    }
+    const Mat4 T = vnl_inverse(poses.at(b)) * poses.at(a);
+    Mat3 R;
+    for (int i = 0; i < 3; ++i)
+      for (int j = 0; j < 3; ++j) R(i, j) = T(i, j);
+    turns.push_back(g::RotationAngleDegrees(R));
+    if (!r.ok) {
+      ++failed;
+    } else {
+      errors.push_back(r.rotation_error);
+      reg_ms.push_back(Median(times));
+      wall_ms.push_back(r.elapsed_ms);
+    }
+    if (csv)
+      *csv << group << "," << a << " -> " << b << ",rigid," << (r.ok ? 1 : 0) << "," << r.rms << ","
+           << r.rotation_error << "," << Median(times) << ",\n";
+  }
+  auto stats = [](const std::vector<double>& v, const char* name) {
+    double sum = 0;
+    for (double x : v) sum += x;
+    std::fprintf(out, "| %s | %.2f | %.2f | %.2f | %.2f |\n", name, v.empty() ? 0 : sum / v.size(),
+                 v.empty() ? 0 : *std::min_element(v.begin(), v.end()),
+                 v.empty() ? 0 : *std::max_element(v.begin(), v.end()), Median(v));
+  };
+  std::fprintf(out,
+               "\n### %s (rigid; frame i to i+5 for i = 1..%d; %d pairs failed to run)\n\n"
+               "| Metric | Avg | Min | Max | Median |\n| --- | --- | --- | --- | --- |\n",
+               group.c_str(), last, failed);
+  stats(errors, "Rotation error (deg)");
+  stats(reg_ms, "Registration time per pair (ms)");
+  stats(wall_ms, "Wall time per pair, with file I/O (ms)");
+  stats(turns, "True camera rotation (deg)");
+  std::fflush(out);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -349,6 +410,8 @@ int main(int argc, char** argv) {
       RunDragon(o, csv);
     else if (group == "bunny")
       RunBunny(o, csv);
+    else if (group == "lounge" || group == "lounge-all")
+      RunLounge(group, o, csv);
     else if (group == "scaling")
       RunScaling(o, csv);
     else

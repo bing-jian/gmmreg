@@ -160,19 +160,34 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
     << "max_em_iter = 8\n";
 }
 
+RigidSettings LoungeSettings() {
+  RigidSettings s;
+  s.normalize = 0;
+  s.sigma = {0.1, 0.05};
+  s.max_function_evals = {20, 20};
+  return s;
+}
+
 void WriteRigidConfig(const std::string& config_path, const std::string& model_path,
                       const std::string& scene_path, const std::string& transformed_path,
-                      bool single_precision, bool gpu) {
+                      bool single_precision, bool gpu, const RigidSettings& settings,
+                      const std::string& elapsed_path) {
   std::ofstream f(config_path);
   f << "[FILES]\n"
     << "model = \"" << model_path << "\"\n"
     << "scene = \"" << scene_path << "\"\n"
-    << "transformed_model = \"" << transformed_path << "\"\n"
-    << "[GMMREG_OPT]\n"
-    << "normalize = 1\n"
-    << "level = 4\n"
-    << "sigma = [0.5, 0.2, 0.1, 0.05]\n"
-    << "max_function_evals = [100, 100, 100, 100]\n";
+    << "transformed_model = \"" << transformed_path << "\"\n";
+  if (!elapsed_path.empty()) f << "elapsed_time_in_ms = \"" << elapsed_path << "\"\n";
+  f << "[GMMREG_OPT]\n"
+    << "normalize = " << settings.normalize << "\n"
+    << "level = " << settings.sigma.size() << "\n"
+    << "sigma = [";
+  for (size_t i = 0; i < settings.sigma.size(); ++i) f << (i ? ", " : "") << settings.sigma[i];
+  f << "]\n"
+    << "max_function_evals = [";
+  for (size_t i = 0; i < settings.max_function_evals.size(); ++i)
+    f << (i ? ", " : "") << settings.max_function_evals[i];
+  f << "]\n";
   if (single_precision) f << "single_precision = 1\n";  // see WriteNonRigidConfig
   if (gpu) f << "gpu = 1\n";
 }
@@ -388,18 +403,23 @@ namespace {
 RigidPairResult RunRigidPair(const std::string& model_path, const std::string& scene_path,
                              const vnl_matrix<double>& model, unsigned model_rows,
                              const Mat4& T_true, const std::string& prefix, bool single_precision,
-                             bool gpu) {
+                             bool gpu, const RigidSettings& settings = RigidSettings()) {
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
-  WriteRigidConfig(config, model_path, scene_path, transformed, single_precision, gpu);
+  const std::string elapsed = "./" + prefix + "_elapsed.txt";
+  WriteRigidConfig(config, model_path, scene_path, transformed, single_precision, gpu, settings,
+                   elapsed);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), "rigid");
   const double ms = ElapsedMs(start);
-  vnl_matrix<double> result;
+  vnl_matrix<double> result, registration_ms;
   const bool read = status == 0 && LoadMatrixFromTxt(transformed.c_str(), result) > 0;
+  const double reg_ms =
+      read && LoadMatrixFromTxt(elapsed.c_str(), registration_ms) > 0 ? registration_ms(0, 0) : -1;
   std::remove(config.c_str());
   std::remove(transformed.c_str());
-  if (!read || result.rows() != model_rows) return {false, 180, 1e9, ms};
+  std::remove(elapsed.c_str());
+  if (!read || result.rows() != model_rows) return {false, 180, 1e9, ms, reg_ms};
   result = result.extract(model.rows(), 3);
 
   Mat3 R_true;
@@ -410,7 +430,7 @@ RigidPairResult RunRigidPair(const std::string& model_path, const std::string& s
   for (unsigned i = 0; i < model.rows(); ++i)
     for (int k = 0; k < 3; ++k) sum_sq += std::pow(result(i, k) - truth(i, k), 2);
   return {true, RotationAngleDegrees(FitRotation(model, result) * R_true.transpose()),
-          1000 * std::sqrt(sum_sq / model.rows()), ms};
+          1000 * std::sqrt(sum_sq / model.rows()), ms, reg_ms};
 }
 
 }  // namespace
@@ -464,7 +484,7 @@ RigidPairResult RunBunnyPair(const std::string& data_dir, const std::string& a,
     const vnl_matrix<double> outliers = LoadPoints(dir + "outliers.txt");
     const unsigned k = static_cast<unsigned>(
         std::lround(model.rows() * outlier_percent / (100 - outlier_percent)));
-    if (k > outliers.rows()) return {false, 180, 1e9, 0};
+    if (k > outliers.rows()) return {false, 180, 1e9, 0, -1};
     model_path = "./" + prefix + "_model.txt";
     std::ofstream f(model_path);
     f.precision(10);
@@ -479,6 +499,43 @@ RigidPairResult RunBunnyPair(const std::string& data_dir, const std::string& a,
                                          single_precision, gpu);
   if (outlier_percent > 0) std::remove(model_path.c_str());
   return r;
+}
+
+// ── Lounge ──────────────────────────────────────────────────────────────────
+
+std::vector<std::pair<int, int>> LoungeSubsetPairs() {
+  std::vector<std::pair<int, int>> pairs;
+  for (int n = 1; n < 3000; n += 400) pairs.push_back({n, n + 5});
+  return pairs;
+}
+
+std::map<int, Mat4> LoadLoungePoses(const std::string& frames_dir) {
+  std::map<int, Mat4> poses;
+  std::ifstream in(frames_dir + "/poses.txt");
+  for (std::string line; std::getline(in, line);) {
+    std::istringstream row(line);
+    int n;
+    if (!(row >> n)) continue;
+    Mat4 T;
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) row >> T(i, j);
+    poses[n] = T;
+  }
+  return poses;
+}
+
+RigidPairResult RunLoungePair(const std::string& frames_dir, int a, int b,
+                              const std::map<int, Mat4>& poses, const std::string& prefix,
+                              bool single_precision, bool gpu) {
+  auto frame = [&](int n) {
+    char name[32];
+    std::snprintf(name, sizeof name, "/frame_%05d.txt", n);
+    return frames_dir + name;
+  };
+  const vnl_matrix<double> model = LoadPoints(frame(a));
+  const Mat4 T = vnl_inverse(poses.at(b)) * poses.at(a);  // camera a -> world -> camera b
+  return RunRigidPair(frame(a), frame(b), model, model.rows(), T, prefix, single_precision, gpu,
+                      LoungeSettings());
 }
 
 }  // namespace golden

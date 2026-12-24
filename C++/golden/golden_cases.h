@@ -66,11 +66,25 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
                          const std::string& method, const std::string& ctrl_pts_path = "",
                          bool single_precision = false, bool gpu = false);
 
-// Registration settings for the rigid golden cases (road and dragon): four
-// levels, sigma 0.5, 0.2, 0.1, 0.05, 100 function evaluations each.
+// The [GMMREG_OPT] settings of a rigid config. The defaults are those of the
+// rigid golden cases (road, dragon and bunny): normalization, four levels,
+// sigma 0.5, 0.2, 0.1, 0.05, 100 function evaluations each.
+struct RigidSettings {
+  int normalize = 1;
+  std::vector<double> sigma = {0.5, 0.2, 0.1, 0.05};
+  std::vector<int> max_function_evals = {100, 100, 100, 100};
+};
+// The settings of expts/lounge.ini, which docs/lounge_results.md used: no
+// normalization, sigma 0.1 then 0.05 (metres), 20 function evaluations each.
+RigidSettings LoungeSettings();
+
+// Writes a rigid config. If elapsed_path is not empty, the registration
+// writes its own time (in milliseconds) there.
 void WriteRigidConfig(const std::string& config_path, const std::string& model_path,
                       const std::string& scene_path, const std::string& transformed_path,
-                      bool single_precision = false, bool gpu = false);
+                      bool single_precision = false, bool gpu = false,
+                      const RigidSettings& settings = RigidSettings(),
+                      const std::string& elapsed_path = "");
 
 struct RunResult {
   bool ok;  // gmmreg_api returned 0 and wrote a result of the right size
@@ -125,9 +139,10 @@ double DragonSuccessDegrees();
 
 struct RigidPairResult {
   bool ok;
-  double rotation_error;  // degrees
-  double rms;             // millimetres, transformed model vs. true positions
-  double elapsed_ms;
+  double rotation_error;   // degrees
+  double rms;              // millimetres, transformed model vs. true positions
+  double elapsed_ms;       // wall time of the gmmreg_api call
+  double registration_ms;  // the registration alone, as gmmreg times it
 };
 using DragonResult = RigidPairResult;
 
@@ -152,6 +167,17 @@ RigidPairResult RunBunnyPair(const std::string& data_dir, const std::string& a,
                              const std::string& b, const std::map<std::string, Mat4>& poses,
                              const std::string& prefix, double outlier_percent = 0,
                              bool single_precision = false, bool gpu = false);
+
+// Lounge frames (lounge_data/): rigid only. frames_dir is the committed
+// subset (lounge_data/) or every frame (lounge_data/all/, written by
+// make_lounge.py --all). Poses are camera to world.
+std::vector<std::pair<int, int>> LoungeSubsetPairs();  // as in make_lounge.py
+std::map<int, Mat4> LoadLoungePoses(const std::string& frames_dir);
+
+// Rigidly registers frame a to frame b with LoungeSettings().
+RigidPairResult RunLoungePair(const std::string& frames_dir, int a, int b,
+                              const std::map<int, Mat4>& poses, const std::string& prefix,
+                              bool single_precision = false, bool gpu = false);
 
 }  // namespace golden
 }  // namespace gmmreg

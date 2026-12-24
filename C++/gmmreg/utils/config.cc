@@ -233,31 +233,25 @@ bool ValidateConfigFile(const char* path, std::string* error) {
   return Config::LoadStrict(path, error) != nullptr;
 }
 
-std::string GetConfigString(const char* section, const char* key, const char* def,
-                            const char* path) {
-  std::string value = def ? def : "";
-  if (path != nullptr) {
-    std::unique_ptr<Config> config = Config::Load(path);
-    if (config) value = config->GetString(section, key, value);
-  }
-  return value;
+std::string GetConfigString(const std::string& section, const std::string& key,
+                            const std::string& def, const std::string& path) {
+  if (path.empty()) return def;
+  std::unique_ptr<Config> config = Config::Load(path);
+  return config ? config->GetString(section, key, def) : def;
 }
 
-int GetConfigString(const char* section, const char* key, const char* def,
-                    char* buffer, int size, const char* path) {
-  if (buffer == nullptr || size <= 0) return 0;
-  const std::string value = GetConfigString(section, key, def, path);
-  size_t n = std::min(value.size(), static_cast<size_t>(size - 1));
-  std::memcpy(buffer, value.data(), n);
-  buffer[n] = '\0';
-  return static_cast<int>(n);
-}
-
-int GetConfigInt(const char* section, const char* key, int def,
-                 const char* path) {
-  if (path == nullptr) return def;
+int GetConfigInt(const std::string& section, const std::string& key, int def,
+                 const std::string& path) {
+  if (path.empty()) return def;
   std::unique_ptr<Config> config = Config::Load(path);
   return config ? config->GetInt(section, key, def) : def;
+}
+
+double GetConfigDouble(const std::string& section, const std::string& key,
+                       double def, const std::string& path) {
+  const std::string value = GetConfigString(section, key, "", path);
+  if (value.empty()) return def;
+  return std::strtod(value.c_str(), nullptr);
 }
 
 }  // namespace gmmreg

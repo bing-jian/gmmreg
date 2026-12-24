@@ -141,9 +141,9 @@ void RigidRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int RigidRegistration::SetInitParams(const char* config_file) {
+int RigidRegistration::SetInitParams(const std::string& config_file) {
   const std::string init_rigid_file =
-      gmmreg::GetConfigString(this->section_, "init_rigid", nullptr, config_file);
+      gmmreg::GetConfigString(this->section_, "init_rigid", "", config_file);
   SetInitRigid(init_rigid_file.c_str());
   return 0;
 }
@@ -184,29 +184,29 @@ void RigidRegistration::PerformTransform(const vnl_vector<double>& x) {
   this->param_rigid_ = x;
 }
 
-void RigidRegistration::SaveResults(const char* config_file,
+void RigidRegistration::SaveResults(const std::string& config_file,
                                     const vnl_vector<double>& params) {
   SaveElapsedTime(config_file);
 
   const std::string transformed_file =
-      gmmreg::GetConfigString(this->common_section_, "transformed_model", nullptr,
+      gmmreg::GetConfigString(this->common_section_, "transformed_model", "",
                               config_file);
   this->SaveTransformed(transformed_file.c_str(), params, config_file);
 
   const std::string final_rigid_file =
-      gmmreg::GetConfigString(this->common_section_, "final_rigid", nullptr,
+      gmmreg::GetConfigString(this->common_section_, "final_rigid", "",
                               config_file);
   SaveVectorToAsciiFile(final_rigid_file.c_str(), this->param_rigid_);
 
   vnl_matrix<double> matrix;
   GetTransformMatrix(&matrix);
   const std::string final_matrix_file =
-      gmmreg::GetConfigString(this->common_section_, "final_rigid_matrix", nullptr,
+      gmmreg::GetConfigString(this->common_section_, "final_rigid_matrix", "",
                               config_file);
   SaveMatrixToAsciiFile(final_matrix_file.c_str(), matrix);
 }
 
-void RigidRegistration::PrepareOwnOptions(const char* config_file) {
+void RigidRegistration::PrepareOwnOptions(const std::string& config_file) {
   this->MultiScaleOptions(config_file);
 }
 

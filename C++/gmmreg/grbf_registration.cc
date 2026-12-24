@@ -15,17 +15,15 @@
 
 namespace gmmreg {
 
-int GrbfRegistration::PrepareInput(const char* config_file) {
+int GrbfRegistration::PrepareInput(const std::string& config_file) {
   if (RegistrationBase::PrepareInput(config_file) < 0) return -1;
   const std::string ctrl_pts_file =
-      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", "", config_file);
   if (SetCtrlPts(ctrl_pts_file.c_str()) < 0) {
     // TODO(bing-jian): compute the ctrl pts on the fly
     return -1;
   }
-  char s_beta[80] = {0};
-  gmmreg::GetConfigString(section_, "beta", "1", s_beta, 60, config_file);
-  beta_ = atof(s_beta);
+  beta_ = gmmreg::GetConfigDouble(section_, "beta", 1, config_file);
   return 0;
 }
 
@@ -61,9 +59,9 @@ void GrbfRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int GrbfRegistration::SetInitParams(const char* config_file) {
+int GrbfRegistration::SetInitParams(const std::string& config_file) {
   const std::string init_grbf_file =
-      gmmreg::GetConfigString(common_section_, "init_grbf", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "init_grbf", "", config_file);
   SetInitGrbf(init_grbf_file.c_str());
   param_all_.set_size(n_, d_);
   return 0;
@@ -106,24 +104,23 @@ void GrbfRegistration::ComputeGradient(double lambda,
   }
 }
 
-void GrbfRegistration::SaveResults(const char* config_file,
+void GrbfRegistration::SaveResults(const std::string& config_file,
     const vnl_vector<double>& params) {
   SaveElapsedTime(config_file);
 
   const std::string final_grbf_file =
-      gmmreg::GetConfigString(common_section_, "final_grbf", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "final_grbf", "", config_file);
   const std::string transformed_file =
-      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
   SaveTransformed(transformed_file.c_str(), params, config_file);
   SaveMatrixToAsciiFile(final_grbf_file.c_str(), param_grbf_);
 }
 
-void GrbfRegistration::PrepareOwnOptions(const char* config_file) {
+void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
   MultiScaleOptions(config_file);
-  char delims[] = " -,;";
-  char s_lambda[256] = {0};
-  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, config_file);
-  utils::ParseTokens(s_lambda, delims, lambdas_);
+  utils::ParseTokens(
+      gmmreg::GetConfigString(section_, "lambda", "", config_file),
+      utils::kListDelimiters, &lambdas_);
   if (lambdas_.size() < level_) {
     std::cerr << " Need more 'lambda' parameters. " << std::endl;
     exit(1);

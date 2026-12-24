@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 using gmmreg::Config;
+using gmmreg::GetConfigDouble;
 using gmmreg::GetConfigInt;
 using gmmreg::GetConfigString;
 using gmmreg::ValidateConfigFile;
@@ -22,10 +23,8 @@ std::string WriteFile(const std::string& name, const std::string& contents) {
 }
 
 std::string Str(const char* section, const char* key, const char* def,
-                const std::string& path, int size = 256) {
-  char buf[1024];
-  GetConfigString(section, key, def, buf, size, path.c_str());
-  return buf;
+                const std::string& path) {
+  return GetConfigString(section, key, def ? def : "", path);
 }
 
 }  // namespace
@@ -89,20 +88,24 @@ TEST(ConfigIni, MissingFileGivesDefaults) {
 }
 
 // The old reader overflowed fixed buffers on long values and lines.
-TEST(ConfigIni, LongValuesAreTruncatedToBufferSize) {
-  std::string long_value(500, 'x');
-  std::string p = WriteFile("long.ini", "[S]\nk = " + long_value + "\n");
-  EXPECT_EQ(Str("S", "k", nullptr, p, 1024), long_value);
-  EXPECT_EQ(Str("S", "k", nullptr, p, 10), std::string(9, 'x'));
-}
-
-// The string version has no length limit: file paths are read with it.
 TEST(ConfigIni, StringVersionReturnsWholeValue) {
   std::string long_path = "/" + std::string(150, 'a') + "/" + std::string(150, 'b') + "/x.txt";
   std::string p = WriteFile("long_path.ini", "[FILES]\nctrl_pts = " + long_path + "\n");
-  EXPECT_EQ(GetConfigString("FILES", "ctrl_pts", nullptr, p.c_str()), long_path);
-  EXPECT_EQ(GetConfigString("FILES", "missing", nullptr, p.c_str()), "");
-  EXPECT_EQ(GetConfigString("FILES", "missing", "def", p.c_str()), "def");
+  EXPECT_EQ(GetConfigString("FILES", "ctrl_pts", "", p), long_path);
+  EXPECT_EQ(GetConfigString("FILES", "missing", "", p), "");
+  EXPECT_EQ(GetConfigString("FILES", "missing", "def", p), "def");
+}
+
+// Read as atof() read the copied string before: a leading number, else 0.
+TEST(ConfigIni, Doubles) {
+  std::string p = WriteFile("doubles.ini",
+                            "[S]\na = 1e-3\nb = -2.5 # note\nc = abc\nd =\n");
+  EXPECT_EQ(GetConfigDouble("S", "a", 7, p), 1e-3);
+  EXPECT_EQ(GetConfigDouble("S", "b", 7, p), -2.5);
+  EXPECT_EQ(GetConfigDouble("S", "c", 7, p), 0);
+  EXPECT_EQ(GetConfigDouble("S", "d", 7, p), 7);
+  EXPECT_EQ(GetConfigDouble("S", "missing", 7, p), 7);
+  EXPECT_EQ(GetConfigDouble("S", "a", 7, ""), 7);
 }
 
 TEST(ConfigIni, CrlfAndNoTrailingNewline) {

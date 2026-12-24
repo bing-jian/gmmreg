@@ -8,7 +8,7 @@ namespace gmmreg {
 class EmRegistration : public RegistrationBase {
  public:
   EmRegistration(): eps_(0.0000000001) {
-    strcpy(section_, "GMMREG_EM");
+    section_ = "GMMREG_EM";
   }
   virtual ~EmRegistration() {}
 
@@ -23,16 +23,16 @@ class EmRegistration : public RegistrationBase {
   void StartRegistration(vnl_vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
   void SetParam(vnl_vector<double>&);
-  int SetInitParams(const char*) override;
-  void SaveResults(const char*, const vnl_vector<double>&) override;
-  int PrepareInput(const char*) override;
+  int SetInitParams(const std::string& config_file) override;
+  void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
+  int PrepareInput(const std::string& config_file) override;
   void PrepareParamGradient(bool);
   void PerformTransform(const vnl_vector<double>&) override;
   double BendingEnergy() override;
   void ComputeGradient(const double lambda,
       const vnl_matrix<double>& gradient,
       vnl_matrix<double>& grad_all) override {};
-  void PrepareOwnOptions(const char*) override;
+  void PrepareOwnOptions(const std::string& config_file) override;
   virtual double UpdateParam() = 0;
 
  protected:

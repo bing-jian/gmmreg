@@ -17,24 +17,24 @@ namespace gmmreg {
 
 int ThinPlateSplineTransform(const char* config_file) {
   vnl_matrix<double> model, scene, ctrl_pts, source, transformed_source;
-  char section[80], common_section[80] = "FILES";
+  const std::string common_section = "FILES";
 
   const std::string model_file =
-      gmmreg::GetConfigString(common_section, "model", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "model", "", config_file);
   if (LoadMatrixFromTxt(model_file.c_str(), model) < 0) {
     return -1;
   }
   int d = model.cols();
 
   const std::string scene_file =
-      gmmreg::GetConfigString(common_section, "scene", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "scene", "", config_file);
   if (LoadMatrixFromTxt(scene_file.c_str(), scene) < 0) {
     return -1;
   }
   // assert(scene.cols() == d);
 
   const std::string ctrl_pts_file =
-      gmmreg::GetConfigString(common_section, "ctrl_pts", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "ctrl_pts", "", config_file);
   if (LoadMatrixFromTxt(ctrl_pts_file.c_str(), ctrl_pts) < 0) {
     return -1;
   }
@@ -42,7 +42,7 @@ int ThinPlateSplineTransform(const char* config_file) {
   int n = ctrl_pts.rows();
 
   const std::string source_file =
-      gmmreg::GetConfigString(common_section, "source", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "source", "", config_file);
   if (LoadMatrixFromTxt(source_file.c_str(), source) < 0) {
     return -1;
   }
@@ -51,7 +51,7 @@ int ThinPlateSplineTransform(const char* config_file) {
 
   vnl_matrix<double> affine, tps;
   const std::string init_affine_file =
-      gmmreg::GetConfigString(common_section, "init_affine", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "init_affine", "", config_file);
   if (LoadMatrixFromTxt(init_affine_file.c_str(), affine) < 0) {
     return -1;
   }
@@ -59,7 +59,7 @@ int ThinPlateSplineTransform(const char* config_file) {
   // assert(affine.rows() == d+1);
 
   const std::string init_tps_file =
-      gmmreg::GetConfigString(common_section, "init_tps", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "init_tps", "", config_file);
   if (LoadMatrixFromTxt(init_tps_file.c_str(), tps) < 0) {
     return -1;
   }
@@ -110,7 +110,7 @@ int ThinPlateSplineTransform(const char* config_file) {
     Denormalize(transformed_source, scene_centroid, scene_scale);
   }
   const std::string transformed_source_file =
-      gmmreg::GetConfigString(common_section, "transformed_source", nullptr, config_file);
+      gmmreg::GetConfigString(common_section, "transformed_source", "", config_file);
   std::ofstream outfile(transformed_source_file.c_str(), std::ios_base::out);
 
   transformed_source.print(outfile);

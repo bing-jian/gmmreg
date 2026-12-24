@@ -11,7 +11,7 @@ namespace gmmreg {
 class TpsRegistration: public RegistrationBase {
  public:
   TpsRegistration() {
-    strcpy(section_, "GMMREG_OPT");
+    section_ = "GMMREG_OPT";
   }
   virtual ~TpsRegistration() {
     delete func_;
@@ -50,17 +50,17 @@ class TpsRegistration: public RegistrationBase {
   int SetInitTps(const char* filename);
   void SetParam(vnl_vector<double>& x0);
   void SetAffineAndTps(const vnl_vector<double>&);
-  int SetInitParams(const char* filename) override;
-  void SaveResults(const char* config_file, const vnl_vector<double>&) override;
+  int SetInitParams(const std::string& config_file) override;
+  void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
 
-  int PrepareInput(const char* input_config) override;
+  int PrepareInput(const std::string& config_file) override;
   void PrepareBasisKernel() override;
   void PrepareParamGradient(bool);
   void PerformTransform(const vnl_vector<double>&) override;
   double BendingEnergy() override;
   void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
       vnl_matrix<double>& grad_all) override;
-  void PrepareOwnOptions(const char* config_file) override;
+  void PrepareOwnOptions(const std::string& config_file) override;
 };
 
 class TpsL2Registration: public TpsRegistration {

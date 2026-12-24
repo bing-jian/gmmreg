@@ -8,7 +8,7 @@
 
 namespace gmmreg {
 
-class TpsRegistration: public Base {
+class TpsRegistration: public RegistrationBase {
  public:
   TpsRegistration() {
     strcpy(section_, "GMMREG_OPT");
@@ -30,7 +30,7 @@ class TpsRegistration: public Base {
   }
 
  protected:
-  ThinPlateSplineFunc* func_;
+  TpsCostFunction* func_;
 
  private:
   vnl_matrix<double> param_affine_, param_tps_, param_all_;
@@ -63,17 +63,17 @@ class TpsRegistration: public Base {
   void PrepareOwnOptions(const char* f_config) override;
 };
 
-class TpsRegistration_L2: public TpsRegistration {
+class TpsL2Registration: public TpsRegistration {
  public:
-  TpsRegistration_L2(): TpsRegistration() {
-    func_ = new ThinPlateSplineFunc_L2;
+  TpsL2Registration(): TpsRegistration() {
+    func_ = new TpsL2CostFunction;
   }
 };
 
-class TpsRegistration_KC: public TpsRegistration {
+class TpsKcRegistration: public TpsRegistration {
  public:
-  TpsRegistration_KC(): TpsRegistration() {
-    func_ = new ThinPlateSplineFunc_KC;
+  TpsKcRegistration(): TpsRegistration() {
+    func_ = new TpsKcCostFunction;
   }
 };
 

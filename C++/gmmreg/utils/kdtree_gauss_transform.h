@@ -31,7 +31,7 @@ using PointCloud = vnl_matrix<T>;
 // This is the "dataset to kd-tree" adaptor class:
 template <typename Derived>
 struct PointCloudAdaptor {
-  typedef typename Derived::element_type coord_t;
+  typedef typename Derived::element_type CoordType;
 
   const Derived& obj;  //!< A const ref to the data set origin
 
@@ -51,7 +51,7 @@ struct PointCloudAdaptor {
   // Since this is inlined and the "dim" argument is typically an immediate
   // value, the
   //  "if/else's" are actually solved at compile time.
-  inline coord_t kdtree_get_pt(const size_t idx, const size_t dim) const {
+  inline CoordType kdtree_get_pt(const size_t idx, const size_t dim) const {
     return derived()(idx, dim);
   }
 
@@ -72,14 +72,14 @@ template <typename T>
 using MatrixAdaptor = PointCloudAdaptor<PointCloud<T>>;
 
 template <typename T>
-using MyKdTree =
+using KdTree =
     KDTreeSingleIndexAdaptor<L2_Simple_Adaptor<T, MatrixAdaptor<T>>,
                              MatrixAdaptor<T>>;
 
-/// Result list of MyKdTree<T>::radiusSearch: (index, squared distance) pairs.
+/// Result list of KdTree<T>::radiusSearch: (index, squared distance) pairs.
 template <typename T>
 using NeighborList =
-    std::vector<nanoflann::ResultItem<typename MyKdTree<T>::IndexType, T>>;
+    std::vector<nanoflann::ResultItem<typename KdTree<T>::IndexType, T>>;
 
 template <typename T>
 struct NanoflannTree {
@@ -97,7 +97,7 @@ struct NanoflannTree {
   NanoflannTree& operator=(NanoflannTree&&) = delete;
 
   MatrixAdaptor<T> matrix_adaptor;
-  MyKdTree<T> tree;
+  KdTree<T> tree;
 };
 
 template <typename T>

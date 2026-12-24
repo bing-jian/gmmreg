@@ -29,7 +29,7 @@ vnl_matrix<double> MakeScene2D() {
 }
 
 // Fixture: 2-D RigidRegistration loaded with synthetic point sets.
-class RigidFunc2DTest : public ::testing::Test {
+class RigidCostFunction2DTest : public ::testing::Test {
  protected:
   void SetUp() override {
     reg_.SetModelAndScene(MakeModel2D(), MakeScene2D());
@@ -38,15 +38,15 @@ class RigidFunc2DTest : public ::testing::Test {
     func_.SetScale(0.5);
   }
   gmmreg::RigidRegistration reg_;
-  gmmreg::RigidFunc func_;
+  gmmreg::RigidCostFunction func_;
 };
 
 }  // namespace
 
 // ── Eval ─────────────────────────────────────────────────────────────────────
 
-TEST(RigidFuncEval, NegatesEnergyAndGradient) {
-  gmmreg::RigidFunc func;
+TEST(RigidCostFunctionEval, NegatesEnergyAndGradient) {
+  gmmreg::RigidCostFunction func;
   vnl_matrix<double> g(3, 2);
   g(0, 0) = 1.0; g(0, 1) = 2.0;
   g(1, 0) = 3.0; g(1, 1) = 4.0;
@@ -59,8 +59,8 @@ TEST(RigidFuncEval, NegatesEnergyAndGradient) {
   EXPECT_DOUBLE_EQ(g(2, 1), -6.0);
 }
 
-TEST(RigidFuncEval, ZeroEnergyZeroGradient) {
-  gmmreg::RigidFunc func;
+TEST(RigidCostFunctionEval, ZeroEnergyZeroGradient) {
+  gmmreg::RigidCostFunction func;
   vnl_matrix<double> g(2, 2);
   g.fill(0.0);
   EXPECT_DOUBLE_EQ(func.Eval(0.0, &g), 0.0);
@@ -69,8 +69,8 @@ TEST(RigidFuncEval, ZeroEnergyZeroGradient) {
 
 // ── Scale ─────────────────────────────────────────────────────────────────────
 
-TEST(RigidFuncScale, GetAfterSet) {
-  gmmreg::RigidFunc func;
+TEST(RigidCostFunctionScale, GetAfterSet) {
+  gmmreg::RigidCostFunction func;
   func.SetScale(1.5);
   EXPECT_DOUBLE_EQ(func.GetScale(), 1.5);
   func.SetScale(0.01);
@@ -79,17 +79,17 @@ TEST(RigidFuncScale, GetAfterSet) {
 
 // ── SetBase ───────────────────────────────────────────────────────────────────
 
-TEST(RigidFuncSetBase, TwoDimensionalGivesThreeUnknowns) {
+TEST(RigidCostFunctionSetBase, TwoDimensionalGivesThreeUnknowns) {
   gmmreg::RigidRegistration reg;
   reg.SetModelAndScene(MakeModel2D(), MakeScene2D());
   reg.BuildTrees();
 
-  gmmreg::RigidFunc func;
+  gmmreg::RigidCostFunction func;
   func.SetBase(&reg);
   EXPECT_EQ(func.get_number_of_unknowns(), 3);
 }
 
-TEST(RigidFuncSetBase, ThreeDimensionalGivesSevenUnknowns) {
+TEST(RigidCostFunctionSetBase, ThreeDimensionalGivesSevenUnknowns) {
   vnl_matrix<double> model(3, 3), scene(4, 3);
   model.fill(0.0); scene.fill(0.0);
 
@@ -97,7 +97,7 @@ TEST(RigidFuncSetBase, ThreeDimensionalGivesSevenUnknowns) {
   reg.SetModelAndScene(model, scene);
   reg.BuildTrees();
 
-  gmmreg::RigidFunc func;
+  gmmreg::RigidCostFunction func;
   func.SetBase(&reg);
   EXPECT_EQ(func.get_number_of_unknowns(), 7);
 }
@@ -114,15 +114,15 @@ TEST(BaseSetModelAndScene, DimensionMismatchReturnsError) {
 TEST(BaseSetModelAndScene, SetsCorrectDimensions) {
   gmmreg::RigidRegistration reg;
   ASSERT_EQ(reg.SetModelAndScene(MakeModel2D(), MakeScene2D()), 0);
-  // Verify via RigidFunc which reads m_ and d_ from Base.
-  gmmreg::RigidFunc func;
+  // Verify via RigidCostFunction which reads m_ and d_ from RegistrationBase.
+  gmmreg::RigidCostFunction func;
   func.SetBase(&reg);
   EXPECT_EQ(func.get_number_of_unknowns(), 3);
 }
 
 // ── f ─────────────────────────────────────────────────────────────────────────
 
-TEST_F(RigidFunc2DTest, IdentityReturnsFiniteNegative) {
+TEST_F(RigidCostFunction2DTest, IdentityReturnsFiniteNegative) {
   vnl_vector<double> x(3, 0.0);
   double val = func_.f(x);
   EXPECT_TRUE(std::isfinite(val));
@@ -130,7 +130,7 @@ TEST_F(RigidFunc2DTest, IdentityReturnsFiniteNegative) {
   EXPECT_LT(val, 0.0);
 }
 
-TEST_F(RigidFunc2DTest, LargeTranslationNearZero) {
+TEST_F(RigidCostFunction2DTest, LargeTranslationNearZero) {
   vnl_vector<double> x_id(3, 0.0);
   double val_id = func_.f(x_id);
 
@@ -144,7 +144,7 @@ TEST_F(RigidFunc2DTest, LargeTranslationNearZero) {
 
 // ── gradf ─────────────────────────────────────────────────────────────────────
 
-TEST_F(RigidFunc2DTest, GradientAtIdentityIsFinite) {
+TEST_F(RigidCostFunction2DTest, GradientAtIdentityIsFinite) {
   vnl_vector<double> x(3, 0.0);
   func_.f(x);
   vnl_vector<double> g(3, 0.0);
@@ -153,7 +153,7 @@ TEST_F(RigidFunc2DTest, GradientAtIdentityIsFinite) {
     EXPECT_TRUE(std::isfinite(g[i])) << "gradient[" << i << "] is not finite";
 }
 
-TEST_F(RigidFunc2DTest, MatchesNumericalGradient) {
+TEST_F(RigidCostFunction2DTest, MatchesNumericalGradient) {
   vnl_vector<double> x(3);
   x[0] = 0.1; x[1] = -0.1; x[2] = 0.05;
 
@@ -196,13 +196,13 @@ vnl_matrix<double> MakeCloud2D(int n, unsigned seed) {
 // f() picks the hash grid at a large scale and the k-d tree at a small one,
 // re-deciding after each SetScale. Both compute the same cutoff sum (up to
 // summation order), within the cutoff error of the exact sum.
-TEST(RigidFuncGridSwitch, PicksSumPerScaleAndCostsAgree) {
+TEST(RigidCostFunctionGridSwitch, PicksSumPerScaleAndCostsAgree) {
   const vnl_matrix<double> model = MakeCloud2D(200, 3);
   const vnl_matrix<double> scene = MakeCloud2D(180, 5);
   gmmreg::RigidRegistration reg;
   ASSERT_EQ(reg.SetModelAndScene(model, scene), 0);
   reg.BuildTrees();
-  gmmreg::RigidFunc func;
+  gmmreg::RigidCostFunction func;
   func.SetBase(&reg);
   const vnl_vector<double> identity(3, 0.0);
 
@@ -220,7 +220,7 @@ TEST(RigidFuncGridSwitch, PicksSumPerScaleAndCostsAgree) {
 
     func.SetScale(scale);
     const double val = func.f(identity);
-    // RigidFunc::Eval negates the Gauss cross-term.
+    // RigidCostFunction::Eval negates the Gauss cross-term.
     EXPECT_NEAR(val, -kd, 1e-12 * std::abs(kd)) << "scale=" << scale;
     EXPECT_NEAR(val, -exact, gmmreg::DEFAULT_EPSILON) << "scale=" << scale;
   }

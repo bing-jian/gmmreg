@@ -75,7 +75,7 @@ struct RegConfig {
 
 // Read optimization parameters from the [GMMREG_OPT] section of a TOML or INI
 // config file.
-// Mirrors Base::MultiScaleOptions: parse all tokens then truncate to level.
+// Mirrors RegistrationBase::MultiScaleOptions: parse all tokens then truncate to level.
 static RegConfig LoadRegConfig(const char* ini_file) {
   std::string config_error;
   if (!gmmreg::ValidateConfigFile(ini_file, &config_error)) {

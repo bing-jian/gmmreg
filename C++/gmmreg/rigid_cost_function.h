@@ -10,10 +10,10 @@
 
 namespace gmmreg {
 
-class RigidFunc : public vnl_cost_function {
+class RigidCostFunction : public vnl_cost_function {
  public:
-  RigidFunc() : vnl_cost_function() {}
-  ~RigidFunc() {}
+  RigidCostFunction() : vnl_cost_function() {}
+  ~RigidCostFunction() {}
 
   double Eval(const double&, vnl_matrix<double>*);
 
@@ -35,7 +35,7 @@ class RigidFunc : public vnl_cost_function {
   }
   inline double GetScale() const { return this->scale_; }
 
-  inline void SetBase(Base* base) {
+  inline void SetBase(RegistrationBase* base) {
     this->base_ = base;
     this->m_ = base->m_;
     this->d_ = base->d_;
@@ -48,7 +48,7 @@ class RigidFunc : public vnl_cost_function {
   }
 
  private:
-  Base* base_;
+  RegistrationBase* base_;
   vnl_matrix<double> gradient_;
 
  private:

@@ -5,12 +5,12 @@
 
 namespace gmmreg {
 
-class CoherentPointDrift : public Base {
+class EmRegistration : public RegistrationBase {
  public:
-  CoherentPointDrift(): eps_(0.0000000001) {
+  EmRegistration(): eps_(0.0000000001) {
     strcpy(section_, "GMMREG_EM");
   }
-  virtual ~CoherentPointDrift() {}
+  virtual ~EmRegistration() {}
 
   // Set initial displacement params directly (no file needed).
   // params: n x d matrix (zero = identity displacement).
@@ -45,7 +45,7 @@ class CoherentPointDrift : public Base {
   double eps_;
 };
 
-class CoherentPointDriftTps: public CoherentPointDrift {
+class EmTpsRegistration: public EmRegistration {
  private:
   vnl_matrix<double> tps_;
   vnl_matrix<double> affine_;
@@ -58,7 +58,7 @@ class CoherentPointDriftTps: public CoherentPointDrift {
   double UpdateParam() override;
 };
 
-class CoherentPointDriftGrbf: public CoherentPointDrift {
+class EmGrbfRegistration: public EmRegistration {
  private:
   vnl_matrix<double> dPG;
   vnl_matrix<double> dPY0;

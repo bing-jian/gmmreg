@@ -16,7 +16,7 @@
 namespace gmmreg {
 
 int TpsRegistration::PrepareInput(const char* f_config) {
-  if (Base::PrepareInput(f_config) < 0) return -1;
+  if (RegistrationBase::PrepareInput(f_config) < 0) return -1;
   const std::string f_ctrl_pts =
       gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
   if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {

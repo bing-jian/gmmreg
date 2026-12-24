@@ -6,11 +6,11 @@
 
 namespace gmmreg {
 
-class RigidRegistration: public Base {
+class RigidRegistration: public RegistrationBase {
  public:
   RigidRegistration() {
     strcpy(this->section_, "GMMREG_OPT");
-    func_ = new RigidFunc;
+    func_ = new RigidCostFunction;
   }
   ~RigidRegistration() {
     delete func_;
@@ -31,7 +31,7 @@ class RigidRegistration: public Base {
 
  private:
   vnl_vector<double> param_rigid_;
-  RigidFunc* func_;
+  RigidCostFunction* func_;
 
   bool NeedsCtrlPts() const override { return false; }
   bool SharedScaleNormalization() const override { return true; }

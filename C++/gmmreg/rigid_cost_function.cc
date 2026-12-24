@@ -10,13 +10,13 @@
 
 namespace gmmreg {
 
-double RigidFunc::Eval(const double& f, vnl_matrix<double>* g) {
+double RigidCostFunction::Eval(const double& f, vnl_matrix<double>* g) {
   // L2 version and KC version are equivalent in the rigid case.
   *g = -*g;
   return -f;
 }
 
-bool RigidFunc::GpuGaussTransform(double* energy) {
+bool RigidCostFunction::GpuGaussTransform(double* energy) {
   if (!gpu_) return false;
   if (!gpu_terms_) gpu_terms_.reset(new CudaGaussTerms);
   const vnl_matrix<double>& scene = base_->scene_;
@@ -32,7 +32,7 @@ bool RigidFunc::GpuGaussTransform(double* energy) {
                              gradient_.data_block(), nullptr, nullptr);
 }
 
-double RigidFunc::f(const vnl_vector<double>& x) {
+double RigidCostFunction::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
   double gpu_energy = 0;
   if (GpuGaussTransform(&gpu_energy)) return Eval(gpu_energy, &gradient_);
@@ -54,7 +54,7 @@ double RigidFunc::f(const vnl_vector<double>& x) {
   return Eval(energy, &gradient_);
 }
 
-void RigidFunc::gradf(const vnl_vector<double>& x, vnl_vector<double>& g) {
+void RigidCostFunction::gradf(const vnl_vector<double>& x, vnl_vector<double>& g) {
   /*     case 'rigid2d'
    *         [f, grad] = rigid_costfunc(transformed_model, scene, scale);
    *         grad = grad';

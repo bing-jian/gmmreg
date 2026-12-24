@@ -10,25 +10,25 @@
 
 namespace gmmreg {
 
-std::unique_ptr<Base> GmmregFactory::CreateInstance(const std::string& name) {
-  Base * instance = nullptr;
+std::unique_ptr<RegistrationBase> RegistrationFactory::CreateInstance(const std::string& name) {
+  RegistrationBase * instance = nullptr;
   if (name == "em_tps") {
-    instance = new CoherentPointDriftTps();
+    instance = new EmTpsRegistration();
   } else if (name == "em_grbf") {
-    instance = new CoherentPointDriftGrbf();
+    instance = new EmGrbfRegistration();
   } else if (name == "tps_l2") {
-    instance = new TpsRegistration_L2();
+    instance = new TpsL2Registration();
   } else if (name == "tps_kc") {
-    instance = new TpsRegistration_KC();
+    instance = new TpsKcRegistration();
   } else if (name == "grbf_l2") {
-    instance = new GrbfRegistration_L2();
+    instance = new GrbfL2Registration();
   } else if (name == "grbf_kc") {
-    instance = new GrbfRegistration_KC();
+    instance = new GrbfKcRegistration();
   } else if (name == "rigid") {
     instance = new RigidRegistration();
   }
   if (instance != nullptr) {
-    return std::unique_ptr<Base>(instance);
+    return std::unique_ptr<RegistrationBase>(instance);
   } else {
     return nullptr;
   }

@@ -7,17 +7,17 @@
 
 namespace gmmreg {
 
-class ThinPlateSplineFunc : public vnl_cost_function {
+class TpsCostFunction : public vnl_cost_function {
  public:
-  ThinPlateSplineFunc(): vnl_cost_function() {}
-  virtual ~ThinPlateSplineFunc() {}
+  TpsCostFunction(): vnl_cost_function() {}
+  virtual ~TpsCostFunction() {}
 
   virtual double Eval(const double f1, const double f2,
       const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) = 0;
   double f(const vnl_vector<double>& x) override;
   void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) override;
 
-  inline void SetBase(Base* base) {
+  inline void SetBase(RegistrationBase* base) {
     this->base_ = base;
     this->m_ = base->m_;
     this->n_ = base->n_;
@@ -66,7 +66,7 @@ class ThinPlateSplineFunc : public vnl_cost_function {
   bool fix_affine_;
 
  protected:
-  Base* base_;
+  RegistrationBase* base_;
   vnl_matrix<double> gradient_;
 
  private:
@@ -76,13 +76,13 @@ class ThinPlateSplineFunc : public vnl_cost_function {
   vnl_matrix<double> gradient1_, gradient2_, grad_all_;
 };
 
-class ThinPlateSplineFunc_L2 : public ThinPlateSplineFunc {
+class TpsL2CostFunction : public TpsCostFunction {
   double Eval(const double f1, const double f2,
       const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) override;
 };
 
 
-class ThinPlateSplineFunc_KC : public ThinPlateSplineFunc {
+class TpsKcCostFunction : public TpsCostFunction {
   double Eval(const double f1, const double f2,
       const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) override;
 };

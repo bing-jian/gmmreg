@@ -118,7 +118,7 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
   // eye.set_identity();
   /*PrepareBasisKernel(); already done */
   double bending;
-  // column_sum.set_size(s);
+  bool degenerate = false;
   while ((iter < max_iter_) && (ntol > tol_)) {
     // std::cout << "iter=" << iter << "\n";
     //  Inner EM loop at this sigma: stop when the relative change of the
@@ -128,17 +128,28 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
     double rel_change = em_tol_ + 10;
     prev_model = moving_model;
     while ((em_iter < max_em_iter_) && (rel_change > em_tol_)) {
-      // std::cout << "EMiter="<<em_iter<< "\t";
-      // std::cout << "E="<<E<<"\t";
-      // std::cout << "sigma="<<sigma<<std::endl;
       E_old = E;
-      ComputePStats(moving_model, scene_, sigma_, outliers_, &p1_, &py_, &Eu);
+      if (!ComputePStats(moving_model, scene_, sigma_, outliers_, &p1_, &py_, &Eu)) {
+        // Some scene point is out of reach of every model point (and of the
+        // outlier term) at this sigma, so the E-step is undefined: P would
+        // be all zeros, and the M-step would throw away the deformation
+        // found so far (GRBF solves for W = 0). Annealing further only makes
+        // it worse, so stop here with the current parameters.
+        degenerate = true;
+        break;
+      }
       bending = UpdateParam();
       moving_model = model_ + basis_ * param_all_;
       E = Eu + (lambda_ / 2) * bending;
+      // Note: E (a negative log-likelihood plus the penalty) is often
+      // negative, and then rel_change is negative too and the inner loop
+      // ends after one step. Dividing by |E_old| instead runs the inner loop
+      // to convergence, which made the golden results worse with the current
+      // configs (and 3-8x slower), so the test is kept as it is.
       rel_change = fabs(E_old - E) / E_old;
       ++em_iter;
     }
+    if (degenerate) break;
     sigma_ *= anneal_;
     ++iter;
     ntol = (moving_model - prev_model).array_two_norm();

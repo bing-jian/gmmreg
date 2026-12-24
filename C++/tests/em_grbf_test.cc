@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "gmmreg/gmmreg_api.h"
@@ -73,6 +75,19 @@ TEST_F(EmGrbfFishPartialTest, OutputMatchesExpected) {
   ASSERT_EQ(am.size(), em.size()) << "transformed_model element count mismatch";
   for (size_t i = 0; i < em.size(); ++i)
     EXPECT_NEAR(am[i], em[i], 8.0e-4) << "transformed_model flat index " << i << " mismatch";
+}
+
+// Annealing drives sigma down until some scene point (the tail, which the
+// model lacks) is out of reach of every model point, and the E-step has no
+// answer. The registration used to carry on with P = 0, which made the GRBF
+// M-step return W = 0 and threw the whole deformation away.
+TEST_F(EmGrbfFishPartialTest, KeepsDeformationWhenEStepDegenerates) {
+  ASSERT_EQ(gmmreg_api("fish_partial.ini", "em_grbf"), 0);
+  auto params = ParseFlatArray(ReadAll("output.json"), "params");
+  ASSERT_FALSE(params.empty());
+  double max_abs = 0;
+  for (double p : params) max_abs = std::max(max_abs, std::fabs(p));
+  EXPECT_GT(max_abs, 1.0) << "the GRBF weights collapsed to zero";
 }
 
 // ── face (3-D) ────────────────────────────────────────────────────────────────

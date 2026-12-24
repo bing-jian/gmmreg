@@ -117,7 +117,7 @@ The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test
 
 ## Running a registration
 
-The executable `gmmreg_demo` takes a configuration file and a method name: `rigid`, `tps_l2`, `tps_kc`, `grbf_l2`, `grbf_kc`, `em_tps` or `em_grbf` (case does not matter). Run it without arguments for a description of each method. From `C++/`, after building:
+The executable `gmmreg_demo` takes a configuration file and a method name: `rigid`, `tps_l2`, `tps_kc`, `grbf_l2`, `grbf_kc`, `em_tps` or `em_grbf` (case does not matter). Run it without arguments for a description of each method. [`algorithms.md`](algorithms.md) illustrates how each one works. From `C++/`, after building:
 
 ```bash
 cd ../data

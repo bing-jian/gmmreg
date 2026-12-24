@@ -32,7 +32,7 @@ Stale prepared files masked bug 1 for a while: `prepare_data.py` skips existing 
 
 The L2 cost and its gradient are Gauss transforms: Gaussian sums over all model–scene pairs. The repo computes them three ways: the exact O(mn) sum, a k-d tree (nanoflann) that keeps pairs within the 3.03σ cutoff, and a uniform hash grid that keeps the same pairs. Rigid registration picks the hash grid or the k-d tree per σ level (#33). Before that it picked the exact sum or the k-d tree (#24).
 
-Time per cost-and-gradient evaluation, full-resolution dragon (41,841 × 34,836 points), 12 CPU cores, from `C++/bench_gauss_transform.cpp`:
+Time per cost-and-gradient evaluation, full-resolution dragon (41,841 × 34,836 points), 12 CPU cores, from `C++/bench/bench_gauss_transform.cpp`:
 
 | σ | Exact sum | k-d tree | Hash grid | Pairs inside cutoff |
 | --- | --- | --- | --- | --- |
@@ -67,5 +67,5 @@ The TPS fish regression test (`TpsL2FishTest.OutputMatchesExpected`) failed occa
 
 - Paper preprint: [`gmmreg_PAMI_preprint.pdf`](../gmmreg_PAMI_preprint.pdf), Table 2 and Section 6.1.2
 - Pull requests in this repository: #24 (exact/k-d tree switch for rigid registration), #25 (dragon ground-truth poses), #26 (rigid normalization and output matrix), #32 (nanoflann 1.14.0 and the hash grid benchmark), #33 (hash grid for rigid registration)
-- Benchmark: [`C++/bench_gauss_transform.cpp`](../C++/bench_gauss_transform.cpp)
+- Benchmark: [`C++/bench/bench_gauss_transform.cpp`](../C++/bench/bench_gauss_transform.cpp)
 - Dragon pipeline: [`expts/dragon/`](../expts/dragon/)

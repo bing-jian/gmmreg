@@ -21,7 +21,7 @@
 #include <vnl/vnl_matrix.h>
 
 #include "golden/golden_cases.h"
-#include "utils/io_utils.h"
+#include "gmmreg/utils/io_utils.h"
 
 namespace {
 

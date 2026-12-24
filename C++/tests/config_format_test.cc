@@ -9,8 +9,8 @@
 
 #include <gtest/gtest.h>
 
-#include "gmmreg_api.h"
-#include "utils/config.h"
+#include "gmmreg/gmmreg_api.h"
+#include "gmmreg/utils/config.h"
 
 namespace {
 

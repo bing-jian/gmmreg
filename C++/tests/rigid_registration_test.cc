@@ -7,10 +7,10 @@
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
 
-#include "gmmreg_api.h"
-#include "gmmreg_rigid.h"
-#include "utils/io_utils.h"
-#include "utils/json_utils.h"
+#include "gmmreg/gmmreg_api.h"
+#include "gmmreg/rigid_registration.h"
+#include "gmmreg/utils/io_utils.h"
+#include "gmmreg/utils/json_utils.h"
 
 // ── Registration constants (easy to adjust) ───────────────────────────────────
 

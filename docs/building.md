@@ -66,6 +66,21 @@ docker run --rm --gpus all --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C+
 
 The GPU tests (`gauss_transform_cuda_test`, `SyntheticGpuTest`) skip when no GPU is available. CI builds without CUDA.
 
+## Source layout
+
+Everything is under `C++/`, and includes are written from there (`#include "gmmreg/tps_registration.h"`).
+
+| Folder | Contents |
+| --- | --- |
+| `gmmreg/` | The registration library `gmmreg_api`: one `*_registration` and one `*_cost_function` per method, the shared base and factory, and `gmmreg_api()`. |
+| `gmmreg/utils/` | Gauss transforms (exact, k-d tree, hash grid), config reading, I/O and math helpers, each with its unit test. |
+| `gmmreg/cuda/` | The optional GPU Gauss transform and the stub built without CUDA. |
+| `apps/` | The programs: `gmmreg_demo`, `gmmreg_transform`, `seq_rigid3d` and the small tools. |
+| `bench/` | Benchmarks: `bench_golden`, `bench_gauss_transform` and the standalone CUDA benchmark. |
+| `golden/` | The golden cases shared by `bench_golden` and the accuracy tests. |
+| `tests/` | Registration and accuracy tests that read `testdata/`. |
+| `third_party/` | nanoflann and toml++. |
+
 ## Benchmarking on golden data
 
 `bench_golden` runs the methods on the golden cases: data with known answers, in `C++/testdata`. It prints accuracy and time as Markdown tables, so a change can be judged on both. The cases are:

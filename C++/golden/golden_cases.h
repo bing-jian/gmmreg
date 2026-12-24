@@ -5,8 +5,8 @@
 // The data lives under C++/testdata; every function takes the path of that
 // folder (`data_dir`), and the READMEs in its subfolders describe the data.
 
-#ifndef GMMREG_GOLDEN_CASES_H_
-#define GMMREG_GOLDEN_CASES_H_
+#ifndef GMMREG_GOLDEN_GOLDEN_CASES_H_
+#define GMMREG_GOLDEN_GOLDEN_CASES_H_
 
 #include <map>
 #include <string>
@@ -138,4 +138,4 @@ DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
 }  // namespace golden
 }  // namespace gmmreg
 
-#endif  // GMMREG_GOLDEN_CASES_H_
+#endif  // GMMREG_GOLDEN_GOLDEN_CASES_H_

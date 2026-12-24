@@ -12,8 +12,8 @@
 #include <vnl/vnl_det.h>
 #include <vnl/vnl_inverse.h>
 
-#include "gmmreg_api.h"
-#include "utils/io_utils.h"
+#include "gmmreg/gmmreg_api.h"
+#include "gmmreg/utils/io_utils.h"
 
 namespace gmmreg {
 namespace golden {

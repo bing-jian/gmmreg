@@ -2,9 +2,9 @@
 
 #include <gtest/gtest.h>
 
-#include "gmmreg_api.h"
-#include "utils/io_utils.h"
-#include "utils/json_utils.h"
+#include "gmmreg/gmmreg_api.h"
+#include "gmmreg/utils/io_utils.h"
+#include "gmmreg/utils/json_utils.h"
 
 using namespace gmmreg;
 

@@ -18,7 +18,7 @@
 
 #include <gtest/gtest.h>
 
-#include "cuda/gauss_transform_cuda.h"
+#include "gmmreg/cuda/gauss_transform_cuda.h"
 #include "golden/golden_cases.h"
 
 namespace {

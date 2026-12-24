@@ -308,7 +308,7 @@ void RunBunny(const Options& o, std::ofstream* csv) {
     for (int i = 0; i < 3; ++i)
       for (int j = 0; j < 3; ++j) R(i, j) = T(i, j);
     std::string name = c.a + " -> " + c.b;
-    if (c.outlier_percent) name += ", " + std::to_string(c.outlier_percent) + "% outliers";
+    if (c.outlier_percent) name += " (" + std::to_string(c.outlier_percent) + "% outliers)";
     const bool ok = r.ok && r.rotation_error < g::DragonSuccessDegrees();
     std::fprintf(out, "| %s | %.1f | %.2f%s | %.2f | %.1f |\n", name.c_str(),
                  g::RotationAngleDegrees(R), r.rotation_error, ok ? "" : " (failed)", r.rms,

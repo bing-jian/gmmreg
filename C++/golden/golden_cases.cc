@@ -142,10 +142,12 @@ void WriteNonRigidConfig(const std::string& config_path, const std::string& mode
     << "sigma = [0.3, 0.2, 0.1, 0.05]\n"
     << "lambda = [" << lambda << ", " << lambda << ", " << lambda << ", " << lambda << "]\n"
     << "fix_affine = [0, 0, 0, 0]\n"
-    << "max_function_evals = [100, 200, 300, 400]\n"
-    << "single_precision = " << int(single_precision) << "\n"
-    << "gpu = " << int(gpu) << "\n"
-    << "[GMMREG_EM]\n"
+    << "max_function_evals = [100, 200, 300, 400]\n";
+  // The opt-in keys are written only when set, so versions that predate
+  // them (and reject unknown keys) can run these configs too.
+  if (single_precision) f << "single_precision = 1\n";
+  if (gpu) f << "gpu = 1\n";
+  f << "[GMMREG_EM]\n"
     << "normalize = 1\n"
     << "outliers = 1\n"
     << "sigma = 0.5\n"
@@ -170,9 +172,9 @@ void WriteRigidConfig(const std::string& config_path, const std::string& model_p
     << "normalize = 1\n"
     << "level = 4\n"
     << "sigma = [0.5, 0.2, 0.1, 0.05]\n"
-    << "max_function_evals = [100, 100, 100, 100]\n"
-    << "single_precision = " << int(single_precision) << "\n"
-    << "gpu = " << int(gpu) << "\n";
+    << "max_function_evals = [100, 100, 100, 100]\n";
+  if (single_precision) f << "single_precision = 1\n";  // see WriteNonRigidConfig
+  if (gpu) f << "gpu = 1\n";
 }
 
 RunResult RunCase(const Case& c, const std::string& method, const std::string& prefix,

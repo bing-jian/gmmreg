@@ -126,5 +126,6 @@ The transformed fish is written to `C++/testdata/transformed_model.txt`. The exe
 * [`expts/README.md`](expts/README.md): the dragon and lounge experiments.
 * [`docs/implementation_notes.md`](docs/implementation_notes.md): reproducing the paper's dragon results, performance of the Gauss transform, fixes and open issues.
 * [`docs/lounge_results.md`](docs/lounge_results.md): earlier results on the lounge dataset.
+* [`docs/performance.md`](docs/performance.md): how fast each release is on the same cases, measured together, and how to add a release.
 * [`docs/paper_review.md`](docs/paper_review.md): a review of the paper's theory, presentation and experiments.
 * [`docs/paper_reception.md`](docs/paper_reception.md): how the paper has been received since 2011.

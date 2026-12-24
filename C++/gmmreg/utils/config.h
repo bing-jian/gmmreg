@@ -68,25 +68,22 @@ class Config {
 // `error` otherwise. Call once before reading a config.
 bool ValidateConfigFile(const char* path, std::string* error);
 
-// Drop-in replacements for the Windows-style GetPrivateProfileString /
-// GetPrivateProfileInt calls used throughout gmmreg. The file is parsed on
-// every call (as the old code reread it), so callers that rewrite a config
-// between runs always see the current contents. Unlike the old port_ini
-// implementation, sections and keys match exactly, copies are bounded by
-// `size`, negative integers work, and a missing or unreadable file yields
-// the defaults.
+// Read one value from the config file at `path`. The file is parsed on every
+// call, so callers that rewrite a config between runs always see the current
+// contents. A missing key, an empty value, or a missing or unreadable file
+// (including an empty `path`) gives `def`.
 //
-// Copies at most size - 1 characters of the value (or of `def`, or "" if
-// `def` is null) into `buffer`, always NUL-terminated; returns the length
-// copied.
-int GetConfigString(const char* section, const char* key, const char* def,
-                    char* buffer, int size, const char* path);
-int GetConfigInt(const char* section, const char* key, int def,
-                 const char* path);
-// Returns the value (or `def`, or "" if `def` is null) whole, with no length
-// limit. Use it for file paths.
-std::string GetConfigString(const char* section, const char* key, const char* def,
-                            const char* path);
+// The whole value, with no length limit.
+std::string GetConfigString(const std::string& section, const std::string& key,
+                            const std::string& def, const std::string& path);
+// A leading (possibly signed) integer; `def` if the value does not start with
+// one.
+int GetConfigInt(const std::string& section, const std::string& key, int def,
+                 const std::string& path);
+// The value parsed as by std::strtod (0 if it does not start with a number,
+// as atof() gave).
+double GetConfigDouble(const std::string& section, const std::string& key,
+                       double def, const std::string& path);
 
 }  // namespace gmmreg
 

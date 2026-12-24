@@ -28,7 +28,7 @@ double MillisecondsSince(Clock::time_point start) {
 }  // namespace
 
 
-int RegistrationBase::Run(const char* config_file) {
+int RegistrationBase::Run(const std::string& config_file) {
   if (Initialize(config_file) < 0) {
     std::cerr << "Error: cannot read the inputs named in " << config_file << std::endl;
     return -1;
@@ -44,7 +44,7 @@ int RegistrationBase::Run(const char* config_file) {
   return 0;
 }
 
-int RegistrationBase::Initialize(const char* config_file) {
+int RegistrationBase::Initialize(const std::string& config_file) {
   if (PrepareInput(config_file) < 0) {
     return -1;
   }
@@ -125,16 +125,16 @@ int RegistrationBase::RunWithData(const RegistrationInput& input) {
   return RunRegistration();
 }
 
-int RegistrationBase::PrepareInput(const char* config_file) {
+int RegistrationBase::PrepareInput(const std::string& config_file) {
   const std::string model_file =
-      gmmreg::GetConfigString(common_section_, "model", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "model", "", config_file);
   vnl_matrix<double> model;
   if (LoadMatrixFromTxt(model_file.c_str(), model) < 0) {
     return -1;
   }
 
   const std::string scene_file =
-      gmmreg::GetConfigString(common_section_, "scene", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "scene", "", config_file);
   vnl_matrix<double> scene;
   if (LoadMatrixFromTxt(scene_file.c_str(), scene) < 0) {
     return -1;
@@ -168,38 +168,35 @@ void RegistrationBase::DenormalizeAll() {
   }
 }
 
-void RegistrationBase::SaveElapsedTime(const char* config_file) {
+void RegistrationBase::SaveElapsedTime(const std::string& config_file) {
   vnl_vector<double> elapsed_time;
   elapsed_time.set_size(1);
   elapsed_time[0] = elapsed_time_in_ms_;
   const std::string elapsed_time_file =
-      gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", nullptr, config_file);
+      gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", "", config_file);
 
   SaveVectorToAsciiFile(elapsed_time_file.c_str(), elapsed_time);
 }
 
 void RegistrationBase::SaveTransformed(const char* filename,
-    const vnl_vector<double>& params, const char* config_file) {
+    const vnl_vector<double>& params, const std::string& config_file) {
   std::ofstream outfile(filename, std::ios_base::out);
   PerformTransform(params);
   DenormalizeAll();
   transformed_model_.print(outfile);
 
-  char section_correspondence[256] = "CORRESPONDENCE";
-  int num = gmmreg::GetConfigInt(section_correspondence,
+  const std::string correspondence_section = "CORRESPONDENCE";
+  int num = gmmreg::GetConfigInt(correspondence_section,
                                  "num_of_thresholds", 0, config_file);
   if (num > 0) {
-    char s_min[256], s_max[256], s_pairs[256];
-    gmmreg::GetConfigString(section_correspondence,
-        "min_threshold", NULL, s_min, 255, config_file);
-    gmmreg::GetConfigString(section_correspondence,
-        "max_threshold", NULL, s_max, 255, config_file);
-    gmmreg::GetConfigString(section_correspondence,
-        "matched_pairs", NULL, s_pairs, 255, config_file);
-    std::ofstream pairs_out(s_pairs, std::ios_base::out);
+    const std::string pairs_file = gmmreg::GetConfigString(
+        correspondence_section, "matched_pairs", "", config_file);
+    std::ofstream pairs_out(pairs_file, std::ios_base::out);
     double min_threshold, max_threshold, interval;
-    min_threshold = atof(s_min);
-    max_threshold = atof(s_max);
+    min_threshold = gmmreg::GetConfigDouble(correspondence_section,
+                                            "min_threshold", 0, config_file);
+    max_threshold = gmmreg::GetConfigDouble(correspondence_section,
+                                            "max_threshold", 0, config_file);
     if (num == 1) {
       interval = 0.0f;
     } else {
@@ -234,7 +231,7 @@ void RegistrationBase::SaveTransformed(const char* filename,
             << filename << std::endl;
 }
 
-void RegistrationBase::PrepareCommonOptions(const char* config_file) {
+void RegistrationBase::PrepareCommonOptions(const std::string& config_file) {
   normalize_ = gmmreg::GetConfigInt(section_, "normalize", 1, config_file);
   if (normalize_) {
     NormalizeModelAndScene();
@@ -253,15 +250,15 @@ void RegistrationBase::NormalizeModelAndScene() {
   }
 }
 
-void RegistrationBase::SaveJsonOutput(const char* config_file,
+void RegistrationBase::SaveJsonOutput(const std::string& config_file,
                           const vnl_vector<double>& params) {
   const std::string json_file =
-      gmmreg::GetConfigString(common_section_, "output_json", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "output_json", "", config_file);
   SaveOutputToJson(json_file.c_str(), params, transformed_model_,
                    elapsed_time_in_ms_, initialization_time_in_ms_);
 }
 
-void RegistrationBase::MultiScaleOptions(const char* config_file) {
+void RegistrationBase::MultiScaleOptions(const std::string& config_file) {
   level_ = gmmreg::GetConfigInt(section_, "level", 1, config_file);
   single_precision_ =
       gmmreg::GetConfigInt(section_, "single_precision", 0, config_file);
@@ -272,17 +269,16 @@ void RegistrationBase::MultiScaleOptions(const char* config_file) {
               << "using the CPU." << std::endl;
     gpu_ = 0;
   }
-  char s_scale[256] = {0}, s_func_evals[256] = {0};
-  char delims[] = " -,;";
-  gmmreg::GetConfigString(section_, "sigma", NULL, s_scale, 255, config_file);
-  utils::ParseTokens(s_scale, delims, scales_);
+  utils::ParseTokens(
+      gmmreg::GetConfigString(section_, "sigma", "", config_file),
+      utils::kListDelimiters, &scales_);
   if (scales_.size() < level_) {
     std::cerr << " Need more 'sigma' parameters. " << std::endl;
     exit(1);
   }
-  gmmreg::GetConfigString(section_, "max_function_evals", NULL,
-      s_func_evals, 255, config_file);
-  utils::ParseTokens(s_func_evals, delims, max_func_evals_);
+  utils::ParseTokens(
+      gmmreg::GetConfigString(section_, "max_function_evals", "", config_file),
+      utils::kListDelimiters, &max_func_evals_);
   if (max_func_evals_.size() < level_) {
     std::cerr << " Need more 'max_func_evals' parameters. " << std::endl;
     exit(1);

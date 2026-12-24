@@ -10,10 +10,10 @@
 
 namespace gmmreg {
 
-int EmRegistration::PrepareInput(const char* config_file) {
+int EmRegistration::PrepareInput(const std::string& config_file) {
   if (RegistrationBase::PrepareInput(config_file) < 0) return -1;
   const std::string ctrl_pts_file =
-      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", "", config_file);
   if (SetCtrlPts(ctrl_pts_file.c_str()) < 0) {
     //todo: compute the ctrl pts on the fly
     return -1;
@@ -157,9 +157,9 @@ void EmRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int EmRegistration::SetInitParams(const char* config_file) {
+int EmRegistration::SetInitParams(const std::string& config_file) {
   const std::string init_params_file =
-      gmmreg::GetConfigString(common_section_, "init_params", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "init_params", "", config_file);
   if (init_params_file.empty()) {
     assert(n_ > 0);
     assert(d_ > 0);
@@ -184,35 +184,25 @@ double EmRegistration::BendingEnergy() {
   return vnl_trace(param_all_.transpose() * kernel_ * param_all_);
 }
 
-void EmRegistration::SaveResults(const char* config_file,
+void EmRegistration::SaveResults(const std::string& config_file,
     const vnl_vector<double>& params) {
   const std::string transformed_file =
-      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
   SaveTransformed(transformed_file.c_str(), params, config_file);
 
   const std::string final_params_file =
-      gmmreg::GetConfigString(common_section_, "final_params", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "final_params", "", config_file);
   SaveMatrixToAsciiFile(final_params_file.c_str(), param_all_);
 }
 
-void EmRegistration::PrepareOwnOptions(const char* config_file) {
-  char s_em_tol[60] = {0}, s_anneal[60] = {0}, s_beta[60] = {0};
-  char s_lambda[60] = {0}, s_outliers[60] = {0}, s_sigma[60] = {0};
-  char s_tol[60] = {0}, s_viz[60] = {0};
-  gmmreg::GetConfigString(section_, "emtol", "1e-3", s_em_tol, 60, config_file);
-  em_tol_ = atof(s_em_tol);
-  gmmreg::GetConfigString(section_, "anneal", "0.97", s_anneal, 60, config_file);
-  anneal_ = atof(s_anneal);
-  gmmreg::GetConfigString(section_, "beta", "1", s_beta, 60, config_file);
-  beta_ = atof(s_beta);
-  gmmreg::GetConfigString(section_, "lambda", "1", s_lambda, 60, config_file);
-  lambda_ = atof(s_lambda);
-  gmmreg::GetConfigString(section_, "outliers", "0", s_outliers, 60, config_file);
-  outliers_ = atoi(s_outliers);
-  gmmreg::GetConfigString(section_, "sigma", "1", s_sigma, 60, config_file);
-  sigma_ = atof(s_sigma);
-  gmmreg::GetConfigString(section_, "tol", "1e-5", s_tol, 60, config_file);
-  tol_ = atof(s_tol);
+void EmRegistration::PrepareOwnOptions(const std::string& config_file) {
+  em_tol_ = gmmreg::GetConfigDouble(section_, "emtol", 1e-3, config_file);
+  anneal_ = gmmreg::GetConfigDouble(section_, "anneal", 0.97, config_file);
+  beta_ = gmmreg::GetConfigDouble(section_, "beta", 1, config_file);
+  lambda_ = gmmreg::GetConfigDouble(section_, "lambda", 1, config_file);
+  outliers_ = gmmreg::GetConfigInt(section_, "outliers", 0, config_file);
+  sigma_ = gmmreg::GetConfigDouble(section_, "sigma", 1, config_file);
+  tol_ = gmmreg::GetConfigDouble(section_, "tol", 1e-5, config_file);
   max_iter_ = gmmreg::GetConfigInt(section_, "max_iter", 150, config_file);
   max_em_iter_ = gmmreg::GetConfigInt(section_, "max_em_iter", 150, config_file);
 }

@@ -15,10 +15,10 @@
 
 namespace gmmreg {
 
-int TpsRegistration::PrepareInput(const char* config_file) {
+int TpsRegistration::PrepareInput(const std::string& config_file) {
   if (RegistrationBase::PrepareInput(config_file) < 0) return -1;
   const std::string ctrl_pts_file =
-      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", "", config_file);
   if (SetCtrlPts(ctrl_pts_file.c_str()) < 0) {
     // TODO: compute the ctrl pts on the fly
     return -1;
@@ -65,12 +65,12 @@ void TpsRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int TpsRegistration::SetInitParams(const char* config_file) {
+int TpsRegistration::SetInitParams(const std::string& config_file) {
   const std::string init_affine_file =
-      gmmreg::GetConfigString(common_section_, "init_affine", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "init_affine", "", config_file);
   SetInitAffine(init_affine_file.c_str());
   const std::string init_tps_file =
-      gmmreg::GetConfigString(common_section_, "init_tps", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "init_tps", "", config_file);
   SetInitTps(init_tps_file.c_str());
   param_all_.set_size(n_, d_);
   param_all_.update(param_affine_);
@@ -195,16 +195,16 @@ void TpsRegistration::ComputeGradient(const double lambda,
 #endif
 }
 
-void TpsRegistration::SaveResults(const char* config_file,
+void TpsRegistration::SaveResults(const std::string& config_file,
     const vnl_vector<double>& params) {
   SaveElapsedTime(config_file);
 
   const std::string final_affine_file =
-      gmmreg::GetConfigString(common_section_, "final_affine", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "final_affine", "", config_file);
   const std::string final_tps_file =
-      gmmreg::GetConfigString(common_section_, "final_tps", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "final_tps", "", config_file);
   const std::string transformed_file =
-      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, config_file);
+      gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
 
   SaveTransformed(transformed_file.c_str(), params, config_file);
   SaveMatrixToAsciiFile(final_affine_file.c_str(), param_affine_);
@@ -212,20 +212,18 @@ void TpsRegistration::SaveResults(const char* config_file,
 }
 
 
-void TpsRegistration::PrepareOwnOptions(const char* config_file) {
+void TpsRegistration::PrepareOwnOptions(const std::string& config_file) {
   MultiScaleOptions(config_file);
-  char delims[] = " -,;";
-  char s_lambda[256] = {0};
-  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, config_file);
-  utils::ParseTokens(s_lambda, delims, lambdas_);
+  utils::ParseTokens(
+      gmmreg::GetConfigString(section_, "lambda", "", config_file),
+      utils::kListDelimiters, &lambdas_);
   if (lambdas_.size() < level_) {
     std::cerr<< " Need more 'lambda' parameters. " << std::endl;
     exit(1);
   }
-  char s_affine[256] = {0};
-  gmmreg::GetConfigString(section_, "fix_affine", NULL,
-      s_affine, 255, config_file);
-  utils::ParseTokens(s_affine, delims, fix_affine_levels_);
+  utils::ParseTokens(
+      gmmreg::GetConfigString(section_, "fix_affine", "", config_file),
+      utils::kListDelimiters, &fix_affine_levels_);
   if (fix_affine_levels_.size() < level_) {
     std::cerr<< " Need more 'fixed_affine' parameters. " << std::endl;
     exit(1);

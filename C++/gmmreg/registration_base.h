@@ -45,12 +45,11 @@ struct RegistrationInput {
 class RegistrationBase {
  public:
   RegistrationBase() {
-    strcpy(common_section_, "FILES");
   }
 
   // Reads the config, registers, and saves the results. Returns -1, without
   // registering, if the inputs named in the config cannot be read.
-  int Run(const char* config_file);
+  int Run(const std::string& config_file);
 
   // Set model and scene directly (bypasses file I/O; useful for testing).
   // Returns 0 on success, -1 if model and scene have different column counts.
@@ -101,7 +100,8 @@ class RegistrationBase {
   vnl_matrix<double> kernel_;
   int normalize_;
   vnl_vector<double> model_centroid_, scene_centroid_;
-  char section_[80], common_section_[80];
+  std::string section_;
+  std::string common_section_ = "FILES";
 
   unsigned int level_;
   // Nonzero: the hash grid may sum in single precision at every level but
@@ -115,13 +115,13 @@ class RegistrationBase {
   std::vector<int> max_func_evals_;
 
   // Load input data from files
-  virtual int PrepareInput(const char* input_config);
+  virtual int PrepareInput(const std::string& config_file);
   int SetCtrlPts(const char* filename);
   void SaveTransformed(const char* filename,
-      const vnl_vector<double>&, const char* config_file);
-  void MultiScaleOptions(const char* config_file);
+      const vnl_vector<double>&, const std::string& config_file);
+  void MultiScaleOptions(const std::string& config_file);
   void DenormalizeAll();
-  int Initialize(const char* config_file);
+  int Initialize(const std::string& config_file);
 
   // Normalizes model_ and scene_ in place (each centered on its own
   // centroid). Uses one shared scale (the scene's) when
@@ -136,7 +136,7 @@ class RegistrationBase {
   double model_scale() const { return model_scale_; }
   double scene_scale() const { return scene_scale_; }
 
-  void SaveElapsedTime(const char* config_file);
+  void SaveElapsedTime(const std::string& config_file);
 
   friend class RigidCostFunction;
   friend class TpsCostFunction;
@@ -147,13 +147,13 @@ class RegistrationBase {
   double elapsed_time_in_ms_;
   double initialization_time_in_ms_;
 
-  void PrepareCommonOptions(const char* config_file);
-  void SaveJsonOutput(const char* config_file, const vnl_vector<double>& params);
+  void PrepareCommonOptions(const std::string& config_file);
+  void SaveJsonOutput(const std::string& config_file, const vnl_vector<double>& params);
 
-  virtual void PrepareOwnOptions(const char* config_file) = 0;
+  virtual void PrepareOwnOptions(const std::string& config_file) = 0;
   virtual void PrepareBasisKernel() = 0;
-  virtual int SetInitParams(const char* filename) = 0;
-  virtual void SaveResults(const char* filename,
+  virtual int SetInitParams(const std::string& config_file) = 0;
+  virtual void SaveResults(const std::string& config_file,
       const vnl_vector<double>&) = 0;
   virtual void StartRegistration(vnl_vector<double>& params) = 0;
 

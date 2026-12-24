@@ -9,7 +9,7 @@ namespace gmmreg {
 class RigidRegistration: public RegistrationBase {
  public:
   RigidRegistration() {
-    strcpy(this->section_, "GMMREG_OPT");
+    section_ = "GMMREG_OPT";
     func_ = new RigidCostFunction;
   }
   ~RigidRegistration() {
@@ -39,8 +39,8 @@ class RigidRegistration: public RegistrationBase {
   void ApplyInitParams(const RegistrationInput&) override;
   int SetInitRigid(const char*);
   void SetParam(vnl_vector<double>&);
-  int SetInitParams(const char*) override;
-  void SaveResults(const char*, const vnl_vector<double>&) override;
+  int SetInitParams(const std::string& config_file) override;
+  void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
   void PrepareBasisKernel() override {};
   void PrepareParamGradient(bool) {};
   void PerformTransform(const vnl_vector<double>&) override;
@@ -49,7 +49,7 @@ class RigidRegistration: public RegistrationBase {
   };
   void ComputeGradient(double lambda, const vnl_matrix<double>& gradient,
       vnl_matrix<double>& grad_all) override {};
-  void PrepareOwnOptions(const char*) override;
+  void PrepareOwnOptions(const std::string& config_file) override;
 };
 
 }  // namespace gmmreg

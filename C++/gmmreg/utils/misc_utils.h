@@ -1,21 +1,27 @@
 #ifndef GMMREG_UTILS_MISC_UTILS_H_
 #define GMMREG_UTILS_MISC_UTILS_H_
 
+#include <string>
 #include <vector>
 
 namespace gmmreg {
 namespace utils {
 
-// Convert a C string to upper or lower case in place; return it.
-char* ToUpperInPlace(char* string);
-char* ToLowerInPlace(char* string);
+// The separators of the numbers in a list value such as "sigma = .3 .2 .1".
+// '-' is one of them, so list values cannot hold negative numbers or
+// exponents like 1e-3.
+inline constexpr char kListDelimiters[] = " -,;";
 
-void ParseTokens(char* str, const char delims[],
-                  std::vector<float>& tokens);
-void ParseTokens(char* str, const char delims[],
-                  std::vector<int>& tokens);
+// Returns `s` in lower case (ASCII).
+std::string ToLower(std::string s);
 
-int GetConfigFullPath(const char* input_config,char* config_file);
+// Appends the numbers in `str` to `tokens`. Tokens are separated by any of
+// the characters in `delims`; empty tokens are skipped, and each token is
+// read as by atof() / atoi() (0 if it does not start with a number).
+void ParseTokens(const std::string& str, const char* delims,
+                 std::vector<float>* tokens);
+void ParseTokens(const std::string& str, const char* delims,
+                 std::vector<int>* tokens);
 
 }  // namespace utils
 }  // namespace gmmreg

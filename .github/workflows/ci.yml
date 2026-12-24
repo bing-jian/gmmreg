@@ -23,3 +23,23 @@ jobs:
               cmake --build build --parallel \$(nproc) &&
               ctest --test-dir build --output-on-failure"
 
+
+  format:
+    name: Check formatting
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The tree is formatted with clang-format 18 (C++/.clang-format), the
+      # version in Ubuntu 24.04 and in the builder image. Other versions can
+      # format a few constructs differently.
+      - name: clang-format
+        working-directory: C++
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-format-18
+          clang-format-18 --version
+          find gmmreg apps bench golden tests \
+            \( -name '*.h' -o -name '*.cc' -o -name '*.cpp' -o -name '*.cu' \) -print0 |
+            xargs -0 clang-format-18 --dry-run -Werror --style=file

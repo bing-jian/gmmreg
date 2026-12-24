@@ -15,39 +15,45 @@
 
 namespace gmmreg {
 
-typedef std::chrono::high_resolution_clock::time_point TimeVar;
+namespace {
 
-#define duration(a) \
-  std::chrono::duration_cast<std::chrono::microseconds>(a).count()
-#define time_now() std::chrono::high_resolution_clock::now()
+using Clock = std::chrono::steady_clock;
+
+// Milliseconds since `start`.
+double MillisecondsSince(Clock::time_point start) {
+  return std::chrono::duration<double, std::milli>(Clock::now() - start)
+      .count();
+}
+
+}  // namespace
 
 
-int RegistrationBase::Run(const char* f_config) {
-  if (Initialize(f_config) < 0) {
-    std::cerr << "Error: cannot read the inputs named in " << f_config << std::endl;
+int RegistrationBase::Run(const char* config_file) {
+  if (Initialize(config_file) < 0) {
+    std::cerr << "Error: cannot read the inputs named in " << config_file << std::endl;
     return -1;
   }
   vnl_vector<double> params;
-  TimeVar t1 = time_now();
+  const Clock::time_point start = Clock::now();
   StartRegistration(params);
-  elapsed_time_in_ms_ = duration(time_now() - t1) / 1000.0;
+  elapsed_time_in_ms_ = MillisecondsSince(start);
   std::cout << "Registration took " << elapsed_time_in_ms_ << " milliseconds."
       << std::endl;
-  SaveResults(f_config, params);
-  SaveJsonOutput(f_config, params);
+  SaveResults(config_file, params);
+  SaveJsonOutput(config_file, params);
   return 0;
 }
 
-int RegistrationBase::Initialize(const char* f_config) {
-  if (PrepareInput(f_config) < 0) {
+int RegistrationBase::Initialize(const char* config_file) {
+  if (PrepareInput(config_file) < 0) {
     return -1;
   }
-  SetInitParams(f_config);
-  PrepareCommonOptions(f_config);
-  PrepareOwnOptions(f_config);
-  TimeVar t1 = time_now();
+  SetInitParams(config_file);
+  PrepareCommonOptions(config_file);
+  PrepareOwnOptions(config_file);
+  const Clock::time_point start = Clock::now();
   PrepareBasisKernel();
-  initialization_time_in_ms_ = duration(time_now() - t1) / 1000.0;
+  initialization_time_in_ms_ = MillisecondsSince(start);
   std::cout << "Init took " << initialization_time_in_ms_ << " milliseconds."
       << std::endl;
   return 0;
@@ -66,10 +72,8 @@ int RegistrationBase::SetModelAndScene(const vnl_matrix<double>& model,
 }
 
 void RegistrationBase::BuildTrees() {
-#ifdef USE_KDTREE
   scene_tree_.reset(new NanoflannTree<double>(scene_));
   scene_tree_->tree.buildIndex();
-#endif
 }
 
 int RegistrationBase::Prepare(const RegistrationInput& input) {
@@ -77,8 +81,8 @@ int RegistrationBase::Prepare(const RegistrationInput& input) {
       input.scales.size() != input.max_func_evals.size()) return -1;
   if (SetModelAndScene(input.model, input.scene) < 0) return -1;
 
-  b_normalize_ = input.normalize ? 1 : 0;
-  if (b_normalize_) {
+  normalize_ = input.normalize ? 1 : 0;
+  if (normalize_) {
     NormalizeModelAndScene();
   }
   BuildTrees();
@@ -86,17 +90,17 @@ int RegistrationBase::Prepare(const RegistrationInput& input) {
   if (input.ctrl_pts.rows() > 0) {
     ctrl_pts_ = input.ctrl_pts;
     n_ = ctrl_pts_.rows();
-    if (b_normalize_) {
+    if (normalize_) {
       Normalize(ctrl_pts_, model_centroid_, model_scale_);
     }
   } else if (NeedsCtrlPts()) {
-    // Default: model as ctrl_pts (already normalized above if b_normalize_).
+    // Default: model as ctrl_pts (already normalized above if normalize_).
     SetCtrlPts("");
   }
 
   level_ = static_cast<unsigned int>(input.scales.size());
-  v_scale_.assign(input.scales.begin(), input.scales.end());
-  v_func_evals_.assign(input.max_func_evals.begin(), input.max_func_evals.end());
+  scales_.assign(input.scales.begin(), input.scales.end());
+  max_func_evals_.assign(input.max_func_evals.begin(), input.max_func_evals.end());
 
   PrepareBasisKernel();
   return 0;
@@ -105,7 +109,7 @@ int RegistrationBase::Prepare(const RegistrationInput& input) {
 int RegistrationBase::RunRegistration() {
   vnl_vector<double> params;
   StartRegistration(params);
-  if (b_normalize_) {
+  if (normalize_) {
     DenormalizeAll();
   }
   return 0;
@@ -121,18 +125,18 @@ int RegistrationBase::RunWithData(const RegistrationInput& input) {
   return RunRegistration();
 }
 
-int RegistrationBase::PrepareInput(const char* f_config) {
-  const std::string f_model =
-      gmmreg::GetConfigString(common_section_, "model", nullptr, f_config);
+int RegistrationBase::PrepareInput(const char* config_file) {
+  const std::string model_file =
+      gmmreg::GetConfigString(common_section_, "model", nullptr, config_file);
   vnl_matrix<double> model;
-  if (LoadMatrixFromTxt(f_model.c_str(), model) < 0) {
+  if (LoadMatrixFromTxt(model_file.c_str(), model) < 0) {
     return -1;
   }
 
-  const std::string f_scene =
-      gmmreg::GetConfigString(common_section_, "scene", nullptr, f_config);
+  const std::string scene_file =
+      gmmreg::GetConfigString(common_section_, "scene", nullptr, config_file);
   vnl_matrix<double> scene;
-  if (LoadMatrixFromTxt(f_scene.c_str(), scene) < 0) {
+  if (LoadMatrixFromTxt(scene_file.c_str(), scene) < 0) {
     return -1;
   }
 
@@ -157,25 +161,25 @@ int RegistrationBase::SetCtrlPts(const char* filename) {
 }
 
 void RegistrationBase::DenormalizeAll() {
-  if (b_normalize_) {
+  if (normalize_) {
     Denormalize(transformed_model_, scene_centroid_, scene_scale_);
     Denormalize(model_, scene_centroid_, scene_scale_);
     Denormalize(scene_, scene_centroid_, scene_scale_);
   }
 }
 
-void RegistrationBase::SaveElapsedTime(const char* f_config) {
+void RegistrationBase::SaveElapsedTime(const char* config_file) {
   vnl_vector<double> elapsed_time;
   elapsed_time.set_size(1);
   elapsed_time[0] = elapsed_time_in_ms_;
-  const std::string f_elapsed_time =
-      gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", nullptr, f_config);
+  const std::string elapsed_time_file =
+      gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", nullptr, config_file);
 
-  SaveVectorToAsciiFile(f_elapsed_time.c_str(), elapsed_time);
+  SaveVectorToAsciiFile(elapsed_time_file.c_str(), elapsed_time);
 }
 
 void RegistrationBase::SaveTransformed(const char* filename,
-    const vnl_vector<double>& params, const char* f_config) {
+    const vnl_vector<double>& params, const char* config_file) {
   std::ofstream outfile(filename, std::ios_base::out);
   PerformTransform(params);
   DenormalizeAll();
@@ -183,16 +187,16 @@ void RegistrationBase::SaveTransformed(const char* filename,
 
   char section_correspondence[256] = "CORRESPONDENCE";
   int num = gmmreg::GetConfigInt(section_correspondence,
-                                 "num_of_thresholds", 0, f_config);
+                                 "num_of_thresholds", 0, config_file);
   if (num > 0) {
     char s_min[256], s_max[256], s_pairs[256];
     gmmreg::GetConfigString(section_correspondence,
-        "min_threshold", NULL, s_min, 255, f_config);
+        "min_threshold", NULL, s_min, 255, config_file);
     gmmreg::GetConfigString(section_correspondence,
-        "max_threshold", NULL, s_max, 255, f_config);
+        "max_threshold", NULL, s_max, 255, config_file);
     gmmreg::GetConfigString(section_correspondence,
-        "matched_pairs", NULL, s_pairs, 255, f_config);
-    std::ofstream f_pair(s_pairs, std::ios_base::out);
+        "matched_pairs", NULL, s_pairs, 255, config_file);
+    std::ofstream pairs_out(s_pairs, std::ios_base::out);
     double min_threshold, max_threshold, interval;
     min_threshold = atof(s_min);
     max_threshold = atof(s_max);
@@ -211,28 +215,28 @@ void RegistrationBase::SaveTransformed(const char* filename,
       //                                threshold, working_M, working_S);
       FindNearestPairs<double>(dist, pairs, threshold * threshold);
       //printf("%f : %d\n",threshold, n_match);
-      f_pair << "distance threshold : " << threshold << std::endl;
-      f_pair << "# of matched point pairs : " << pairs.cols() << std::endl;
+      pairs_out << "distance threshold : " << threshold << std::endl;
+      pairs_out << "# of matched point pairs : " << pairs.cols() << std::endl;
       int j;
       for (j = 0; j < pairs.cols(); ++j) {
-        f_pair.width(6);
-        f_pair << std::left << pairs(0, j);
+        pairs_out.width(6);
+        pairs_out << std::left << pairs(0, j);
       }
-      f_pair << std::endl;
+      pairs_out << std::endl;
       for (j = 0; j < pairs.cols(); ++j) {
-        f_pair.width(6);
-        f_pair << std::left << pairs(1, j);
+        pairs_out.width(6);
+        pairs_out << std::left << pairs(1, j);
       }
-      f_pair << std::endl;
+      pairs_out << std::endl;
     }
   }
   std::cout << "Please find the transformed model set in "
             << filename << std::endl;
 }
 
-void RegistrationBase::PrepareCommonOptions(const char* f_config) {
-  b_normalize_ = gmmreg::GetConfigInt(section_, "normalize", 1, f_config);
-  if (b_normalize_) {
+void RegistrationBase::PrepareCommonOptions(const char* config_file) {
+  normalize_ = gmmreg::GetConfigInt(section_, "normalize", 1, config_file);
+  if (normalize_) {
     NormalizeModelAndScene();
     Normalize(ctrl_pts_, model_centroid_, model_scale_);
   }
@@ -249,19 +253,19 @@ void RegistrationBase::NormalizeModelAndScene() {
   }
 }
 
-void RegistrationBase::SaveJsonOutput(const char* f_config,
+void RegistrationBase::SaveJsonOutput(const char* config_file,
                           const vnl_vector<double>& params) {
-  const std::string f_json =
-      gmmreg::GetConfigString(common_section_, "output_json", nullptr, f_config);
-  SaveOutputToJson(f_json.c_str(), params, transformed_model_,
+  const std::string json_file =
+      gmmreg::GetConfigString(common_section_, "output_json", nullptr, config_file);
+  SaveOutputToJson(json_file.c_str(), params, transformed_model_,
                    elapsed_time_in_ms_, initialization_time_in_ms_);
 }
 
-void RegistrationBase::MultiScaleOptions(const char* f_config) {
-  level_ = gmmreg::GetConfigInt(section_, "level", 1, f_config);
+void RegistrationBase::MultiScaleOptions(const char* config_file) {
+  level_ = gmmreg::GetConfigInt(section_, "level", 1, config_file);
   single_precision_ =
-      gmmreg::GetConfigInt(section_, "single_precision", 0, f_config);
-  gpu_ = gmmreg::GetConfigInt(section_, "gpu", 0, f_config);
+      gmmreg::GetConfigInt(section_, "single_precision", 0, config_file);
+  gpu_ = gmmreg::GetConfigInt(section_, "gpu", 0, config_file);
   if (gpu_ && !gmmreg::CudaGaussTransformAvailable()) {
     std::cerr << "gpu = " << gpu_ << " ignored: "
               << "this build has no CUDA path or no CUDA device is present; "
@@ -270,16 +274,16 @@ void RegistrationBase::MultiScaleOptions(const char* f_config) {
   }
   char s_scale[256] = {0}, s_func_evals[256] = {0};
   char delims[] = " -,;";
-  gmmreg::GetConfigString(section_, "sigma", NULL, s_scale, 255, f_config);
-  utils::parse_tokens(s_scale, delims, v_scale_);
-  if (v_scale_.size() < level_) {
+  gmmreg::GetConfigString(section_, "sigma", NULL, s_scale, 255, config_file);
+  utils::ParseTokens(s_scale, delims, scales_);
+  if (scales_.size() < level_) {
     std::cerr << " Need more 'sigma' parameters. " << std::endl;
     exit(1);
   }
   gmmreg::GetConfigString(section_, "max_function_evals", NULL,
-      s_func_evals, 255, f_config);
-  utils::parse_tokens(s_func_evals, delims, v_func_evals_);
-  if (v_func_evals_.size() < level_) {
+      s_func_evals, 255, config_file);
+  utils::ParseTokens(s_func_evals, delims, max_func_evals_);
+  if (max_func_evals_.size() < level_) {
     std::cerr << " Need more 'max_func_evals' parameters. " << std::endl;
     exit(1);
   }

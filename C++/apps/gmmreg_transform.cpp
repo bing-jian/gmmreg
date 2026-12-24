@@ -15,52 +15,52 @@
 
 namespace gmmreg {
 
-int ThinPlateSplineTransform(const char* f_config) {
+int ThinPlateSplineTransform(const char* config_file) {
   vnl_matrix<double> model, scene, ctrl_pts, source, transformed_source;
   char section[80], common_section[80] = "FILES";
 
-  const std::string f_model =
-      gmmreg::GetConfigString(common_section, "model", nullptr, f_config);
-  if (LoadMatrixFromTxt(f_model.c_str(), model) < 0) {
+  const std::string model_file =
+      gmmreg::GetConfigString(common_section, "model", nullptr, config_file);
+  if (LoadMatrixFromTxt(model_file.c_str(), model) < 0) {
     return -1;
   }
   int d = model.cols();
 
-  const std::string f_scene =
-      gmmreg::GetConfigString(common_section, "scene", nullptr, f_config);
-  if (LoadMatrixFromTxt(f_scene.c_str(), scene) < 0) {
+  const std::string scene_file =
+      gmmreg::GetConfigString(common_section, "scene", nullptr, config_file);
+  if (LoadMatrixFromTxt(scene_file.c_str(), scene) < 0) {
     return -1;
   }
   // assert(scene.cols() == d);
 
-  const std::string f_ctrl_pts =
-      gmmreg::GetConfigString(common_section, "ctrl_pts", nullptr, f_config);
-  if (LoadMatrixFromTxt(f_ctrl_pts.c_str(), ctrl_pts) < 0) {
+  const std::string ctrl_pts_file =
+      gmmreg::GetConfigString(common_section, "ctrl_pts", nullptr, config_file);
+  if (LoadMatrixFromTxt(ctrl_pts_file.c_str(), ctrl_pts) < 0) {
     return -1;
   }
   // assert(ctrl_pts.cols() == d);
   int n = ctrl_pts.rows();
 
-  const std::string f_source =
-      gmmreg::GetConfigString(common_section, "source", nullptr, f_config);
-  if (LoadMatrixFromTxt(f_source.c_str(), source) < 0) {
+  const std::string source_file =
+      gmmreg::GetConfigString(common_section, "source", nullptr, config_file);
+  if (LoadMatrixFromTxt(source_file.c_str(), source) < 0) {
     return -1;
   }
   // assert(source.cols() == d);
   int m = source.rows();
 
   vnl_matrix<double> affine, tps;
-  const std::string f_init_affine =
-      gmmreg::GetConfigString(common_section, "init_affine", nullptr, f_config);
-  if (LoadMatrixFromTxt(f_init_affine.c_str(), affine) < 0) {
+  const std::string init_affine_file =
+      gmmreg::GetConfigString(common_section, "init_affine", nullptr, config_file);
+  if (LoadMatrixFromTxt(init_affine_file.c_str(), affine) < 0) {
     return -1;
   }
   // assert(affine.cols() == d);
   // assert(affine.rows() == d+1);
 
-  const std::string f_init_tps =
-      gmmreg::GetConfigString(common_section, "init_tps", nullptr, f_config);
-  if (LoadMatrixFromTxt(f_init_tps.c_str(), tps) < 0) {
+  const std::string init_tps_file =
+      gmmreg::GetConfigString(common_section, "init_tps", nullptr, config_file);
+  if (LoadMatrixFromTxt(init_tps_file.c_str(), tps) < 0) {
     return -1;
   }
   // assert(tps.cols() == d);
@@ -72,7 +72,7 @@ int ThinPlateSplineTransform(const char* f_config) {
   param_all.update(tps, d + 1);
 
   // TODO: check if dimensions are consistent.
-  bool b_normalize = gmmreg::GetConfigInt("GMMREG_OPT", "normalize", 1, f_config);
+  bool b_normalize = gmmreg::GetConfigInt("GMMREG_OPT", "normalize", 1, config_file);
 
   double model_scale, scene_scale, ctrl_scale;
   vnl_vector<double> ctrl_centroid, model_centroid, scene_centroid;
@@ -109,9 +109,9 @@ int ThinPlateSplineTransform(const char* f_config) {
   if (b_normalize) {
     Denormalize(transformed_source, scene_centroid, scene_scale);
   }
-  const std::string f_transformed_source =
-      gmmreg::GetConfigString(common_section, "transformed_source", nullptr, f_config);
-  std::ofstream outfile(f_transformed_source.c_str(), std::ios_base::out);
+  const std::string transformed_source_file =
+      gmmreg::GetConfigString(common_section, "transformed_source", nullptr, config_file);
+  std::ofstream outfile(transformed_source_file.c_str(), std::ios_base::out);
 
   transformed_source.print(outfile);
   return 0;

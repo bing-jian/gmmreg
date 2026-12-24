@@ -100,9 +100,9 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
     func_->SetSinglePrecision(this->single_precision_ != 0 &&
                              k + 1 < this->level_);
     func_->SetGpu(this->gpu_ != 0 && k + 1 < this->level_);
-    func_->SetScale(this->v_scale_[k]);
+    func_->SetScale(this->scales_[k]);
     SetParam(params);
-    minimizer.set_max_function_evals(this->v_func_evals_[k]);
+    minimizer.set_max_function_evals(this->max_func_evals_[k]);
     minimizer.set_f_tolerance(1e-7);
     minimizer.set_x_tolerance(1e-5);
     // For more options, see
@@ -121,7 +121,7 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
 
 void RigidRegistration::GetTransformMatrix(vnl_matrix<double>* matrix) const {
   ConvertRigidParamToMatrix(param_rigid_, d_, matrix);
-  if (!b_normalize_) return;
+  if (!normalize_) return;
   // The optimizer solved  (y - c_s)/s = R (x - c_m)/s + t_n  with one shared
   // scale s (see SharedScaleNormalization), so in original coordinates
   //   y = R x + (c_s + s t_n - R c_m).
@@ -141,10 +141,10 @@ void RigidRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int RigidRegistration::SetInitParams(const char* f_config) {
-  const std::string f_init_rigid =
-      gmmreg::GetConfigString(this->section_, "init_rigid", nullptr, f_config);
-  SetInitRigid(f_init_rigid.c_str());
+int RigidRegistration::SetInitParams(const char* config_file) {
+  const std::string init_rigid_file =
+      gmmreg::GetConfigString(this->section_, "init_rigid", nullptr, config_file);
+  SetInitRigid(init_rigid_file.c_str());
   return 0;
 }
 
@@ -184,30 +184,30 @@ void RigidRegistration::PerformTransform(const vnl_vector<double>& x) {
   this->param_rigid_ = x;
 }
 
-void RigidRegistration::SaveResults(const char* f_config,
+void RigidRegistration::SaveResults(const char* config_file,
                                     const vnl_vector<double>& params) {
-  SaveElapsedTime(f_config);
+  SaveElapsedTime(config_file);
 
-  const std::string f_transformed =
+  const std::string transformed_file =
       gmmreg::GetConfigString(this->common_section_, "transformed_model", nullptr,
-                              f_config);
-  this->SaveTransformed(f_transformed.c_str(), params, f_config);
+                              config_file);
+  this->SaveTransformed(transformed_file.c_str(), params, config_file);
 
-  const std::string f_final_rigid =
+  const std::string final_rigid_file =
       gmmreg::GetConfigString(this->common_section_, "final_rigid", nullptr,
-                              f_config);
-  SaveVectorToAsciiFile(f_final_rigid.c_str(), this->param_rigid_);
+                              config_file);
+  SaveVectorToAsciiFile(final_rigid_file.c_str(), this->param_rigid_);
 
   vnl_matrix<double> matrix;
   GetTransformMatrix(&matrix);
-  const std::string f_final_matrix =
+  const std::string final_matrix_file =
       gmmreg::GetConfigString(this->common_section_, "final_rigid_matrix", nullptr,
-                              f_config);
-  SaveMatrixToAsciiFile(f_final_matrix.c_str(), matrix);
+                              config_file);
+  SaveMatrixToAsciiFile(final_matrix_file.c_str(), matrix);
 }
 
-void RigidRegistration::PrepareOwnOptions(const char* f_config) {
-  this->MultiScaleOptions(f_config);
+void RigidRegistration::PrepareOwnOptions(const char* config_file) {
+  this->MultiScaleOptions(config_file);
 }
 
 }  // namespace gmmreg

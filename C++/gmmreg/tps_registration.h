@@ -41,8 +41,8 @@ class TpsRegistration: public RegistrationBase {
   // matrix chain multiplication.
   vnl_matrix<double> K_, U_, PP_, PP_transpose_, U_transpose_;
 
-  std::vector<float> v_lambda_;
-  std::vector<int> v_affine_;
+  std::vector<float> lambdas_;
+  std::vector<int> fix_affine_levels_;
 
   void StartRegistration(vnl_vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
@@ -51,7 +51,7 @@ class TpsRegistration: public RegistrationBase {
   void SetParam(vnl_vector<double>& x0);
   void SetAffineAndTps(const vnl_vector<double>&);
   int SetInitParams(const char* filename) override;
-  void SaveResults(const char* f_config, const vnl_vector<double>&) override;
+  void SaveResults(const char* config_file, const vnl_vector<double>&) override;
 
   int PrepareInput(const char* input_config) override;
   void PrepareBasisKernel() override;
@@ -60,7 +60,7 @@ class TpsRegistration: public RegistrationBase {
   double BendingEnergy() override;
   void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
       vnl_matrix<double>& grad_all) override;
-  void PrepareOwnOptions(const char* f_config) override;
+  void PrepareOwnOptions(const char* config_file) override;
 };
 
 class TpsL2Registration: public TpsRegistration {

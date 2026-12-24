@@ -25,7 +25,7 @@ namespace {
 
 using gmmreg::golden::Case;
 
-const char* kDataDir = ".";  // tests run in C++/testdata
+constexpr char kDataDir[] = ".";  // tests run in C++/testdata
 
 struct Limits {
   double max_rms;          // % of scale

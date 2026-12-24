@@ -11,7 +11,7 @@ using std::cerr;
 using std::cout;
 using std::endl;
 
-double estimate_scale(const vnl_matrix<double>& pts) {
+double EstimateScale(const vnl_matrix<double>& pts) {
   int m = pts.rows();
   int d = pts.cols();
   double scale = vnl_determinant(pts.transpose() * pts / (m * 1.0));
@@ -23,7 +23,7 @@ double estimate_scale(const vnl_matrix<double>& pts) {
 
 /*
 
-def compute_index(pos, x):
+def ComputeIndex(pos, x):
     d = len(x)
     index = []
     for i in range(d-1,-1,-1):
@@ -33,7 +33,7 @@ def compute_index(pos, x):
 
 */
 
-void compute_index(unsigned long pos,
+void ComputeIndex(unsigned long pos,
                    const vnl_vector<unsigned long>& v,
                    vnl_vector<int>& index) {
   int d = v.size(); //assert index.size() = d;
@@ -44,14 +44,14 @@ void compute_index(unsigned long pos,
 }
 
 /*
-def build_iterator(interval):
+def BuildIterator(interval):
     d = len(interval)
     x = [(interval[0:i]).prod()  for i in range(0,d)]
-    iter = [compute_index(i,x) for i in range(interval.prod())]
+    iter = [ComputeIndex(i,x) for i in range(interval.prod())]
     return iter
 */
 
-void build_iterator(const std::vector<int>& interval, vnl_matrix<int>& iterator) {
+void BuildIterator(const std::vector<int>& interval, vnl_matrix<int>& iterator) {
   int d = interval.size();
   vnl_vector<unsigned long> v;
   v.set_size(d);
@@ -61,7 +61,7 @@ void build_iterator(const std::vector<int>& interval, vnl_matrix<int>& iterator)
   }
   unsigned long volume = v[d-1] * interval[d-1];
   for (unsigned long i = 0; i < volume; ++i) {
-    //compute_index(i, v, iterator.get_row(i));
+    //ComputeIndex(i, v, iterator.get_row(i));
     unsigned long pos = i;
     for (int j = d - 1; j >= 0; --j) {
       iterator(i, j) =  pos / v[j];
@@ -78,7 +78,7 @@ def sample_grid(min_pos, max_pos, interval):
     return numpy.array(grid)
 */
 
-void nd_grid(const vnl_vector<double>& min_pos, const vnl_vector<double>& max_pos,
+void NdGrid(const vnl_vector<double>& min_pos, const vnl_vector<double>& max_pos,
     const std::vector<int>& interval, const vnl_matrix<int>& iterator,
     vnl_matrix<double>& matrix) {
   unsigned long volume = iterator.rows();
@@ -104,7 +104,7 @@ int main(int argc, char* argv[]) {
   int d = input_pts.cols();
 
   cout << n << " "<< d << "-d points loaded from " << argv[1] << endl;
-  cout << "estimated scale: " << estimate_scale(input_pts) << endl;
+  cout << "estimated scale: " << EstimateScale(input_pts) << endl;
   vnl_vector<double> min_row, max_row;
   min_row.set_size(d);
   max_row.set_size(d);
@@ -127,10 +127,10 @@ int main(int argc, char* argv[]) {
   }
   vnl_matrix<int> iterator;
   iterator.set_size(volume, d);
-  build_iterator(interval, iterator);
+  BuildIterator(interval, iterator);
   vnl_matrix<double> matrix;
   matrix.set_size(volume, d);
-  nd_grid(min_row, max_row, interval, iterator, matrix);
+  NdGrid(min_row, max_row, interval, iterator, matrix);
   std::ofstream outfile(argv[2], std::ios_base::out);
   matrix.print(outfile);
   cout << volume << " Control points saved to " << argv[2] << endl;

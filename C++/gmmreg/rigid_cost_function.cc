@@ -1,10 +1,6 @@
 #include "gmmreg/rigid_cost_function.h"
 
-#ifdef USE_KDTREE
 #include "gmmreg/utils/kdtree_gauss_transform.h"
-#else
-#include "gmmreg/utils/gauss_transform.h"
-#endif
 
 #include "gmmreg/utils/rotation_utils.h"
 
@@ -28,7 +24,7 @@ bool RigidCostFunction::GpuGaussTransform(double* energy) {
     gpu_scene_stale_ = false;
   }
   return gpu_terms_->Compute(moving.data_block(), moving.rows(), scale_,
-                             scale_ * DEFAULT_EPSILON_COEFF, energy,
+                             scale_ * kDefaultEpsilonCoefficient, energy,
                              gradient_.data_block(), nullptr, nullptr);
 }
 
@@ -36,10 +32,9 @@ double RigidCostFunction::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
   double gpu_energy = 0;
   if (GpuGaussTransform(&gpu_energy)) return Eval(gpu_energy, &gradient_);
-#ifdef USE_KDTREE
   if (use_grid_ < 0) {
     use_grid_ = UseHashGrid(base_->transformed_model_, base_->scene_, scale_) &&
-                grid_.Build(base_->scene_, scale_ * DEFAULT_EPSILON_COEFF);
+                grid_.Build(base_->scene_, scale_ * kDefaultEpsilonCoefficient);
   }
   double energy =
       use_grid_
@@ -47,10 +42,6 @@ double RigidCostFunction::f(const vnl_vector<double>& x) {
                                        gradient_)
           : FastGaussTransform(*(base_->scene_tree_.get()),
                                base_->transformed_model_, scale_, gradient_);
-#else
-  double energy = GaussTransform(base_->transformed_model_, base_->scene_,
-                                 scale_, gradient_);
-#endif
   return Eval(energy, &gradient_);
 }
 

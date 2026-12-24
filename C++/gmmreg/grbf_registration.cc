@@ -15,16 +15,16 @@
 
 namespace gmmreg {
 
-int GrbfRegistration::PrepareInput(const char* f_config) {
-  if (RegistrationBase::PrepareInput(f_config) < 0) return -1;
-  const std::string f_ctrl_pts =
-      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
-  if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {
+int GrbfRegistration::PrepareInput(const char* config_file) {
+  if (RegistrationBase::PrepareInput(config_file) < 0) return -1;
+  const std::string ctrl_pts_file =
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, config_file);
+  if (SetCtrlPts(ctrl_pts_file.c_str()) < 0) {
     // TODO(bing-jian): compute the ctrl pts on the fly
     return -1;
   }
   char s_beta[80] = {0};
-  gmmreg::GetConfigString(section_, "beta", "1", s_beta, 60, f_config);
+  gmmreg::GetConfigString(section_, "beta", "1", s_beta, 60, config_file);
   beta_ = atof(s_beta);
   return 0;
 }
@@ -38,11 +38,11 @@ void GrbfRegistration::StartRegistration(vnl_vector<double>& params) {
     // shape); the last level refines in double on the CPU.
     func_->SetSinglePrecision(single_precision_ != 0 && k + 1 < level_);
     func_->SetGpu(gpu_ != 0 && k + 1 < level_);
-    func_->SetScale(v_scale_[k]);
-    func_->SetLambda(v_lambda[k]);
+    func_->SetScale(scales_[k]);
+    func_->SetLambda(lambdas_[k]);
     func_->PrepareParamGradient();
     SetParam(params);
-    int n_max_func_evals = v_func_evals_[k];
+    int n_max_func_evals = max_func_evals_[k];
     minimizer.set_max_function_evals(n_max_func_evals);
     // For more options, please see
     // https://public.kitware.com/vxl/doc/release/core/vnl/html/vnl__nonlinear__minimizer_8h_source.html
@@ -61,10 +61,10 @@ void GrbfRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int GrbfRegistration::SetInitParams(const char* f_config) {
-  const std::string f_init_grbf =
-      gmmreg::GetConfigString(common_section_, "init_grbf", nullptr, f_config);
-  SetInitGrbf(f_init_grbf.c_str());
+int GrbfRegistration::SetInitParams(const char* config_file) {
+  const std::string init_grbf_file =
+      gmmreg::GetConfigString(common_section_, "init_grbf", nullptr, config_file);
+  SetInitGrbf(init_grbf_file.c_str());
   param_all_.set_size(n_, d_);
   return 0;
 }
@@ -106,25 +106,25 @@ void GrbfRegistration::ComputeGradient(double lambda,
   }
 }
 
-void GrbfRegistration::SaveResults(const char* f_config,
+void GrbfRegistration::SaveResults(const char* config_file,
     const vnl_vector<double>& params) {
-  SaveElapsedTime(f_config);
+  SaveElapsedTime(config_file);
 
-  const std::string f_final_grbf =
-      gmmreg::GetConfigString(common_section_, "final_grbf", nullptr, f_config);
-  const std::string f_transformed =
-      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, f_config);
-  SaveTransformed(f_transformed.c_str(), params, f_config);
-  SaveMatrixToAsciiFile(f_final_grbf.c_str(), param_grbf_);
+  const std::string final_grbf_file =
+      gmmreg::GetConfigString(common_section_, "final_grbf", nullptr, config_file);
+  const std::string transformed_file =
+      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, config_file);
+  SaveTransformed(transformed_file.c_str(), params, config_file);
+  SaveMatrixToAsciiFile(final_grbf_file.c_str(), param_grbf_);
 }
 
-void GrbfRegistration::PrepareOwnOptions(const char* f_config) {
-  MultiScaleOptions(f_config);
+void GrbfRegistration::PrepareOwnOptions(const char* config_file) {
+  MultiScaleOptions(config_file);
   char delims[] = " -,;";
   char s_lambda[256] = {0};
-  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, f_config);
-  utils::parse_tokens(s_lambda, delims, v_lambda);
-  if (v_lambda.size() < level_) {
+  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, config_file);
+  utils::ParseTokens(s_lambda, delims, lambdas_);
+  if (lambdas_.size() < level_) {
     std::cerr << " Need more 'lambda' parameters. " << std::endl;
     exit(1);
   }

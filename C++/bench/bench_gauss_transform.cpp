@@ -57,7 +57,7 @@ T FastGaussTransformReuse(const NanoflannTree<T>& tree, const vnl_matrix<T>& mov
   const T* A = moving.data_block();
   const T* B = tree.matrix_adaptor.derived().data_block();
   int n = tree.matrix_adaptor.derived().rows();
-  T cutoff = scale * DEFAULT_EPSILON_COEFF, r2 = cutoff * cutoff;
+  T cutoff = scale * kDefaultEpsilonCoefficient, r2 = cutoff * cutoff;
   T inv_h2 = 1.0 / (scale * scale);
   nanoflann::SearchParameters params;
   params.sorted = false;
@@ -122,7 +122,7 @@ T FusedKdGaussTransform(const NanoflannTree<T>& tree, const vnl_matrix<T>& movin
   const T* B = tree.matrix_adaptor.derived().data_block();
   const int n = tree.matrix_adaptor.derived().rows();
   T* grad = gradient.data_block();
-  const T cutoff = scale * DEFAULT_EPSILON_COEFF;
+  const T cutoff = scale * kDefaultEpsilonCoefficient;
   nanoflann::SearchParameters params;
   params.sorted = false;
   std::vector<T> row_sum(m, T(0));
@@ -207,7 +207,7 @@ T HashGridGaussTransform(const HashGrid3<T>& grid, const vnl_matrix<T>& moving,
   const int m = moving.rows();
   const T* A = moving.data_block();
   T* grad = gradient.data_block();
-  const T cutoff = scale * DEFAULT_EPSILON_COEFF, r2 = cutoff * cutoff;
+  const T cutoff = scale * kDefaultEpsilonCoefficient, r2 = cutoff * cutoff;
   const T inv_h2 = 1.0 / (scale * scale);
   std::vector<T> row_sum(m, T(0));
   long pairs = 0;
@@ -294,7 +294,7 @@ int main(int argc, char** argv) {
     double t_fu = TimeMs([&] { FusedKdGaussTransform(tree, model, sigma, g, &fused_pairs); }, 5);
     const double fused_diff = (g - g_kd).absolute_value_max() / g_kd.absolute_value_max();
     HashGrid3<double> grid;
-    const double cutoff = sigma * DEFAULT_EPSILON_COEFF;
+    const double cutoff = sigma * kDefaultEpsilonCoefficient;
     double t_gb = TimeMs([&] { grid.Build(scene, cutoff); }, 5);
     double t_grid = TimeMs([&] {
       HashGrid3<double> gr;

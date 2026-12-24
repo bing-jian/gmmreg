@@ -5,7 +5,7 @@
 //
 // Computes the same sum as FastGaussTransform (fgt_utils.h): the Gaussian
 // terms of all (moving, fixed) pairs within the cutoff radius
-// scale * DEFAULT_EPSILON_COEFF. The grid's cells are at least as wide as the
+// scale * kDefaultEpsilonCoefficient. The grid's cells are at least as wide as the
 // cutoff, so a query point's neighbors lie in its own cell or an adjacent
 // one, and fixed points are counting-sorted by cell, so each row of cells is
 // one contiguous run of memory (stored per coordinate, so that the AVX2
@@ -33,7 +33,7 @@ namespace gmmreg {
 /// faster than the k-d tree at 66% of pairs, 1.4x at 13%, and even at 2%;
 /// at 0.3% and below they take about the same time. It is also 2x faster
 /// than the exact sum at 66%, so it replaces the exact sum too.
-const double DEFAULT_GRID_PAIR_FRACTION = 0.01;
+inline constexpr double kDefaultGridPairFraction = 0.01;
 
 template <typename T>
 class HashGrid {
@@ -133,7 +133,7 @@ class HashGrid {
   /// Cutoff Gauss transform of `moving` against the grid's points at `scale`,
   /// with the cost and gradient scaled as FastGaussTransform's. `scale` must
   /// not exceed the cutoff the grid was built for divided by
-  /// DEFAULT_EPSILON_COEFF (it may be smaller). `gradient` must be m x dim.
+  /// kDefaultEpsilonCoefficient (it may be smaller). `gradient` must be m x dim.
   /// Per-row sums are added in index order, so the result does not depend on
   /// the number of OpenMP threads.
   T CutoffGaussTransform(const vnl_matrix<T>& moving, T scale,
@@ -155,7 +155,7 @@ class HashGrid {
     for (int i = 0; i < m * dim; ++i) grad[i] = 0;
     if (m == 0 || n_ == 0) return 0;
     const T* A = moving.data_block();
-    const T cutoff = scale * DEFAULT_EPSILON_COEFF, r2 = cutoff * cutoff;
+    const T cutoff = scale * kDefaultEpsilonCoefficient, r2 = cutoff * cutoff;
     const T inv_h2 = T(1) / (scale * scale);
     std::vector<T> row_sum(m, T(0));
     const bool simd = use_simd_ && std::is_same<T, double>::value;
@@ -259,7 +259,7 @@ class HashGrid {
 // but the decision samples points and costs O(32 n).
 template <typename T>
 bool UseHashGrid(const vnl_matrix<T>& moving, const vnl_matrix<T>& fixed,
-                 T scale, double threshold = DEFAULT_GRID_PAIR_FRACTION) {
+                 T scale, double threshold = kDefaultGridPairFraction) {
   return (fixed.cols() == 2 || fixed.cols() == 3) &&
          EstimatePairFractionWithinCutoff(moving, fixed, scale) > threshold;
 }

@@ -76,33 +76,33 @@ class RigidRegistrationTest
   void SetUp() override {
     const RigidParams& p = GetParam();
     prefix_       = std::string("rigid_") + p.name;
-    f_model_      = prefix_ + "_model.txt";
-    f_config_     = prefix_ + ".ini";
-    f_transformed_= prefix_ + "_transformed.txt";
-    f_output_     = prefix_ + "_output.json";
-    f_final_      = prefix_ + "_final.txt";
+    model_file_      = prefix_ + "_model.txt";
+    config_file_     = prefix_ + ".ini";
+    transformed_file_= prefix_ + "_transformed.txt";
+    output_file_     = prefix_ + "_output.json";
+    final_file_      = prefix_ + "_final.txt";
 
     ASSERT_GT(gmmreg::LoadMatrixFromTxt("cmu_road_data.txt", scene_), 0)
         << "cmu_road_data.txt not found in working directory";
 
     ApplyRigidTransform(scene_, p.tx, p.ty, p.theta, &model_);
-    gmmreg::SaveMatrixToAsciiFile(f_model_.c_str(), model_);
+    gmmreg::SaveMatrixToAsciiFile(model_file_.c_str(), model_);
     WriteConfig();
   }
 
   void TearDown() override {
-    for (const auto& f : {f_model_, f_config_, f_transformed_, f_output_, f_final_})
+    for (const auto& f : {model_file_, config_file_, transformed_file_, output_file_, final_file_})
       std::remove(f.c_str());
   }
 
   void WriteConfig() {
-    std::ofstream f(f_config_);
+    std::ofstream f(config_file_);
     f << "[FILES]\n"
-      << "model = ./" << f_model_ << "\n"
+      << "model = ./" << model_file_ << "\n"
       << "scene = ./cmu_road_data.txt\n"
-      << "transformed_model = ./" << f_transformed_ << "\n"
-      << "output_json = ./" << f_output_ << "\n"
-      << "final_rigid = ./" << f_final_ << "\n"
+      << "transformed_model = ./" << transformed_file_ << "\n"
+      << "output_json = ./" << output_file_ << "\n"
+      << "final_rigid = ./" << final_file_ << "\n"
       << "\n[GMMREG_OPT]\n"
       << "normalize = "          << kNormalize    << "\n"
       << "level = 1\n"
@@ -110,7 +110,7 @@ class RigidRegistrationTest
       << "max_function_evals = " << kMaxFuncEvals << "\n";
   }
 
-  std::string prefix_, f_model_, f_config_, f_transformed_, f_output_, f_final_;
+  std::string prefix_, model_file_, config_file_, transformed_file_, output_file_, final_file_;
   vnl_matrix<double> scene_, model_;
 };
 
@@ -119,10 +119,10 @@ class RigidRegistrationTest
 // ── Test ──────────────────────────────────────────────────────────────────────
 
 TEST_P(RigidRegistrationTest, RecoverRigidTransform) {
-  ASSERT_EQ(gmmreg_api(f_config_.c_str(), "rigid"), 0)
+  ASSERT_EQ(gmmreg_api(config_file_.c_str(), "rigid"), 0)
       << "gmmreg_api failed for " << GetParam().name;
 
-  std::string json = gmmreg::ReadAll(f_output_.c_str());
+  std::string json = gmmreg::ReadAll(output_file_.c_str());
   ASSERT_FALSE(json.empty()) << "output JSON was not created";
 
   auto flat = gmmreg::ParseMatrix(json, "transformed_model");

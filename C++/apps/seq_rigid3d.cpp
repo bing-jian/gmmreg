@@ -83,7 +83,7 @@ static RegConfig LoadRegConfig(const char* ini_file) {
     std::exit(1);
   }
   RegConfig rc;
-  static const char* kSection = "GMMREG_OPT";
+  constexpr char kSection[] = "GMMREG_OPT";
   char delims[] = " -,;";
 
   rc.normalize = (gmmreg::GetConfigInt(kSection, "normalize", 1, ini_file) != 0);
@@ -92,28 +92,28 @@ static RegConfig LoadRegConfig(const char* ini_file) {
 
   char s_scale[256] = {0};
   gmmreg::GetConfigString(kSection, "sigma", "1.0", s_scale, 255, ini_file);
-  std::vector<float> v_scale;
-  gmmreg::utils::parse_tokens(s_scale, delims, v_scale);
-  if (static_cast<int>(v_scale.size()) < level) {
+  std::vector<float> scales;
+  gmmreg::utils::ParseTokens(s_scale, delims, scales);
+  if (static_cast<int>(scales.size()) < level) {
     std::cerr << "ERROR: need at least " << level
               << " sigma values in [GMMREG_OPT]\n";
     std::exit(1);
   }
-  v_scale.resize(level);
-  rc.scales.assign(v_scale.begin(), v_scale.end());
+  scales.resize(level);
+  rc.scales.assign(scales.begin(), scales.end());
 
   char s_evals[256] = {0};
   gmmreg::GetConfigString(kSection, "max_function_evals", "100", s_evals, 255,
                           ini_file);
-  std::vector<int> v_evals;
-  gmmreg::utils::parse_tokens(s_evals, delims, v_evals);
-  if (static_cast<int>(v_evals.size()) < level) {
+  std::vector<int> max_evals;
+  gmmreg::utils::ParseTokens(s_evals, delims, max_evals);
+  if (static_cast<int>(max_evals.size()) < level) {
     std::cerr << "ERROR: need at least " << level
               << " max_function_evals values in [GMMREG_OPT]\n";
     std::exit(1);
   }
-  v_evals.resize(level);
-  rc.max_func_evals = v_evals;
+  max_evals.resize(level);
+  rc.max_func_evals = max_evals;
 
   return rc;
 }
@@ -286,11 +286,11 @@ int main(int argc, char* argv[]) {
   // Helper: compute tgt for a given src, respecting --circular.
   // Handles negative step correctly via double-modulo.
   const int n_frames = cfg.end - cfg.start + 1;
-  auto NextTgt = [&](int src) -> int {
+  auto next_tgt = [&](int src) -> int {
     if (!cfg.circular) return src + cfg.step;
     return cfg.start + ((src - cfg.start + cfg.step) % n_frames + n_frames) % n_frames;
   };
-  auto InRange = [&](int src) -> bool {
+  auto in_range = [&](int src) -> bool {
     if (cfg.circular) return src <= cfg.end;
     return src + cfg.step <= cfg.end;
   };
@@ -320,9 +320,9 @@ int main(int argc, char* argv[]) {
 
     // Data availability scan.
     int n_pairs = 0, n_missing_pcloud = 0, n_missing_gt = 0;
-    for (int src = cfg.start; InRange(src); ++src) {
+    for (int src = cfg.start; in_range(src); ++src) {
       if (cfg.max_pairs >= 0 && n_pairs >= cfg.max_pairs) break;
-      const int tgt = NextTgt(src);
+      const int tgt = next_tgt(src);
       ++n_pairs;
       if (!fs::exists(PcloudPath(cfg.pcloud_dir, src)) ||
           !fs::exists(PcloudPath(cfg.pcloud_dir, tgt)))
@@ -373,11 +373,11 @@ int main(int argc, char* argv[]) {
   summary << "\n";
 
   int n_ok = 0, n_failed = 0;
-  std::vector<double> v_times_ms, v_rot_errors, v_gt_diffs;
+  std::vector<double> times_ms, rot_errors, gt_diffs;
 
-  for (int src = cfg.start; InRange(src); ++src) {
+  for (int src = cfg.start; in_range(src); ++src) {
     if (cfg.max_pairs >= 0 && (n_ok + n_failed) >= cfg.max_pairs) break;
-    const int tgt = NextTgt(src);
+    const int tgt = next_tgt(src);
 
     vnl_matrix<double> model, scene;
     if (gmmreg::LoadMatrixFromTxt(PcloudPath(cfg.pcloud_dir, src).c_str(), model) < 0 ||
@@ -403,7 +403,7 @@ int main(int argc, char* argv[]) {
     }
     const double elapsed_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
-    v_times_ms.push_back(elapsed_ms);
+    times_ms.push_back(elapsed_ms);
 
     const std::string tag = PairTag(src, tgt);
 
@@ -426,8 +426,8 @@ int main(int argc, char* argv[]) {
           gmmreg::LoadMatrixFromTxt(GtPosePath(cfg.gt_dir, tgt).c_str(), gt_tgt) > 0) {
         const vnl_matrix<double> T_gt_rel = gmmreg::RelativeTransform(gt_src, gt_tgt);
         const double rot_err = gmmreg::RotationErrorDeg(matrix, T_gt_rel);
-        v_rot_errors.push_back(rot_err);
-        v_gt_diffs.push_back(gmmreg::RotationMagnitudeDeg(T_gt_rel));
+        rot_errors.push_back(rot_err);
+        gt_diffs.push_back(gmmreg::RotationMagnitudeDeg(T_gt_rel));
         summary << "," << std::setprecision(4) << rot_err;
       } else {
         summary << ",nan";
@@ -443,7 +443,7 @@ int main(int argc, char* argv[]) {
   const std::string json_path = cfg.output_dir + "/results.json";
   WriteJsonReport(json_path, n_ok, n_failed,
                   cfg.start, cfg.end, cfg.step,
-                  v_times_ms, v_rot_errors, v_gt_diffs);
+                  times_ms, rot_errors, gt_diffs);
 
   std::cout << "Done.  ok=" << n_ok << "  failed=" << n_failed << "\n";
   std::cout << "Results in " << cfg.output_dir << "/\n";

@@ -28,7 +28,7 @@ namespace {
 using gmmreg::golden::Mat3;
 using gmmreg::golden::Mat4;
 
-const char* kDataDir = ".";  // tests run in C++/testdata
+constexpr char kDataDir[] = ".";  // tests run in C++/testdata
 
 struct Tier {
   int separation;               // degrees between model and scene

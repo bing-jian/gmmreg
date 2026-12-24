@@ -32,7 +32,7 @@ namespace {
 using gmmreg::golden::Case;
 using gmmreg::golden::Score;
 
-const char* kDataDir = ".";  // tests run in C++/testdata
+constexpr char kDataDir[] = ".";  // tests run in C++/testdata
 
 struct Expected {
   const char* method;

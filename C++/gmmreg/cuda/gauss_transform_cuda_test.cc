@@ -94,7 +94,7 @@ TEST(CudaGaussTerms, MatchesCpuCutoffSums) {
         vnl_matrix<double> cg_cpu, sg_cpu, cg(2000, dim), sg(2000, dim);
         CpuTerms(moving, scene, scale, &cross_cpu, cg_cpu, &self_cpu, sg_cpu);
         ASSERT_TRUE(gpu.Compute(moving.data_block(), moving.rows(), scale,
-                                scale * DEFAULT_EPSILON_COEFF, &cross,
+                                scale * kDefaultEpsilonCoefficient, &cross,
                                 cg.data_block(), &self, sg.data_block()));
         EXPECT_NEAR(cross, cross_cpu, 1e-5 * cross_cpu);
         EXPECT_NEAR(self, self_cpu, 1e-5 * self_cpu);
@@ -113,9 +113,9 @@ TEST(CudaGaussTerms, CrossOnlyAndRepeatable) {
   ASSERT_TRUE(gpu.SetScene(scene.data_block(), scene.rows(), 3));
   double c1, c2, s1;
   vnl_matrix<double> g1(4000, 3), g2(4000, 3), sg(4000, 3);
-  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * DEFAULT_EPSILON_COEFF,
+  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient,
                           &c1, g1.data_block(), nullptr, nullptr));
-  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * DEFAULT_EPSILON_COEFF,
+  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient,
                           &c2, g2.data_block(), &s1, sg.data_block()));
   // Bit-identical: each row is summed in a fixed order.
   EXPECT_EQ(c1, c2);

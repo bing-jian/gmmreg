@@ -27,7 +27,7 @@ namespace {
 
 using gmmreg::golden::Case;
 
-const char* kDataDir = ".";  // tests run in C++/testdata
+constexpr char kDataDir[] = ".";  // tests run in C++/testdata
 
 // Measured RMS (% of scale, 2026-12-20) and the limit for each case. The
 // noise cases sit at the noise level itself (3% per coordinate, 4.2% per

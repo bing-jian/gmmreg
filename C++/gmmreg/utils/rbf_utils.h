@@ -4,7 +4,7 @@
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 #include <cmath>
-#include "gmmreg/utils/macros.h"
+#include "gmmreg/utils/math_utils.h"
 
 namespace gmmreg {
 
@@ -25,14 +25,14 @@ void ComputeGaussianKernel(const vnl_matrix<T>& model,
 template <typename T>
 void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim,
                             T scale, T* dist) {
-  scale = -2.0 * SQR(scale);
+  scale = -2.0 * Square(scale);
   int k = 0;
 #pragma omp for
   for (int i = 0; i < m; ++i) {
     for (int j = 0; j < n; ++j) {
       T dist_ij = 0;
       for (int d = 0; d < dim; ++d) {
-        dist_ij += SQR(A[i * dim + d] - B[j * dim + d]);
+        dist_ij += Square(A[i * dim + d] - B[j * dim + d]);
       }
       dist[k] = exp(dist_ij / scale);
       ++k;
@@ -62,7 +62,7 @@ template <typename T>
 inline T SquaredDistance(const T* a, const T* b, int d) {
   T r2 = 0;
   for (int k = 0; k < d; ++k) {
-    r2 += SQR(a[k] - b[k]);
+    r2 += Square(a[k] - b[k]);
   }
   return r2;
 }

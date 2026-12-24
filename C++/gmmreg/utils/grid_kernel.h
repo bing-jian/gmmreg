@@ -47,9 +47,9 @@ float ExpNonPositiveAvx2Float(float x);
 /// True if this build has the AVX2 kernels and the CPU has AVX2 and FMA.
 inline bool HaveSimdGridKernels() {
 #if defined(GMMREG_HAVE_AVX2_KERNEL)
-  static const bool supported =
+  static const bool kSupported =
       __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
-  return supported;
+  return kSupported;
 #else
   return false;
 #endif

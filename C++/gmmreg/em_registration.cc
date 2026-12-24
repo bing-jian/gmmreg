@@ -143,6 +143,10 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
     ++iter;
     ntol = (moving_model - prev_model).array_two_norm();
   }
+  // Report the final parameters (n x d, row-major), as the other methods
+  // report their optimizer's vector; the output JSON's "params" is this.
+  params.set_size(n_ * d_);
+  params.copy_in(param_all_.data_block());
 }
 
 void EmRegistration::ApplyInitParams(const RegistrationInput& input) {

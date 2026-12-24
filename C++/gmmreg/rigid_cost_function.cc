@@ -1,7 +1,6 @@
 #include "gmmreg/rigid_cost_function.h"
 
 #include "gmmreg/utils/kdtree_gauss_transform.h"
-
 #include "gmmreg/utils/rotation_utils.h"
 
 namespace gmmreg {
@@ -24,8 +23,8 @@ bool RigidCostFunction::GpuGaussTransform(double* energy) {
     gpu_scene_stale_ = false;
   }
   return gpu_terms_->Compute(moving.data_block(), moving.rows(), scale_,
-                             scale_ * kDefaultEpsilonCoefficient, energy,
-                             gradient_.data_block(), nullptr, nullptr);
+                             scale_ * kDefaultEpsilonCoefficient, energy, gradient_.data_block(),
+                             nullptr, nullptr);
 }
 
 double RigidCostFunction::f(const vnl_vector<double>& x) {
@@ -36,12 +35,10 @@ double RigidCostFunction::f(const vnl_vector<double>& x) {
     use_grid_ = UseHashGrid(base_->transformed_model_, base_->scene_, scale_) &&
                 grid_.Build(base_->scene_, scale_ * kDefaultEpsilonCoefficient);
   }
-  double energy =
-      use_grid_
-          ? grid_.CutoffGaussTransform(base_->transformed_model_, scale_,
-                                       gradient_)
-          : FastGaussTransform(*(base_->scene_tree_.get()),
-                               base_->transformed_model_, scale_, gradient_);
+  double energy = use_grid_
+                      ? grid_.CutoffGaussTransform(base_->transformed_model_, scale_, gradient_)
+                      : FastGaussTransform(*(base_->scene_tree_.get()), base_->transformed_model_,
+                                           scale_, gradient_);
   return Eval(energy, &gradient_);
 }
 
@@ -79,19 +76,19 @@ void RigidCostFunction::gradf(const vnl_vector<double>& x, vnl_vector<double>& g
     }
   } else if (d_ == 3) {  // rigid3d
                          /*
-                         *     case 'rigid3d'
-                         *        [f,grad] = rigid_costfunc(transformed_model, scene, scale);
-                         *         [r,gq] = quaternion2rotation(param(1:4));
-                         *         grad = grad';
-                         *         gm = grad*model;
-                         *         g(1) = sum(sum(gm.*gq{1}));
-                         *         g(2) = sum(sum(gm.*gq{2}));
-                         *         g(3) = sum(sum(gm.*gq{3}));
-                         *         g(4) = sum(sum(gm.*gq{4}));
-                         *         g(5) = sum(grad(1,:));
-                         *         g(6) = sum(grad(2,:));
-                         *         g(7) = sum(grad(3,:));
-                         */
+                          *     case 'rigid3d'
+                          *        [f,grad] = rigid_costfunc(transformed_model, scene, scale);
+                          *         [r,gq] = quaternion2rotation(param(1:4));
+                          *         grad = grad';
+                          *         gm = grad*model;
+                          *         g(1) = sum(sum(gm.*gq{1}));
+                          *         g(2) = sum(sum(gm.*gq{2}));
+                          *         g(3) = sum(sum(gm.*gq{3}));
+                          *         g(4) = sum(sum(gm.*gq{4}));
+                          *         g(5) = sum(grad(1,:));
+                          *         g(6) = sum(grad(2,:));
+                          *         g(7) = sum(grad(3,:));
+                          */
     g[4] = gradient_.get_column(0).sum();
     g[5] = gradient_.get_column(1).sum();
     g[6] = gradient_.get_column(2).sum();

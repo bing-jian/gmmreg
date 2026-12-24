@@ -1,13 +1,13 @@
 #include "gmmreg/grbf_registration.h"
 
 #include <assert.h>
-#include <fstream>
-#include <iostream>
-
 #include <vnl/algo/vnl_lbfgs.h>
 #include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_trace.h>
+
+#include <fstream>
+#include <iostream>
 
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/misc_utils.h"
@@ -87,7 +87,7 @@ void GrbfRegistration::PrepareBasisKernel() {
   ComputeGaussianKernel(model_, ctrl_pts_, basis_, kernel_, beta_);
 }
 
-void GrbfRegistration::PerformTransform(const vnl_vector<double> &x) {
+void GrbfRegistration::PerformTransform(const vnl_vector<double>& x) {
   SetGrbf(x);
   transformed_model_ = model_ + basis_ * param_grbf_;
 }
@@ -96,8 +96,8 @@ double GrbfRegistration::BendingEnergy() {
   return vnl_trace(param_grbf_.transpose() * kernel_ * param_grbf_);
 }
 
-void GrbfRegistration::ComputeGradient(double lambda,
-    const vnl_matrix<double>& gradient, vnl_matrix<double>& grad_all) {
+void GrbfRegistration::ComputeGradient(double lambda, const vnl_matrix<double>& gradient,
+                                       vnl_matrix<double>& grad_all) {
   grad_all = basis_.transpose() * gradient;
   if (lambda > 0) {
     grad_all += 2 * lambda * kernel_ * param_grbf_;
@@ -105,7 +105,7 @@ void GrbfRegistration::ComputeGradient(double lambda,
 }
 
 void GrbfRegistration::SaveResults(const std::string& config_file,
-    const vnl_vector<double>& params) {
+                                   const vnl_vector<double>& params) {
   SaveElapsedTime(config_file);
 
   const std::string final_grbf_file =
@@ -118,9 +118,8 @@ void GrbfRegistration::SaveResults(const std::string& config_file,
 
 void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
   MultiScaleOptions(config_file);
-  ParseTokens(
-      gmmreg::GetConfigString(section_, "lambda", "", config_file),
-      kListDelimiters, &lambdas_);
+  ParseTokens(gmmreg::GetConfigString(section_, "lambda", "", config_file), kListDelimiters,
+              &lambdas_);
   if (lambdas_.size() < level_) {
     std::cerr << " Need more 'lambda' parameters. " << std::endl;
     exit(1);

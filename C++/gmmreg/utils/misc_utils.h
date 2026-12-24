@@ -17,10 +17,8 @@ std::string ToLower(std::string s);
 // Appends the numbers in `str` to `tokens`. Tokens are separated by any of
 // the characters in `delims`; empty tokens are skipped, and each token is
 // read as by atof() / atoi() (0 if it does not start with a number).
-void ParseTokens(const std::string& str, const char* delims,
-                 std::vector<float>* tokens);
-void ParseTokens(const std::string& str, const char* delims,
-                 std::vector<int>* tokens);
+void ParseTokens(const std::string& str, const char* delims, std::vector<float>* tokens);
+void ParseTokens(const std::string& str, const char* delims, std::vector<int>* tokens);
 
 }  // namespace gmmreg
 

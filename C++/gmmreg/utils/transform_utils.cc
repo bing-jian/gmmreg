@@ -26,11 +26,10 @@ vnl_matrix<double> RelativeTransform(const vnl_matrix<double>& T_src,
   return T;
 }
 
-double RotationErrorDeg(const vnl_matrix<double>& T_est,
-                        const vnl_matrix<double>& T_ref) {
+double RotationErrorDeg(const vnl_matrix<double>& T_est, const vnl_matrix<double>& T_ref) {
   const vnl_matrix<double> R_est = T_est.extract(3, 3, 0, 0);
   const vnl_matrix<double> R_ref = T_ref.extract(3, 3, 0, 0);
-  const vnl_matrix<double> R     = R_ref.transpose() * R_est;
+  const vnl_matrix<double> R = R_ref.transpose() * R_est;
   double cos_theta = (R(0, 0) + R(1, 1) + R(2, 2) - 1.0) * 0.5;
   cos_theta = std::max(-1.0, std::min(1.0, cos_theta));
   return std::acos(cos_theta) * 180.0 / M_PI;

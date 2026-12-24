@@ -2,15 +2,16 @@
 #define GMMREG_UTILS_DOWNSAMPLE_UTILS_H_
 
 #include <vnl/vnl_matrix.h>
-#include "gmmreg/utils/kdtree_gauss_transform.h"
+
 #include <unordered_set>
 #include <vector>
+
+#include "gmmreg/utils/kdtree_gauss_transform.h"
 
 namespace gmmreg {
 
 template <typename T>
 vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius);
-
 
 /* Python version
 
@@ -43,7 +44,7 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
   std::vector<int> assigned;
   available.reserve(n);
   assigned.reserve(n);
-  for (int i = 0; i < n ; ++i) {
+  for (int i = 0; i < n; ++i) {
     available.insert(i);
   }
 
@@ -51,7 +52,7 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
   params.sorted = false;
   const T* A = pts.data_block();
   T r2 = dist_radius * dist_radius;
-  while(!available.empty()) {
+  while (!available.empty()) {
     int idx = *available.begin();
     assigned.push_back(idx);
     available.erase(idx);
@@ -59,13 +60,12 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
     NeighborList<T> indices_distances;
     indices_distances.reserve(unsigned(n));
 
-    size_t nfound =
-        tree.tree.radiusSearch(&A[idx * dim], r2, indices_distances, params);
+    size_t nfound = tree.tree.radiusSearch(&A[idx * dim], r2, indices_distances, params);
     for (size_t i = 0; i < nfound; ++i) {
       const auto entry = indices_distances[i];
       int pt_idx = entry.first;
       if (available.find(pt_idx) != available.end()) {
-          available.erase(pt_idx);
+        available.erase(pt_idx);
       }
     }
   }
@@ -80,4 +80,4 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
 
 }  // namespace gmmreg
 
-#endif // GMMREG_UTILS_DOWNSAMPLE_UTILS_H_
+#endif  // GMMREG_UTILS_DOWNSAMPLE_UTILS_H_

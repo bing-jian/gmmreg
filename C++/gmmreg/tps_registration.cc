@@ -1,13 +1,13 @@
 #include "gmmreg/tps_registration.h"
 
 #include <assert.h>
-#include <fstream>
-#include <iostream>
-
 #include <vnl/algo/vnl_lbfgs.h>
 #include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_trace.h>
+
+#include <fstream>
+#include <iostream>
 
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/misc_utils.h"
@@ -52,8 +52,7 @@ void TpsRegistration::StartRegistration(vnl_vector<double>& params) {
     double fxval = func_->f(params);
     std::cout << "Cost function minimized to " << fxval << std::endl
               << "# of iterations: " << minimizer.get_num_iterations() << ", "
-              << "# of evaluations: " << minimizer.get_num_evaluations()
-              << std::endl;
+              << "# of evaluations: " << minimizer.get_num_evaluations() << std::endl;
   }
 }
 
@@ -146,7 +145,7 @@ void TpsRegistration::PrepareBasisKernel() {
 #endif
 }
 
-void TpsRegistration::PerformTransform(const vnl_vector<double> &x) {
+void TpsRegistration::PerformTransform(const vnl_vector<double>& x) {
   SetAffineAndTps(x);
 #ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
   transformed_model_ = basis_ * param_all_;
@@ -170,8 +169,8 @@ double TpsRegistration::BendingEnergy() {
 #endif
 }
 
-void TpsRegistration::ComputeGradient(const double lambda,
-    const vnl_matrix<double>& gradient, vnl_matrix<double>& grad_all) {
+void TpsRegistration::ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
+                                      vnl_matrix<double>& grad_all) {
   grad_all.fill(0);
 #ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
   if (lambda > 0) {
@@ -187,7 +186,7 @@ void TpsRegistration::ComputeGradient(const double lambda,
   vnl_matrix<double> grad_tps = PP_transpose_ * (U_transpose_ * gradient);
 
   if (lambda > 0) {
-    grad_tps += 2 * lambda * PP_transpose_ * (K_ * (PP_ *param_tps_));
+    grad_tps += 2 * lambda * PP_transpose_ * (K_ * (PP_ * param_tps_));
   }
   grad_all.update(grad_translation, 0);
   grad_all.update(grad_linear, 1);
@@ -196,7 +195,7 @@ void TpsRegistration::ComputeGradient(const double lambda,
 }
 
 void TpsRegistration::SaveResults(const std::string& config_file,
-    const vnl_vector<double>& params) {
+                                  const vnl_vector<double>& params) {
   SaveElapsedTime(config_file);
 
   const std::string final_affine_file =
@@ -211,21 +210,18 @@ void TpsRegistration::SaveResults(const std::string& config_file,
   SaveMatrixToAsciiFile(final_tps_file.c_str(), param_tps_);
 }
 
-
 void TpsRegistration::PrepareOwnOptions(const std::string& config_file) {
   MultiScaleOptions(config_file);
-  ParseTokens(
-      gmmreg::GetConfigString(section_, "lambda", "", config_file),
-      kListDelimiters, &lambdas_);
+  ParseTokens(gmmreg::GetConfigString(section_, "lambda", "", config_file), kListDelimiters,
+              &lambdas_);
   if (lambdas_.size() < level_) {
-    std::cerr<< " Need more 'lambda' parameters. " << std::endl;
+    std::cerr << " Need more 'lambda' parameters. " << std::endl;
     exit(1);
   }
-  ParseTokens(
-      gmmreg::GetConfigString(section_, "fix_affine", "", config_file),
-      kListDelimiters, &fix_affine_levels_);
+  ParseTokens(gmmreg::GetConfigString(section_, "fix_affine", "", config_file), kListDelimiters,
+              &fix_affine_levels_);
   if (fix_affine_levels_.size() < level_) {
-    std::cerr<< " Need more 'fixed_affine' parameters. " << std::endl;
+    std::cerr << " Need more 'fixed_affine' parameters. " << std::endl;
     exit(1);
   }
 }
@@ -234,7 +230,7 @@ void TpsRegistration::SetParam(vnl_vector<double>& x0) {
   int k = 0;
   x0.set_size(func_->get_number_of_unknowns());
   x0.fill(0);
-  if (!func_->GetFixAffine()) { // x0 includes affine
+  if (!func_->GetFixAffine()) {  // x0 includes affine
     for (int i = 0; i < param_affine_.rows(); ++i) {
       for (int j = 0; j < d_; ++j, ++k) {
         x0[k] = param_affine_(i, j);
@@ -251,7 +247,7 @@ void TpsRegistration::SetParam(vnl_vector<double>& x0) {
 void TpsRegistration::SetAffineAndTps(const vnl_vector<double>& x) {
   /* reshape x, assuming x is row major; */
   int rows_x = x.size() / d_;
-  if (func_->GetFixAffine()) { // affine is given, x does not include affine
+  if (func_->GetFixAffine()) {  // affine is given, x does not include affine
     param_all_.update(param_affine_);
     for (int i = 0, k = 0; i < rows_x; ++i) {
       for (int j = 0; j < d_; ++j, ++k) {
@@ -259,7 +255,7 @@ void TpsRegistration::SetAffineAndTps(const vnl_vector<double>& x) {
       }
     }
     param_all_.update(param_tps_, d_ + 1);
-  } else { // affine is not given, x includes affine already
+  } else {  // affine is not given, x includes affine already
     for (int i = 0, k = 0; i < rows_x; ++i) {
       for (int j = 0; j < d_; ++j, ++k) {
         param_all_(i, j) = x[k];

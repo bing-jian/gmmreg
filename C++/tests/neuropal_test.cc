@@ -18,12 +18,12 @@
 // The thresholds are this code's results with a margin: they catch changes
 // that make registration worse.
 
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 #include "golden/golden_cases.h"
 
@@ -78,17 +78,15 @@ INSTANTIATE_TEST_SUITE_P(
                       Expected{"tps_kc", 1.11, 0.97}, Expected{"grbf_l2", 1.41, 0.97},
                       Expected{"grbf_kc", 1.37, 0.97}, Expected{"em_tps", 1.11, 0.97},
                       Expected{"em_grbf", 1.10, 0.97}),
-    [](const ::testing::TestParamInfo<Expected>& info) {
-      return std::string(info.param.method);
-    });
+    [](const ::testing::TestParamInfo<Expected>& info) { return std::string(info.param.method); });
 
 class NeuroPalAcrossWormsTest : public ::testing::TestWithParam<Expected> {};
 
 TEST_P(NeuroPalAcrossWormsTest, MeetsAccuracyThresholds) {
-  RunAndCheck(GetParam(),
-              gmmreg::golden::NeuroPalAcrossWormCases(kDataDir,
-                                                      gmmreg::golden::NeuroPalTestPairs()),
-              "across");
+  RunAndCheck(
+      GetParam(),
+      gmmreg::golden::NeuroPalAcrossWormCases(kDataDir, gmmreg::golden::NeuroPalTestPairs()),
+      "across");
 }
 
 // Measured means over the 4 test pairs, NeuroPalTestPairs() (2026-12-20,
@@ -108,9 +106,7 @@ INSTANTIATE_TEST_SUITE_P(
                       Expected{"tps_kc", 6.98, 0.401}, Expected{"grbf_l2", 7.19, 0.351},
                       Expected{"grbf_kc", 7.20, 0.368}, Expected{"em_tps", 6.71, 0.427},
                       Expected{"em_grbf", 6.68, 0.420}),
-    [](const ::testing::TestParamInfo<Expected>& info) {
-      return std::string(info.param.method);
-    });
+    [](const ::testing::TestParamInfo<Expected>& info) { return std::string(info.param.method); });
 
 // The two scores themselves, on known inputs: a worm against itself.
 Case SelfCase() {

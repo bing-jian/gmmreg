@@ -1,11 +1,11 @@
+#include <vnl/algo/vnl_determinant.h>
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
+
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <vector>
-
-#include <vnl/algo/vnl_determinant.h>
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
 
 using std::cerr;
 using std::cout;
@@ -33,12 +33,10 @@ def ComputeIndex(pos, x):
 
 */
 
-void ComputeIndex(unsigned long pos,
-                   const vnl_vector<unsigned long>& v,
-                   vnl_vector<int>& index) {
-  int d = v.size(); //assert index.size() = d;
+void ComputeIndex(unsigned long pos, const vnl_vector<unsigned long>& v, vnl_vector<int>& index) {
+  int d = v.size();  // assert index.size() = d;
   for (int i = d - 1; i >= 0; --i) {
-    index[i] =  pos / v[i];
+    index[i] = pos / v[i];
     pos = pos % v[i];
   }
 }
@@ -59,12 +57,12 @@ void BuildIterator(const std::vector<int>& interval, vnl_matrix<int>& iterator) 
   for (int i = 1; i < d; ++i) {
     v[i] = v[i - 1] * interval[i - 1];
   }
-  unsigned long volume = v[d-1] * interval[d-1];
+  unsigned long volume = v[d - 1] * interval[d - 1];
   for (unsigned long i = 0; i < volume; ++i) {
-    //ComputeIndex(i, v, iterator.get_row(i));
+    // ComputeIndex(i, v, iterator.get_row(i));
     unsigned long pos = i;
     for (int j = d - 1; j >= 0; --j) {
-      iterator(i, j) =  pos / v[j];
+      iterator(i, j) = pos / v[j];
       pos = pos % v[j];
     }
   }
@@ -79,14 +77,14 @@ def sample_grid(min_pos, max_pos, interval):
 */
 
 void NdGrid(const vnl_vector<double>& min_pos, const vnl_vector<double>& max_pos,
-    const std::vector<int>& interval, const vnl_matrix<int>& iterator,
-    vnl_matrix<double>& matrix) {
+            const std::vector<int>& interval, const vnl_matrix<int>& iterator,
+            vnl_matrix<double>& matrix) {
   unsigned long volume = iterator.rows();
   int d = iterator.cols();
   for (unsigned long i = 0; i < volume; ++i) {
     for (int j = 0; j < d; ++j) {
-      matrix(i,j) = min_pos[j] + (max_pos[j] - min_pos[j])
-        * iterator(i,j) * 1.0 / (interval[j] - 1);
+      matrix(i, j) =
+          min_pos[j] + (max_pos[j] - min_pos[j]) * iterator(i, j) * 1.0 / (interval[j] - 1);
     }
   }
 }
@@ -103,7 +101,7 @@ int main(int argc, char* argv[]) {
   int n = input_pts.rows();
   int d = input_pts.cols();
 
-  cout << n << " "<< d << "-d points loaded from " << argv[1] << endl;
+  cout << n << " " << d << "-d points loaded from " << argv[1] << endl;
   cout << "estimated scale: " << EstimateScale(input_pts) << endl;
   vnl_vector<double> min_row, max_row;
   min_row.set_size(d);
@@ -117,10 +115,10 @@ int main(int argc, char* argv[]) {
     int k;
     cout << "interval at dimension[" << i << "]: ";
     std::cin >> k;
-    //assert k>0
+    // assert k>0
     interval.push_back(k);
   }
-  //int d = interval.size();  //assert
+  // int d = interval.size();  //assert
   unsigned long volume = 1;
   for (int i = 0; i < d; ++i) {
     volume *= interval[i];

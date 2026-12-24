@@ -1,11 +1,11 @@
 #include "gmmreg/utils/config.h"
 
+#include <gtest/gtest.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <string>
-
-#include <gtest/gtest.h>
 
 using gmmreg::Config;
 using gmmreg::GetConfigDouble;
@@ -22,8 +22,7 @@ std::string WriteFile(const std::string& name, const std::string& contents) {
   return path;
 }
 
-std::string Str(const char* section, const char* key, const char* def,
-                const std::string& path) {
+std::string Str(const char* section, const char* key, const char* def, const std::string& path) {
   return GetConfigString(section, key, def ? def : "", path);
 }
 
@@ -98,8 +97,7 @@ TEST(ConfigIni, StringVersionReturnsWholeValue) {
 
 // Read as atof() read the copied string before: a leading number, else 0.
 TEST(ConfigIni, Doubles) {
-  std::string p = WriteFile("doubles.ini",
-                            "[S]\na = 1e-3\nb = -2.5 # note\nc = abc\nd =\n");
+  std::string p = WriteFile("doubles.ini", "[S]\na = 1e-3\nb = -2.5 # note\nc = abc\nd =\n");
   EXPECT_EQ(GetConfigDouble("S", "a", 7, p), 1e-3);
   EXPECT_EQ(GetConfigDouble("S", "b", 7, p), -2.5);
   EXPECT_EQ(GetConfigDouble("S", "c", 7, p), 0);
@@ -146,8 +144,7 @@ TEST(ConfigToml, ValuesReadLikeTheEquivalentIni) {
   EXPECT_EQ(Str("FILES", "init_affine", "def", p), "def");
   EXPECT_EQ(GetConfigInt("GMMREG_OPT", "normalize", 0, p.c_str()), 1);
   EXPECT_EQ(GetConfigInt("GMMREG_OPT", "level", 1, p.c_str()), 4);
-  EXPECT_EQ(Str("GMMREG_OPT", "max_function_evals", nullptr, p),
-            "100 200 300 400");
+  EXPECT_EQ(Str("GMMREG_OPT", "max_function_evals", nullptr, p), "100 200 300 400");
   EXPECT_EQ(Str("GMMREG_OPT", "lambda", nullptr, p), "1 0.5 0");
   EXPECT_EQ(std::atof(Str("GMMREG_EM", "tol", nullptr, p).c_str()), 1e-18);
   std::string error;
@@ -157,8 +154,7 @@ TEST(ConfigToml, ValuesReadLikeTheEquivalentIni) {
 // Floats must come back as exactly the same double, so TOML and INI configs
 // give bit-identical registration results.
 TEST(ConfigToml, FloatsRoundTripExactly) {
-  std::string p = WriteFile("floats.toml",
-                            "[GMMREG_OPT]\nsigma = [0.1, 0.05, 0.3, 2.0]\n");
+  std::string p = WriteFile("floats.toml", "[GMMREG_OPT]\nsigma = [0.1, 0.05, 0.3, 2.0]\n");
   std::string s = Str("GMMREG_OPT", "sigma", nullptr, p);
   char* cursor = &s[0];
   for (double expected : {0.1, 0.05, 0.3, 2.0}) {
@@ -167,12 +163,10 @@ TEST(ConfigToml, FloatsRoundTripExactly) {
 }
 
 TEST(ConfigToml, UnknownKeyIsAnErrorWithLineNumber) {
-  std::string p = WriteFile("typo.toml",
-                            "[GMMREG_OPT]\nlevel = 2\nsigam = [1.0, 0.5]\n");
+  std::string p = WriteFile("typo.toml", "[GMMREG_OPT]\nlevel = 2\nsigam = [1.0, 0.5]\n");
   std::string error;
   EXPECT_FALSE(ValidateConfigFile(p.c_str(), &error));
-  EXPECT_NE(error.find("unknown key 'sigam' in [GMMREG_OPT]"),
-            std::string::npos) << error;
+  EXPECT_NE(error.find("unknown key 'sigam' in [GMMREG_OPT]"), std::string::npos) << error;
   EXPECT_NE(error.find("typo.toml:3:"), std::string::npos) << error;
   // Reading stays lenient: other keys are still available.
   EXPECT_EQ(GetConfigInt("GMMREG_OPT", "level", 1, p.c_str()), 2);
@@ -182,8 +176,7 @@ TEST(ConfigToml, UnknownSectionIsAnError) {
   std::string p = WriteFile("section.toml", "[GMMREG_OTP]\nlevel = 2\n");
   std::string error;
   EXPECT_FALSE(ValidateConfigFile(p.c_str(), &error));
-  EXPECT_NE(error.find("unknown section [GMMREG_OTP]"), std::string::npos)
-      << error;
+  EXPECT_NE(error.find("unknown section [GMMREG_OTP]"), std::string::npos) << error;
 }
 
 TEST(ConfigToml, TopLevelValueAndNestedTableAreErrors) {
@@ -192,13 +185,11 @@ TEST(ConfigToml, TopLevelValueAndNestedTableAreErrors) {
   EXPECT_FALSE(ValidateConfigFile(top.c_str(), &error));
   EXPECT_NE(error.find("must be a section"), std::string::npos) << error;
 
-  std::string nested =
-      WriteFile("nested.toml", "[GMMREG_OPT]\nsigma = { a = 1 }\n");
+  std::string nested = WriteFile("nested.toml", "[GMMREG_OPT]\nsigma = { a = 1 }\n");
   EXPECT_FALSE(ValidateConfigFile(nested.c_str(), &error));
   EXPECT_NE(error.find("flat array"), std::string::npos) << error;
 
-  std::string nested_array =
-      WriteFile("nested_array.toml", "[GMMREG_OPT]\nsigma = [[1, 2]]\n");
+  std::string nested_array = WriteFile("nested_array.toml", "[GMMREG_OPT]\nsigma = [[1, 2]]\n");
   EXPECT_FALSE(ValidateConfigFile(nested_array.c_str(), &error));
 }
 

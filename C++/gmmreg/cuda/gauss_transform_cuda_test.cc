@@ -35,9 +35,9 @@ double RelativeDiff(const vnl_matrix<double>& a, const vnl_matrix<double>& b) {
 }
 
 // The CPU cutoff sums: cross against `scene`, self against `moving`.
-void CpuTerms(const vnl_matrix<double>& moving, const vnl_matrix<double>& scene,
-              double scale, double* cross, vnl_matrix<double>& cross_grad,
-              double* self, vnl_matrix<double>& self_grad) {
+void CpuTerms(const vnl_matrix<double>& moving, const vnl_matrix<double>& scene, double scale,
+              double* cross, vnl_matrix<double>& cross_grad, double* self,
+              vnl_matrix<double>& self_grad) {
   NanoflannTree<double> scene_tree(scene), self_tree(moving);
   scene_tree.tree.buildIndex();
   self_tree.tree.buildIndex();
@@ -47,9 +47,9 @@ void CpuTerms(const vnl_matrix<double>& moving, const vnl_matrix<double>& scene,
   *self = FastGaussTransform(self_tree, moving, scale, self_grad);
 }
 
-#define SKIP_WITHOUT_GPU()                                            \
-  if (!CudaGaussTransformAvailable()) {                               \
-    GTEST_SKIP() << "no CUDA path in this build, or no CUDA device";  \
+#define SKIP_WITHOUT_GPU()                                           \
+  if (!CudaGaussTransformAvailable()) {                              \
+    GTEST_SKIP() << "no CUDA path in this build, or no CUDA device"; \
   }
 
 TEST(CudaGaussTerms, StubOrDeviceIsConsistent) {
@@ -68,8 +68,8 @@ TEST(CudaGaussTerms, StubOrDeviceIsConsistent) {
     EXPECT_FALSE(gpu.SetScene(p.data_block(), 10, 3));
     double cost = -1;
     vnl_matrix<double> grad(10, 3, -1.0);
-    EXPECT_FALSE(gpu.Compute(p.data_block(), 10, 0.5, 1.5, &cost,
-                             grad.data_block(), nullptr, nullptr));
+    EXPECT_FALSE(
+        gpu.Compute(p.data_block(), 10, 0.5, 1.5, &cost, grad.data_block(), nullptr, nullptr));
     EXPECT_EQ(cost, -1);
     EXPECT_EQ(grad(0, 0), -1);
   }
@@ -88,14 +88,14 @@ TEST(CudaGaussTerms, MatchesCpuCutoffSums) {
       ASSERT_TRUE(gpu.SetScene(scene.data_block(), scene.rows(), dim));
       EXPECT_TRUE(gpu.HasScene(scene.data_block(), scene.rows(), dim));
       for (double scale : {1.0, 0.3, 0.1, 0.03}) {
-        SCOPED_TRACE(testing::Message() << "dim " << dim << ", offset "
-                                        << offset << ", scale " << scale);
+        SCOPED_TRACE(testing::Message()
+                     << "dim " << dim << ", offset " << offset << ", scale " << scale);
         double cross_cpu, self_cpu, cross, self;
         vnl_matrix<double> cg_cpu, sg_cpu, cg(2000, dim), sg(2000, dim);
         CpuTerms(moving, scene, scale, &cross_cpu, cg_cpu, &self_cpu, sg_cpu);
         ASSERT_TRUE(gpu.Compute(moving.data_block(), moving.rows(), scale,
-                                scale * kDefaultEpsilonCoefficient, &cross,
-                                cg.data_block(), &self, sg.data_block()));
+                                scale * kDefaultEpsilonCoefficient, &cross, cg.data_block(), &self,
+                                sg.data_block()));
         EXPECT_NEAR(cross, cross_cpu, 1e-5 * cross_cpu);
         EXPECT_NEAR(self, self_cpu, 1e-5 * self_cpu);
         EXPECT_LT(RelativeDiff(cg, cg_cpu), 1e-4);
@@ -113,10 +113,10 @@ TEST(CudaGaussTerms, CrossOnlyAndRepeatable) {
   ASSERT_TRUE(gpu.SetScene(scene.data_block(), scene.rows(), 3));
   double c1, c2, s1;
   vnl_matrix<double> g1(4000, 3), g2(4000, 3), sg(4000, 3);
-  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient,
-                          &c1, g1.data_block(), nullptr, nullptr));
-  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient,
-                          &c2, g2.data_block(), &s1, sg.data_block()));
+  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient, &c1,
+                          g1.data_block(), nullptr, nullptr));
+  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient, &c2,
+                          g2.data_block(), &s1, sg.data_block()));
   // Bit-identical: each row is summed in a fixed order.
   EXPECT_EQ(c1, c2);
   EXPECT_EQ(g1, g2);
@@ -132,8 +132,8 @@ TEST(CudaGaussTerms, RejectsBadScenes) {
   EXPECT_FALSE(gpu.SetScene(p.data_block(), 20, 3));
   double cost = -1;
   vnl_matrix<double> grad(20, 3, -1.0);
-  EXPECT_FALSE(gpu.Compute(p.data_block(), 20, 0.5, 1.5, &cost,
-                           grad.data_block(), nullptr, nullptr));
+  EXPECT_FALSE(
+      gpu.Compute(p.data_block(), 20, 0.5, 1.5, &cost, grad.data_block(), nullptr, nullptr));
   EXPECT_EQ(cost, -1);
 }
 

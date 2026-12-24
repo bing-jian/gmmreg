@@ -28,13 +28,13 @@
 #include <string>
 #include <vector>
 
-#define CK(x)                                                              \
-  do {                                                                     \
-    cudaError_t e = (x);                                                   \
-    if (e != cudaSuccess) {                                                \
+#define CK(x)                                                                   \
+  do {                                                                          \
+    cudaError_t e = (x);                                                        \
+    if (e != cudaSuccess) {                                                     \
       fprintf(stderr, "%s:%d %s\n", __FILE__, __LINE__, cudaGetErrorString(e)); \
-      exit(1);                                                             \
-    }                                                                      \
+      exit(1);                                                                  \
+    }                                                                           \
   } while (0)
 
 static std::vector<double> Load(const char* path, int* rows) {
@@ -46,7 +46,9 @@ static std::vector<double> Load(const char* path, int* rows) {
     std::istringstream ss(line);
     double x, y, z;
     if (ss >> x >> y >> z) {
-      v.push_back(x); v.push_back(y); v.push_back(z);
+      v.push_back(x);
+      v.push_back(y);
+      v.push_back(z);
       ++*rows;
     }
   }
@@ -71,8 +73,14 @@ static void Normalize(std::vector<double>& p, int n) {
 
 // Exp variant: 0 = __expf (fast intrinsic), 1 = expf (accurate) for float;
 // double always uses exp.
-template <int V> __device__ inline float Exp(float x) { return V == 0 ? __expf(x) : expf(x); }
-template <int V> __device__ inline double Exp(double x) { return exp(x); }
+template <int V>
+__device__ inline float Exp(float x) {
+  return V == 0 ? __expf(x) : expf(x);
+}
+template <int V>
+__device__ inline double Exp(double x) {
+  return exp(x);
+}
 
 constexpr int kTile = 256;
 
@@ -80,13 +88,16 @@ constexpr int kTile = 256;
 // first summed in T, then the tile's subtotal is added to the Acc total, so
 // with T = float, Acc = double there is one double add per 256 terms.
 template <typename T, typename Acc, int V>
-__global__ void DenseGT(const T* __restrict__ A, const T* __restrict__ B,
-                        int m, int n, T neg_inv_s2, Acc* __restrict__ row,
-                        Acc* __restrict__ grad) {
+__global__ void DenseGT(const T* __restrict__ A, const T* __restrict__ B, int m, int n,
+                        T neg_inv_s2, Acc* __restrict__ row, Acc* __restrict__ grad) {
   __shared__ T sb[3 * kTile];
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
   T ax = 0, ay = 0, az = 0;
-  if (i < m) { ax = A[3 * i]; ay = A[3 * i + 1]; az = A[3 * i + 2]; }
+  if (i < m) {
+    ax = A[3 * i];
+    ay = A[3 * i + 1];
+    az = A[3 * i + 2];
+  }
   Acc sum = 0, gx = 0, gy = 0, gz = 0;
   for (int t = 0; t < n; t += kTile) {
     const int j = t + threadIdx.x;
@@ -102,14 +113,22 @@ __global__ void DenseGT(const T* __restrict__ A, const T* __restrict__ B,
     for (int k = 0; k < cnt; ++k) {
       const T dx = ax - sb[k], dy = ay - sb[kTile + k], dz = az - sb[2 * kTile + k];
       const T e = Exp<V>((dx * dx + dy * dy + dz * dz) * neg_inv_s2);
-      ts += e; tx += e * dx; ty += e * dy; tz += e * dz;
+      ts += e;
+      tx += e * dx;
+      ty += e * dy;
+      tz += e * dz;
     }
-    sum += ts; gx += tx; gy += ty; gz += tz;
+    sum += ts;
+    gx += tx;
+    gy += ty;
+    gz += tz;
     __syncthreads();
   }
   if (i < m) {
     row[i] = sum;
-    grad[3 * i] = gx; grad[3 * i + 1] = gy; grad[3 * i + 2] = gz;
+    grad[3 * i] = gx;
+    grad[3 * i + 1] = gy;
+    grad[3 * i + 2] = gz;
   }
 }
 
@@ -129,7 +148,12 @@ struct Gpu {
     CK(cudaMalloc(&dgrad, sizeof(Acc) * 3 * m));
     CK(cudaMemcpy(dB, hB.data(), sizeof(T) * 3 * n, cudaMemcpyHostToDevice));
   }
-  ~Gpu() { cudaFree(dA); cudaFree(dB); cudaFree(drow); cudaFree(dgrad); }
+  ~Gpu() {
+    cudaFree(dA);
+    cudaFree(dB);
+    cudaFree(drow);
+    cudaFree(dgrad);
+  }
   // One evaluation as the optimizer would call it: upload the moving points,
   // run, download row sums and gradient, finish on the host.
   double Eval(double s, std::vector<double>& g) {
@@ -162,7 +186,10 @@ static double TimeMs(F f, int reps) {
 }
 
 int main(int argc, char** argv) {
-  if (argc < 3) { fprintf(stderr, "usage: %s model scene [reps]\n", argv[0]); return 1; }
+  if (argc < 3) {
+    fprintf(stderr, "usage: %s model scene [reps]\n", argv[0]);
+    return 1;
+  }
   int m, n;
   auto A = Load(argv[1], &m), B = Load(argv[2], &n);
   const int reps = argc > 3 ? atoi(argv[3]) : 10;

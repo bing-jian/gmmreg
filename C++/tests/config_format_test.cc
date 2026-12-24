@@ -1,13 +1,13 @@
 // A TOML config and its INI original (converted by tools/ini_to_toml.py) must
 // give identical registration results, for every method on every test config.
 
+#include <gtest/gtest.h>
+
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <tuple>
-
-#include <gtest/gtest.h>
 
 #include "gmmreg/gmmreg_api.h"
 #include "gmmreg/utils/config.h"
@@ -35,16 +35,15 @@ std::string RunAndRead(const std::string& config, const std::string& method) {
   std::string result = ResultWithoutTimings(output);
   std::remove(output.c_str());
   // Remove the other output files the run wrote, as the other tests do.
-  for (const char* key : {"transformed_model", "final_rigid", "final_affine",
-                          "final_tps", "final_params", "final_grbf"}) {
+  for (const char* key : {"transformed_model", "final_rigid", "final_affine", "final_tps",
+                          "final_params", "final_grbf"}) {
     std::string file = parsed->GetString("FILES", key);
     if (!file.empty()) std::remove(file.c_str());
   }
   return result;
 }
 
-class IniTomlEquivalence
-    : public ::testing::TestWithParam<std::tuple<std::string, std::string>> {};
+class IniTomlEquivalence : public ::testing::TestWithParam<std::tuple<std::string, std::string>> {};
 
 TEST_P(IniTomlEquivalence, SameResult) {
   const auto& [config, method] = GetParam();
@@ -55,14 +54,13 @@ TEST_P(IniTomlEquivalence, SameResult) {
   EXPECT_EQ(ini, toml) << config << " / " << method;
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    AllMethods, IniTomlEquivalence,
-    ::testing::Combine(::testing::Values("fish_full", "fish_partial", "face"),
-                       ::testing::Values("tps_l2", "tps_kc", "grbf_l2",
-                                         "grbf_kc", "em_tps", "em_grbf")),
-    [](const auto& info) {
-      return std::get<0>(info.param) + "_" + std::get<1>(info.param);
-    });
+INSTANTIATE_TEST_SUITE_P(AllMethods, IniTomlEquivalence,
+                         ::testing::Combine(::testing::Values("fish_full", "fish_partial", "face"),
+                                            ::testing::Values("tps_l2", "tps_kc", "grbf_l2",
+                                                              "grbf_kc", "em_tps", "em_grbf")),
+                         [](const auto& info) {
+                           return std::get<0>(info.param) + "_" + std::get<1>(info.param);
+                         });
 
 // A TOML config with a misspelled key is rejected before registration runs.
 TEST(ConfigValidation, ApiRejectsUnknownTomlKey) {

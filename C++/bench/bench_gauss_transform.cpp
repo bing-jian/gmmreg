@@ -13,6 +13,8 @@
 // Example (dragon, downsampled):
 //   bench_gauss_transform expts/dragon/prepared/pclouds/pcloud_00001.txt \
 //                         expts/dragon/prepared/pclouds/pcloud_00002.txt 20
+#include <omp.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -23,16 +25,14 @@
 #include <string>
 #include <vector>
 
-#include <omp.h>
-
 #include "gmmreg/utils/gauss_transform.h"
 #include "gmmreg/utils/kdtree_gauss_transform.h"
 #include "gmmreg/utils/normalization_utils.h"
 
 using gmmreg::FastGaussTransform;
 using gmmreg::GaussTransform;
-using gmmreg::KdTree;
 using gmmreg::kDefaultEpsilonCoefficient;
+using gmmreg::KdTree;
 using gmmreg::NanoflannTree;
 using gmmreg::NeighborList;
 using gmmreg::Normalize;
@@ -46,7 +46,12 @@ static vnl_matrix<double> LoadTxt(const std::string& path) {
   while (std::getline(in, line)) {
     std::istringstream ss(line);
     double x, y, z;
-    if (ss >> x >> y >> z) { v.push_back(x); v.push_back(y); v.push_back(z); ++rows; }
+    if (ss >> x >> y >> z) {
+      v.push_back(x);
+      v.push_back(y);
+      v.push_back(z);
+      ++rows;
+    }
   }
   vnl_matrix<double> m(rows, 3);
   for (int i = 0; i < rows * 3; ++i) m.data_block()[i] = v[i];
@@ -56,8 +61,8 @@ static vnl_matrix<double> LoadTxt(const std::string& path) {
 // Same as FastGaussTransform but reuses one neighbor buffer per thread
 // instead of reserving n entries for every moving point.
 template <typename T>
-T FastGaussTransformReuse(const NanoflannTree<T>& tree, const vnl_matrix<T>& moving,
-                          T scale, vnl_matrix<T>& gradient, long* n_pairs) {
+T FastGaussTransformReuse(const NanoflannTree<T>& tree, const vnl_matrix<T>& moving, T scale,
+                          vnl_matrix<T>& gradient, long* n_pairs) {
   T* grad = gradient.data_block();
   int m = moving.rows(), dim = moving.cols();
   const T* A = moving.data_block();
@@ -121,8 +126,8 @@ struct GaussAccumulator {
 };
 
 template <typename T>
-T FusedKdGaussTransform(const NanoflannTree<T>& tree, const vnl_matrix<T>& moving,
-                        T scale, vnl_matrix<T>& gradient, long* n_pairs) {
+T FusedKdGaussTransform(const NanoflannTree<T>& tree, const vnl_matrix<T>& moving, T scale,
+                        vnl_matrix<T>& gradient, long* n_pairs) {
   const int m = moving.rows();
   const T* A = moving.data_block();
   const T* B = tree.matrix_adaptor.derived().data_block();
@@ -135,8 +140,8 @@ T FusedKdGaussTransform(const NanoflannTree<T>& tree, const vnl_matrix<T>& movin
   long pairs = 0;
 #pragma omp parallel for reduction(+ : pairs)
   for (int j = 0; j < m; ++j) {
-    GaussAccumulator<T, typename KdTree<T>::IndexType> acc{
-        cutoff * cutoff, T(1) / (scale * scale), &A[j * 3], B};
+    GaussAccumulator<T, typename KdTree<T>::IndexType> acc{cutoff * cutoff, T(1) / (scale * scale),
+                                                           &A[j * 3], B};
     pairs += tree.tree.radiusSearchCustomCallback(&A[j * 3], acc, params);
     for (int d = 0; d < 3; ++d) grad[j * 3 + d] = acc.g[d];
     row_sum[j] = acc.s;
@@ -190,8 +195,7 @@ struct HashGrid3 {
     cell_start.assign(ncells + 1, 0);
     for (int i = 0; i < n; ++i) {
       int c[3];
-      for (int d = 0; d < 3; ++d)
-        c[d] = std::min(dims[d] - 1, int((B[i * 3 + d] - lo[d]) / h));
+      for (int d = 0; d < 3; ++d) c[d] = std::min(dims[d] - 1, int((B[i * 3 + d] - lo[d]) / h));
       cell_of[i] = (c[2] * dims[1] + c[1]) * dims[0] + c[0];
       ++cell_start[cell_of[i] + 1];
     }
@@ -208,8 +212,8 @@ struct HashGrid3 {
 // Same sum as FastGaussTransform (pairs within the 3.03 sigma cutoff), using
 // a HashGrid3 built for this sigma instead of the k-d tree.
 template <typename T>
-T HashGridGaussTransform(const HashGrid3<T>& grid, const vnl_matrix<T>& moving,
-                         int n, T scale, vnl_matrix<T>& gradient, long* n_pairs) {
+T HashGridGaussTransform(const HashGrid3<T>& grid, const vnl_matrix<T>& moving, int n, T scale,
+                         vnl_matrix<T>& gradient, long* n_pairs) {
   const int m = moving.rows();
   const T* A = moving.data_block();
   T* grad = gradient.data_block();
@@ -272,10 +276,14 @@ static double TimeMs(F f, int reps) {
 }
 
 int main(int argc, char** argv) {
-  if (argc < 4) { fprintf(stderr, "usage: %s model.txt scene.txt reps_exact\n", argv[0]); return 1; }
+  if (argc < 4) {
+    fprintf(stderr, "usage: %s model.txt scene.txt reps_exact\n", argv[0]);
+    return 1;
+  }
   vnl_matrix<double> model = LoadTxt(argv[1]), scene = LoadTxt(argv[2]);
   int reps_exact = atoi(argv[3]);
-  vnl_vector<double> c; double s;
+  vnl_vector<double> c;
+  double s;
   Normalize(model, c, s);
   Normalize(scene, c, s);
   int m = model.rows(), n = scene.rows();
@@ -286,9 +294,9 @@ int main(int argc, char** argv) {
   vnl_matrix<double> g(m, 3);
   printf("k-d tree build: %.2f ms (once for all sigmas)\n", t_tree);
 
-  printf("%6s %10s %10s %10s %10s %10s %10s %8s %10s %10s %10s\n", "sigma", "exact_ms",
-         "kdtree_ms", "kdreuse_ms", "kdfused_ms", "grid_ms", "gbuild_ms", "pairs_%", "e_exact",
-         "e_kd", "e_grid");
+  printf("%6s %10s %10s %10s %10s %10s %10s %8s %10s %10s %10s\n", "sigma", "exact_ms", "kdtree_ms",
+         "kdreuse_ms", "kdfused_ms", "grid_ms", "gbuild_ms", "pairs_%", "e_exact", "e_kd",
+         "e_grid");
   for (double sigma : {0.5, 0.2, 0.1, 0.05, 0.02}) {
     double e_exact = 0, e_kd = 0, e_grid = 0;
     long pairs = 0, grid_pairs = 0;
@@ -302,15 +310,17 @@ int main(int argc, char** argv) {
     HashGrid3<double> grid;
     const double cutoff = sigma * kDefaultEpsilonCoefficient;
     double t_gb = TimeMs([&] { grid.Build(scene, cutoff); }, 5);
-    double t_grid = TimeMs([&] {
-      HashGrid3<double> gr;
-      gr.Build(scene, cutoff);
-      e_grid = HashGridGaussTransform(gr, model, n, sigma, g, &grid_pairs);
-    }, 5);
+    double t_grid = TimeMs(
+        [&] {
+          HashGrid3<double> gr;
+          gr.Build(scene, cutoff);
+          e_grid = HashGridGaussTransform(gr, model, n, sigma, g, &grid_pairs);
+        },
+        5);
     const double grad_diff = (g - g_kd).absolute_value_max() / g_kd.absolute_value_max();
     printf("%6.2f %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %8.2f %10.3e %10.3e %10.3e%s\n", sigma,
-           t_exact, t_kd, t_re, t_fu, t_grid, t_gb, 100.0 * pairs / (double(m) * n), e_exact,
-           e_kd, e_grid, (grid_pairs == pairs && fused_pairs == pairs) ? "" : "  PAIR COUNT MISMATCH");
+           t_exact, t_kd, t_re, t_fu, t_grid, t_gb, 100.0 * pairs / (double(m) * n), e_exact, e_kd,
+           e_grid, (grid_pairs == pairs && fused_pairs == pairs) ? "" : "  PAIR COUNT MISMATCH");
     if (fused_diff > 1e-9) printf("       fused gradient differs: %.2e relative\n", fused_diff);
     if (grad_diff > 1e-9) printf("       grid gradient differs: %.2e relative\n", grad_diff);
   }

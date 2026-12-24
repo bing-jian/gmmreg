@@ -10,10 +10,7 @@ template <typename T>
 void Normalize(vnl_matrix<T>& x, vnl_vector<T>& centroid, T& scale);
 
 template <typename T>
-void Denormalize(vnl_matrix<T>& x, const vnl_vector<T>& centroid,
-                 const T scale);
-
-
+void Denormalize(vnl_matrix<T>& x, const vnl_vector<T>& centroid, const T scale);
 
 template <typename T>
 void Normalize(vnl_matrix<T>& x, vnl_vector<T>& centroid, T& scale) {
@@ -37,8 +34,7 @@ void Normalize(vnl_matrix<T>& x, vnl_vector<T>& centroid, T& scale) {
 }
 
 template <typename T>
-void Denormalize(vnl_matrix<T>& x, const vnl_vector<T>& centroid,
-                 const T scale) {
+void Denormalize(vnl_matrix<T>& x, const vnl_vector<T>& centroid, const T scale) {
   int n = x.rows();
   if (n == 0) return;
   int d = x.cols();
@@ -50,4 +46,4 @@ void Denormalize(vnl_matrix<T>& x, const vnl_vector<T>& centroid,
 
 }  // namespace gmmreg
 
-#endif // GMMREG_UTILS_NORMALIZATION_UTILS_H_
+#endif  // GMMREG_UTILS_NORMALIZATION_UTILS_H_

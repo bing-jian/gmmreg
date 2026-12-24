@@ -26,6 +26,9 @@
 // Accuracy is deterministic (results don't depend on the thread count), so
 // --repeat only matters for timing. Set OMP_NUM_THREADS to choose threads.
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -36,9 +39,6 @@
 #include <sstream>
 #include <string>
 #include <vector>
-
-#include <fcntl.h>
-#include <unistd.h>
 
 #include "golden/golden_cases.h"
 
@@ -83,14 +83,22 @@ bool ParseArgs(int argc, char** argv, Options* o) {
     const std::string a = argv[i];
     auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
     const char* v = nullptr;
-    if (a == "--data_dir" && (v = next())) o->data_dir = v;
-    else if (a == "--groups" && (v = next())) o->groups = Split(v);
-    else if (a == "--methods" && (v = next())) o->methods = Split(v);
-    else if (a == "--repeat" && (v = next())) o->repeat = std::max(1, std::atoi(v));
-    else if (a == "--csv" && (v = next())) o->csv = v;
-    else if (a == "--verbose") o->verbose = true;
-    else if (a == "--single_precision") o->single_precision = true;
-    else if (a == "--gpu") o->gpu = true;
+    if (a == "--data_dir" && (v = next()))
+      o->data_dir = v;
+    else if (a == "--groups" && (v = next()))
+      o->groups = Split(v);
+    else if (a == "--methods" && (v = next()))
+      o->methods = Split(v);
+    else if (a == "--repeat" && (v = next()))
+      o->repeat = std::max(1, std::atoi(v));
+    else if (a == "--csv" && (v = next()))
+      o->csv = v;
+    else if (a == "--verbose")
+      o->verbose = true;
+    else if (a == "--single_precision")
+      o->single_precision = true;
+    else if (a == "--gpu")
+      o->gpu = true;
     else {
       std::fprintf(stderr, "bench_golden: unknown or incomplete option %s\n", a.c_str());
       return false;
@@ -128,7 +136,8 @@ void RunCaseGroup(const std::string& group, const Options& o, std::ofstream* csv
   const std::string unit = cases[0].unit;
   std::fprintf(out, "\n### %s (%zu cases; RMS in %s)\n\n", group.c_str(), cases.size(),
                unit.c_str());
-  std::fprintf(out, "| Method | Mean RMS | Worst RMS | Mean ID accuracy | Lowest ID accuracy "
+  std::fprintf(out,
+               "| Method | Mean RMS | Worst RMS | Mean ID accuracy | Lowest ID accuracy "
                "| Failed runs | Median time (ms) | Total time (s) |\n");
   std::fprintf(out, "| --- | --- | --- | --- | --- | --- | --- | --- |\n");
   for (const auto& method : methods) {
@@ -177,8 +186,9 @@ void RunScaling(const Options& o, std::ofstream* csv) {
   std::fprintf(out,
                "\n### scaling (3D, 5x5x5 grid of control points; RMS in %% of scale; "
                "off-surface RMS counts only the error along the scene's surface normal)\n\n");
-  std::fprintf(out, "| Method | Points | RMS | Off-surface RMS | Median time (s) |\n"
-                    "| --- | --- | --- | --- | --- |\n");
+  std::fprintf(out,
+               "| Method | Points | RMS | Off-surface RMS | Median time (s) |\n"
+               "| --- | --- | --- | --- | --- |\n");
   for (const auto& method : o.methods) {
     for (const Case& c : cases) {
       const int n = c.model.rows();
@@ -198,9 +208,8 @@ void RunScaling(const Options& o, std::ofstream* csv) {
                    ms / 1000);
       std::fflush(out);
       if (csv)
-        *csv << "scaling," << c.name << "," << method << "," << (r.ok ? 1 : 0) << ","
-             << r.score.rms << "," << r.score.id_accuracy << "," << ms << ","
-             << r.score.normal_rms << "\n";
+        *csv << "scaling," << c.name << "," << method << "," << (r.ok ? 1 : 0) << "," << r.score.rms
+             << "," << r.score.id_accuracy << "," << ms << "," << r.score.normal_rms << "\n";
     }
   }
 }
@@ -216,7 +225,8 @@ void RunDragon(const Options& o, std::ofstream* csv) {
                "\n### dragon (rigid; 15 pairs per separation; "
                "success = rotation error < %.2f deg)\n\n",
                g::DragonSuccessDegrees());
-  std::fprintf(out, "| Separation | Succeeded | Mean error of successes (deg) "
+  std::fprintf(out,
+               "| Separation | Succeeded | Mean error of successes (deg) "
                "| Median RMS of successes (mm) | Median time (ms) | Total time (s) |\n");
   std::fprintf(out, "| --- | --- | --- | --- | --- | --- |\n");
   for (int sep : {24, 48, 72, 96}) {
@@ -228,8 +238,7 @@ void RunDragon(const Options& o, std::ofstream* csv) {
       std::vector<double> times;
       g::DragonResult r{};
       for (int k = 0; k < o.repeat; ++k) {
-        r = g::RunDragonPair(o.data_dir, a, b, poses, "bench_golden", o.single_precision,
-                             o.gpu);
+        r = g::RunDragonPair(o.data_dir, a, b, poses, "bench_golden", o.single_precision, o.gpu);
         times.push_back(r.elapsed_ms);
         total_ms += r.elapsed_ms;
       }
@@ -241,8 +250,8 @@ void RunDragon(const Options& o, std::ofstream* csv) {
         rms.push_back(r.rms);
       }
       if (csv)
-        *csv << "dragon-" << sep << "," << a << " -> " << b << ",rigid," << (r.ok ? 1 : 0)
-             << "," << r.rms << "," << r.rotation_error << "," << Median(times) << ",\n";
+        *csv << "dragon-" << sep << "," << a << " -> " << b << ",rigid," << (r.ok ? 1 : 0) << ","
+             << r.rms << "," << r.rotation_error << "," << Median(times) << ",\n";
     }
     char mean_err[32] = "-", median_rms[32] = "-";
     if (successes) {

@@ -22,8 +22,8 @@
 #include <type_traits>
 #include <vector>
 
-#include "gmmreg/utils/kdtree_gauss_transform.h"
 #include "gmmreg/utils/grid_kernel.h"
+#include "gmmreg/utils/kdtree_gauss_transform.h"
 
 namespace gmmreg {
 
@@ -136,15 +136,13 @@ class HashGrid {
   /// kDefaultEpsilonCoefficient (it may be smaller). `gradient` must be m x dim.
   /// Per-row sums are added in index order, so the result does not depend on
   /// the number of OpenMP threads.
-  T CutoffGaussTransform(const vnl_matrix<T>& moving, T scale,
-                         vnl_matrix<T>& gradient) const {
+  T CutoffGaussTransform(const vnl_matrix<T>& moving, T scale, vnl_matrix<T>& gradient) const {
     if (n_ == 0) {  // empty, or Build failed
       gradient.fill(T(0));
       return 0;
     }
     // The dimension is a template parameter so the inner loops unroll.
-    return dim_ == 2 ? Sum<2>(moving, scale, gradient)
-                     : Sum<3>(moving, scale, gradient);
+    return dim_ == 2 ? Sum<2>(moving, scale, gradient) : Sum<3>(moving, scale, gradient);
   }
 
  private:
@@ -161,15 +159,14 @@ class HashGrid {
     const bool simd = use_simd_ && std::is_same<T, double>::value;
     const GridRunKernelFloat kernel_float =
         simd && !fpts_.empty() ? SimdGridRunKernelFloat(dim) : nullptr;
-    const GridRunKernel kernel =
-        simd && !kernel_float ? SimdGridRunKernel(dim) : nullptr;
+    const GridRunKernel kernel = simd && !kernel_float ? SimdGridRunKernel(dim) : nullptr;
     const float* fx = fpts_.data();
     const float* fy = fx + n_;
     const float* fz = dim == 3 ? fy + n_ : nullptr;
     const T* px = pts_.data();
     const T* py = px + n_;
     const T* pz = dim == 3 ? py + n_ : nullptr;
-    #pragma omp parallel for
+#pragma omp parallel for
     for (int j = 0; j < m; ++j) {
       const T* a = &A[j * dim];
       int lo_c[3] = {0, 0, 0}, hi_c[3] = {0, 0, 0};
@@ -205,18 +202,15 @@ class HashGrid {
           if (kernel_float) {
             // As below, only reached with T = double.
             kernel_float(fx, fy, fz, begin, end, af, float(r2), float(inv_h2),
-                         reinterpret_cast<double*>(&s),
-                         reinterpret_cast<double*>(g));
+                         reinterpret_cast<double*>(&s), reinterpret_cast<double*>(g));
             continue;
           }
           if (kernel) {
             // Only reached with T = double; the casts are no-ops then.
-            kernel(reinterpret_cast<const double*>(px),
-                   reinterpret_cast<const double*>(py),
+            kernel(reinterpret_cast<const double*>(px), reinterpret_cast<const double*>(py),
                    reinterpret_cast<const double*>(pz), begin, end,
-                   reinterpret_cast<const double*>(a), double(r2),
-                   double(inv_h2), reinterpret_cast<double*>(&s),
-                   reinterpret_cast<double*>(g));
+                   reinterpret_cast<const double*>(a), double(r2), double(inv_h2),
+                   reinterpret_cast<double*>(&s), reinterpret_cast<double*>(g));
             continue;
           }
           for (int k = begin; k < end; ++k) {
@@ -248,8 +242,8 @@ class HashGrid {
   T h_ = 0, lo_[3] = {0, 0, 0};
   int dims_[3] = {1, 1, 1};
   std::vector<int> cell_start_;  // ncells + 1 offsets into pts_ (in points)
-  std::vector<T> pts_;  // fixed points sorted by cell: all x, then y, then z
-  std::vector<float> fpts_;  // pts_ - lo_ in float, if single precision
+  std::vector<T> pts_;           // fixed points sorted by cell: all x, then y, then z
+  std::vector<float> fpts_;      // pts_ - lo_ in float, if single precision
   bool use_simd_ = true, single_precision_ = false;
 };
 
@@ -258,8 +252,8 @@ class HashGrid {
 // level: the k-d tree and the grid give the same sum up to summation order,
 // but the decision samples points and costs O(32 n).
 template <typename T>
-bool UseHashGrid(const vnl_matrix<T>& moving, const vnl_matrix<T>& fixed,
-                 T scale, double threshold = kDefaultGridPairFraction) {
+bool UseHashGrid(const vnl_matrix<T>& moving, const vnl_matrix<T>& fixed, T scale,
+                 double threshold = kDefaultGridPairFraction) {
   return (fixed.cols() == 2 || fixed.cols() == 3) &&
          EstimatePairFractionWithinCutoff(moving, fixed, scale) > threshold;
 }

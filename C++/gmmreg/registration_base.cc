@@ -1,8 +1,8 @@
 #include "gmmreg/registration_base.h"
 
-#include <chrono>
-
 #include <assert.h>
+
+#include <chrono>
 #include <fstream>
 #include <iostream>
 
@@ -21,12 +21,10 @@ using Clock = std::chrono::steady_clock;
 
 // Milliseconds since `start`.
 double MillisecondsSince(Clock::time_point start) {
-  return std::chrono::duration<double, std::milli>(Clock::now() - start)
-      .count();
+  return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
 }
 
 }  // namespace
-
 
 int RegistrationBase::Run(const std::string& config_file) {
   if (Initialize(config_file) < 0) {
@@ -37,8 +35,7 @@ int RegistrationBase::Run(const std::string& config_file) {
   const Clock::time_point start = Clock::now();
   StartRegistration(params);
   elapsed_time_in_ms_ = MillisecondsSince(start);
-  std::cout << "Registration took " << elapsed_time_in_ms_ << " milliseconds."
-      << std::endl;
+  std::cout << "Registration took " << elapsed_time_in_ms_ << " milliseconds." << std::endl;
   SaveResults(config_file, params);
   SaveJsonOutput(config_file, params);
   return 0;
@@ -54,13 +51,12 @@ int RegistrationBase::Initialize(const std::string& config_file) {
   const Clock::time_point start = Clock::now();
   PrepareBasisKernel();
   initialization_time_in_ms_ = MillisecondsSince(start);
-  std::cout << "Init took " << initialization_time_in_ms_ << " milliseconds."
-      << std::endl;
+  std::cout << "Init took " << initialization_time_in_ms_ << " milliseconds." << std::endl;
   return 0;
 }
 
 int RegistrationBase::SetModelAndScene(const vnl_matrix<double>& model,
-                           const vnl_matrix<double>& scene) {
+                                       const vnl_matrix<double>& scene) {
   if (model.cols() != scene.cols()) return -1;
   model_ = model;
   scene_ = scene;
@@ -77,8 +73,7 @@ void RegistrationBase::BuildTrees() {
 }
 
 int RegistrationBase::Prepare(const RegistrationInput& input) {
-  if (input.scales.empty() ||
-      input.scales.size() != input.max_func_evals.size()) return -1;
+  if (input.scales.empty() || input.scales.size() != input.max_func_evals.size()) return -1;
   if (SetModelAndScene(input.model, input.scene) < 0) return -1;
 
   normalize_ = input.normalize ? 1 : 0;
@@ -126,15 +121,13 @@ int RegistrationBase::RunWithData(const RegistrationInput& input) {
 }
 
 int RegistrationBase::PrepareInput(const std::string& config_file) {
-  const std::string model_file =
-      gmmreg::GetConfigString(common_section_, "model", "", config_file);
+  const std::string model_file = gmmreg::GetConfigString(common_section_, "model", "", config_file);
   vnl_matrix<double> model;
   if (LoadMatrixFromTxt(model_file.c_str(), model) < 0) {
     return -1;
   }
 
-  const std::string scene_file =
-      gmmreg::GetConfigString(common_section_, "scene", "", config_file);
+  const std::string scene_file = gmmreg::GetConfigString(common_section_, "scene", "", config_file);
   vnl_matrix<double> scene;
   if (LoadMatrixFromTxt(scene_file.c_str(), scene) < 0) {
     return -1;
@@ -146,7 +139,8 @@ int RegistrationBase::PrepareInput(const std::string& config_file) {
 int RegistrationBase::SetCtrlPts(const char* filename) {
   if (strlen(filename) == 0) {
     std::cout << "The control point set is not specified, "
-                 "the model points are used as control points." << std::endl;
+                 "the model points are used as control points."
+              << std::endl;
     ctrl_pts_ = model_;
     n_ = ctrl_pts_.rows();
     return n_;
@@ -178,40 +172,39 @@ void RegistrationBase::SaveElapsedTime(const std::string& config_file) {
   SaveVectorToAsciiFile(elapsed_time_file.c_str(), elapsed_time);
 }
 
-void RegistrationBase::SaveTransformed(const char* filename,
-    const vnl_vector<double>& params, const std::string& config_file) {
+void RegistrationBase::SaveTransformed(const char* filename, const vnl_vector<double>& params,
+                                       const std::string& config_file) {
   std::ofstream outfile(filename, std::ios_base::out);
   PerformTransform(params);
   DenormalizeAll();
   transformed_model_.print(outfile);
 
   const std::string correspondence_section = "CORRESPONDENCE";
-  int num = gmmreg::GetConfigInt(correspondence_section,
-                                 "num_of_thresholds", 0, config_file);
+  int num = gmmreg::GetConfigInt(correspondence_section, "num_of_thresholds", 0, config_file);
   if (num > 0) {
-    const std::string pairs_file = gmmreg::GetConfigString(
-        correspondence_section, "matched_pairs", "", config_file);
+    const std::string pairs_file =
+        gmmreg::GetConfigString(correspondence_section, "matched_pairs", "", config_file);
     std::ofstream pairs_out(pairs_file, std::ios_base::out);
     double min_threshold, max_threshold, interval;
-    min_threshold = gmmreg::GetConfigDouble(correspondence_section,
-                                            "min_threshold", 0, config_file);
-    max_threshold = gmmreg::GetConfigDouble(correspondence_section,
-                                            "max_threshold", 0, config_file);
+    min_threshold =
+        gmmreg::GetConfigDouble(correspondence_section, "min_threshold", 0, config_file);
+    max_threshold =
+        gmmreg::GetConfigDouble(correspondence_section, "max_threshold", 0, config_file);
     if (num == 1) {
       interval = 0.0f;
     } else {
       interval = (max_threshold - min_threshold) / (num - 1);
     }
-    //vnl_matrix<double> working_M, working_S;
+    // vnl_matrix<double> working_M, working_S;
     vnl_matrix<double> dist;
     vnl_matrix<int> pairs;
     ComputeSquaredDistanceMatrix(transformed_model_, scene_, dist);
     for (int i = 0; i < num; ++i) {
-      double threshold  = min_threshold + i * interval;
+      double threshold = min_threshold + i * interval;
       // int n_match = find_working_pair(model, scene, transformed_model,
       //                                threshold, working_M, working_S);
       FindNearestPairs<double>(dist, pairs, threshold * threshold);
-      //printf("%f : %d\n",threshold, n_match);
+      // printf("%f : %d\n",threshold, n_match);
       pairs_out << "distance threshold : " << threshold << std::endl;
       pairs_out << "# of matched point pairs : " << pairs.cols() << std::endl;
       int j;
@@ -227,8 +220,7 @@ void RegistrationBase::SaveTransformed(const char* filename,
       pairs_out << std::endl;
     }
   }
-  std::cout << "Please find the transformed model set in "
-            << filename << std::endl;
+  std::cout << "Please find the transformed model set in " << filename << std::endl;
 }
 
 void RegistrationBase::PrepareCommonOptions(const std::string& config_file) {
@@ -251,34 +243,31 @@ void RegistrationBase::NormalizeModelAndScene() {
 }
 
 void RegistrationBase::SaveJsonOutput(const std::string& config_file,
-                          const vnl_vector<double>& params) {
+                                      const vnl_vector<double>& params) {
   const std::string json_file =
       gmmreg::GetConfigString(common_section_, "output_json", "", config_file);
-  SaveOutputToJson(json_file.c_str(), params, transformed_model_,
-                   elapsed_time_in_ms_, initialization_time_in_ms_);
+  SaveOutputToJson(json_file.c_str(), params, transformed_model_, elapsed_time_in_ms_,
+                   initialization_time_in_ms_);
 }
 
 void RegistrationBase::MultiScaleOptions(const std::string& config_file) {
   level_ = gmmreg::GetConfigInt(section_, "level", 1, config_file);
-  single_precision_ =
-      gmmreg::GetConfigInt(section_, "single_precision", 0, config_file);
+  single_precision_ = gmmreg::GetConfigInt(section_, "single_precision", 0, config_file);
   gpu_ = gmmreg::GetConfigInt(section_, "gpu", 0, config_file);
   if (gpu_ && !gmmreg::CudaGaussTransformAvailable()) {
-    std::cerr << "gpu = " << gpu_ << " ignored: "
-              << "this build has no CUDA path or no CUDA device is present; "
+    std::cerr << "gpu = " << gpu_
+              << " ignored: " << "this build has no CUDA path or no CUDA device is present; "
               << "using the CPU." << std::endl;
     gpu_ = 0;
   }
-  ParseTokens(
-      gmmreg::GetConfigString(section_, "sigma", "", config_file),
-      kListDelimiters, &scales_);
+  ParseTokens(gmmreg::GetConfigString(section_, "sigma", "", config_file), kListDelimiters,
+              &scales_);
   if (scales_.size() < level_) {
     std::cerr << " Need more 'sigma' parameters. " << std::endl;
     exit(1);
   }
-  ParseTokens(
-      gmmreg::GetConfigString(section_, "max_function_evals", "", config_file),
-      kListDelimiters, &max_func_evals_);
+  ParseTokens(gmmreg::GetConfigString(section_, "max_function_evals", "", config_file),
+              kListDelimiters, &max_func_evals_);
   if (max_func_evals_.size() < level_) {
     std::cerr << " Need more 'max_func_evals' parameters. " << std::endl;
     exit(1);

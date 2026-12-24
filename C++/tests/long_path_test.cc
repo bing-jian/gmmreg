@@ -3,13 +3,13 @@
 // at 79 characters, and every other path at 255; the run then failed to read
 // its input while gmmreg_api still returned 0.
 
+#include <gtest/gtest.h>
+#include <vnl/vnl_matrix.h>
+
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
-
-#include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include "gmmreg/gmmreg_api.h"
 #include "gmmreg/utils/io_utils.h"

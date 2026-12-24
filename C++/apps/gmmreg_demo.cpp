@@ -16,15 +16,13 @@ int main(int argc, char* argv[]) {
   }
 
   if (args.size() < 2) {
-    std::cerr << "Usage: " << argv[0]
-              << " [--verbose] config_file method" << std::endl;
+    std::cerr << "Usage: " << argv[0] << " [--verbose] config_file method" << std::endl;
     print_usage();
     return -1;
   }
 
   if (verbose) {
-    std::cout << "Robust Point Set Registration Using Gaussian Mixture Models"
-              << std::endl;
+    std::cout << "Robust Point Set Registration Using Gaussian Mixture Models" << std::endl;
     std::cout << "Compiled on " << __DATE__ << ", " << __TIME__ << std::endl;
     std::cout << "Copyright Bing Jian & Baba C. Vemuri" << std::endl;
   }

@@ -74,8 +74,8 @@ inline float ExpNonPositive(float x) {
 // by zero, so the loop vectorizes. In float, the per-run sums are float and
 // are added to the caller's double sums.
 template <typename F, int dim>
-inline void Run(const F* px, const F* py, const F* pz, int begin, int end,
-                const F* a, F r2, F inv_h2, double* s, double* g) {
+inline void Run(const F* px, const F* py, const F* pz, int begin, int end, const F* a, F r2,
+                F inv_h2, double* s, double* g) {
   const F a0 = a[0], a1 = a[1], a2 = dim == 3 ? a[2] : F(0);
   F s0 = 0, g0 = 0, g1 = 0, g2 = 0;
 #pragma omp simd reduction(+ : s0, g0, g1, g2)
@@ -97,27 +97,23 @@ inline void Run(const F* px, const F* py, const F* pz, int begin, int end,
 
 }  // namespace
 
-void GridRunAvx2Dim2(const double* px, const double* py, const double* pz,
-                     int begin, int end, const double* a, double r2,
-                     double inv_h2, double* s, double* g) {
+void GridRunAvx2Dim2(const double* px, const double* py, const double* pz, int begin, int end,
+                     const double* a, double r2, double inv_h2, double* s, double* g) {
   Run<double, 2>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
 }
 
-void GridRunAvx2Dim3(const double* px, const double* py, const double* pz,
-                     int begin, int end, const double* a, double r2,
-                     double inv_h2, double* s, double* g) {
+void GridRunAvx2Dim3(const double* px, const double* py, const double* pz, int begin, int end,
+                     const double* a, double r2, double inv_h2, double* s, double* g) {
   Run<double, 3>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
 }
 
-void GridRunAvx2FloatDim2(const float* px, const float* py, const float* pz,
-                          int begin, int end, const float* a, float r2,
-                          float inv_h2, double* s, double* g) {
+void GridRunAvx2FloatDim2(const float* px, const float* py, const float* pz, int begin, int end,
+                          const float* a, float r2, float inv_h2, double* s, double* g) {
   Run<float, 2>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
 }
 
-void GridRunAvx2FloatDim3(const float* px, const float* py, const float* pz,
-                          int begin, int end, const float* a, float r2,
-                          float inv_h2, double* s, double* g) {
+void GridRunAvx2FloatDim3(const float* px, const float* py, const float* pz, int begin, int end,
+                          const float* a, float r2, float inv_h2, double* s, double* g) {
   Run<float, 3>(px, py, pz, begin, end, a, r2, inv_h2, s, g);
 }
 

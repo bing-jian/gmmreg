@@ -3,6 +3,7 @@
 
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -15,8 +16,8 @@ namespace gmmreg {
 // normalizing). If some column sum is below 1e-12, P is all zeros and E is
 // left unchanged.
 template <typename T>
-void ComputeP(const vnl_matrix<T>& x, const vnl_matrix<T>& y, vnl_matrix<T>& P,
-              T& E, T sigma, int outliers);
+void ComputeP(const vnl_matrix<T>& x, const vnl_matrix<T>& y, vnl_matrix<T>& P, T& E, T sigma,
+              int outliers);
 
 // What the M step needs from P, without storing the m x s matrix:
 // p1[i] = sum_j P(i, j) and py = P * y (m x d), with E as in ComputeP.
@@ -28,10 +29,9 @@ template <typename T>
 bool ComputePStats(const vnl_matrix<T>& x, const vnl_matrix<T>& y, T sigma, int outliers,
                    vnl_vector<T>* p1, vnl_matrix<T>* py, T* E);
 
-
 template <typename T>
-void ComputeP(const vnl_matrix<T>& x, const vnl_matrix<T>& y, vnl_matrix<T>& P,
-              T& E, T sigma, int outliers) {
+void ComputeP(const vnl_matrix<T>& x, const vnl_matrix<T>& y, vnl_matrix<T>& P, T& E, T sigma,
+              int outliers) {
   T k;
   k = -2 * sigma * sigma;
 
@@ -128,4 +128,4 @@ bool ComputePStats(const vnl_matrix<T>& x, const vnl_matrix<T>& y, T sigma, int 
 
 }  // namespace gmmreg
 
-#endif // GMMREG_UTILS_EM_UTILS_H_
+#endif  // GMMREG_UTILS_EM_UTILS_H_

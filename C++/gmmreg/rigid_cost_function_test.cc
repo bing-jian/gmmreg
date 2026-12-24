@@ -1,30 +1,38 @@
-#include <cmath>
-#include <memory>
+#include "gmmreg/rigid_cost_function.h"
 
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 
+#include <cmath>
+#include <memory>
+
 #include "gmmreg/rigid_registration.h"
-#include "gmmreg/rigid_cost_function.h"
 
 namespace {
 
 // Small 2-D point sets used across multiple tests.
 vnl_matrix<double> MakeModel2D() {
   vnl_matrix<double> m(3, 2);
-  m(0, 0) = 0.0; m(0, 1) = 0.0;
-  m(1, 0) = 1.0; m(1, 1) = 0.0;
-  m(2, 0) = 0.5; m(2, 1) = 1.0;
+  m(0, 0) = 0.0;
+  m(0, 1) = 0.0;
+  m(1, 0) = 1.0;
+  m(1, 1) = 0.0;
+  m(2, 0) = 0.5;
+  m(2, 1) = 1.0;
   return m;
 }
 
 vnl_matrix<double> MakeScene2D() {
   vnl_matrix<double> s(4, 2);
-  s(0, 0) = 0.1; s(0, 1) = 0.1;
-  s(1, 0) = 0.9; s(1, 1) = 0.1;
-  s(2, 0) = 0.5; s(2, 1) = 0.9;
-  s(3, 0) = 0.5; s(3, 1) = 0.5;
+  s(0, 0) = 0.1;
+  s(0, 1) = 0.1;
+  s(1, 0) = 0.9;
+  s(1, 1) = 0.1;
+  s(2, 0) = 0.5;
+  s(2, 1) = 0.9;
+  s(3, 0) = 0.5;
+  s(3, 1) = 0.5;
   return s;
 }
 
@@ -48,9 +56,12 @@ class RigidCostFunction2DTest : public ::testing::Test {
 TEST(RigidCostFunctionEval, NegatesEnergyAndGradient) {
   gmmreg::RigidCostFunction func;
   vnl_matrix<double> g(3, 2);
-  g(0, 0) = 1.0; g(0, 1) = 2.0;
-  g(1, 0) = 3.0; g(1, 1) = 4.0;
-  g(2, 0) = 5.0; g(2, 1) = 6.0;
+  g(0, 0) = 1.0;
+  g(0, 1) = 2.0;
+  g(1, 0) = 3.0;
+  g(1, 1) = 4.0;
+  g(2, 0) = 5.0;
+  g(2, 1) = 6.0;
 
   double result = func.Eval(7.5, &g);
   EXPECT_DOUBLE_EQ(result, -7.5);
@@ -91,7 +102,8 @@ TEST(RigidCostFunctionSetBase, TwoDimensionalGivesThreeUnknowns) {
 
 TEST(RigidCostFunctionSetBase, ThreeDimensionalGivesSevenUnknowns) {
   vnl_matrix<double> model(3, 3), scene(4, 3);
-  model.fill(0.0); scene.fill(0.0);
+  model.fill(0.0);
+  scene.fill(0.0);
 
   gmmreg::RigidRegistration reg;
   reg.SetModelAndScene(model, scene);
@@ -107,7 +119,8 @@ TEST(RigidCostFunctionSetBase, ThreeDimensionalGivesSevenUnknowns) {
 TEST(BaseSetModelAndScene, DimensionMismatchReturnsError) {
   gmmreg::RigidRegistration reg;
   vnl_matrix<double> model(3, 2), scene(4, 3);  // 2-D vs 3-D
-  model.fill(0.0); scene.fill(0.0);
+  model.fill(0.0);
+  scene.fill(0.0);
   EXPECT_LT(reg.SetModelAndScene(model, scene), 0);
 }
 
@@ -155,7 +168,9 @@ TEST_F(RigidCostFunction2DTest, GradientAtIdentityIsFinite) {
 
 TEST_F(RigidCostFunction2DTest, MatchesNumericalGradient) {
   vnl_vector<double> x(3);
-  x[0] = 0.1; x[1] = -0.1; x[2] = 0.05;
+  x[0] = 0.1;
+  x[1] = -0.1;
+  x[2] = 0.05;
 
   // Analytical gradient (gradf uses gradient_ set by the preceding f call).
   func_.f(x);
@@ -167,12 +182,12 @@ TEST_F(RigidCostFunction2DTest, MatchesNumericalGradient) {
   vnl_vector<double> ng(3, 0.0);
   for (int i = 0; i < 3; ++i) {
     vnl_vector<double> xp = x, xm = x;
-    xp[i] += h; xm[i] -= h;
+    xp[i] += h;
+    xm[i] -= h;
     ng[i] = (func_.f(xp) - func_.f(xm)) / (2.0 * h);
   }
 
-  for (int i = 0; i < 3; ++i)
-    EXPECT_NEAR(ag[i], ng[i], 1e-4) << "gradient mismatch at index " << i;
+  for (int i = 0; i < 3; ++i) EXPECT_NEAR(ag[i], ng[i], 1e-4) << "gradient mismatch at index " << i;
 }
 
 // ── Hash grid vs k-d tree switch ──────────────────────────────────────────────────
@@ -211,8 +226,7 @@ TEST(RigidCostFunctionGridSwitch, PicksSumPerScaleAndCostsAgree) {
 
   // At 0.01 about 0.3% of pairs are within the cutoff: below the threshold.
   for (double scale : {0.5, 0.01, 0.5}) {
-    EXPECT_EQ(gmmreg::UseHashGrid(model, scene, scale), scale > 0.1)
-        << "scale=" << scale;
+    EXPECT_EQ(gmmreg::UseHashGrid(model, scene, scale), scale > 0.1) << "scale=" << scale;
 
     vnl_matrix<double> g_exact(200, 2, 0.0), g_kd(200, 2, 0.0);
     const double exact = gmmreg::GaussTransform(model, scene, scale, g_exact);

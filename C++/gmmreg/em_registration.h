@@ -7,16 +7,12 @@ namespace gmmreg {
 
 class EmRegistration : public RegistrationBase {
  public:
-  EmRegistration(): eps_(0.0000000001) {
-    section_ = "GMMREG_EM";
-  }
+  EmRegistration() : eps_(0.0000000001) { section_ = "GMMREG_EM"; }
 
   // Set initial displacement params directly (no file needed).
   // params: n x d matrix (zero = identity displacement).
   // Call after Prepare() so that n_ and d_ are known.
-  void SetInitParams(const vnl_matrix<double>& params) {
-    param_all_ = params;
-  }
+  void SetInitParams(const vnl_matrix<double>& params) { param_all_ = params; }
 
  private:
   void StartRegistration(vnl_vector<double>&) override;
@@ -28,9 +24,8 @@ class EmRegistration : public RegistrationBase {
   void PrepareParamGradient(bool);
   void PerformTransform(const vnl_vector<double>&) override;
   double BendingEnergy() override;
-  void ComputeGradient(const double lambda,
-      const vnl_matrix<double>& gradient,
-      vnl_matrix<double>& grad_all) override {};
+  void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
+                       vnl_matrix<double>& grad_all) override {};
   void PrepareOwnOptions(const std::string& config_file) override;
   virtual double UpdateParam() = 0;
 
@@ -44,7 +39,7 @@ class EmRegistration : public RegistrationBase {
   double eps_;
 };
 
-class EmTpsRegistration: public EmRegistration {
+class EmTpsRegistration : public EmRegistration {
  private:
   vnl_matrix<double> tps_;
   vnl_matrix<double> affine_;
@@ -57,7 +52,7 @@ class EmTpsRegistration: public EmRegistration {
   double UpdateParam() override;
 };
 
-class EmGrbfRegistration: public EmRegistration {
+class EmGrbfRegistration : public EmRegistration {
  private:
   vnl_matrix<double> dPG_;
   vnl_matrix<double> dPY0_;

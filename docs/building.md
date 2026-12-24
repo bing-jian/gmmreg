@@ -81,6 +81,10 @@ Everything is under `C++/`, and includes are written from there (`#include "gmmr
 | `tests/` | Registration and accuracy tests that read `testdata/`. |
 | `third_party/` | nanoflann and toml++. |
 
+## Code style
+
+The C++ code follows the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) with 100-column lines, as set in [`C++/.clang-format`](../C++/.clang-format). One exception: matrices keep the paper's names (`K`, `U`, `P`, `G`, `R`, ...). To format a file, run `clang-format -i --style=file` on it; the tree was formatted with clang-format 18.
+
 ## Benchmarking on golden data
 
 `bench_golden` runs the methods on the golden cases: data with known answers, in `C++/testdata`. It prints accuracy and time as Markdown tables, so a change can be judged on both. The cases are:

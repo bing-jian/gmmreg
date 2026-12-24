@@ -1,12 +1,12 @@
 // CUDA implementation of CudaGaussTerms; see gauss_transform_cuda.h.
-#include "gmmreg/cuda/gauss_transform_cuda.h"
-
 #include <cuda_runtime.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
+
+#include "gmmreg/cuda/gauss_transform_cuda.h"
 
 namespace gmmreg {
 namespace {
@@ -17,8 +17,7 @@ constexpr int kTile = 256;  // threads per block, and fixed points per tile
 // kind and returns false.
 bool Ok(cudaError_t e, const char* what) {
   if (e == cudaSuccess) return true;
-  std::fprintf(stderr, "gmmreg GPU: %s failed: %s\n", what,
-               cudaGetErrorString(e));
+  std::fprintf(stderr, "gmmreg GPU: %s failed: %s\n", what, cudaGetErrorString(e));
   return false;
 }
 
@@ -27,10 +26,8 @@ bool Ok(cudaError_t e, const char* what) {
 // double total, in index order, so the result is deterministic. Pairs beyond
 // the cutoff (d2 > r2) add nothing, as in FastGaussTransform.
 template <int kDim>
-__global__ void CutoffGaussKernel(const float* __restrict__ A,
-                                  const float* __restrict__ B, int m, int n,
-                                  float neg_inv_s2, float r2,
-                                  double* __restrict__ row,
+__global__ void CutoffGaussKernel(const float* __restrict__ A, const float* __restrict__ B, int m,
+                                  int n, float neg_inv_s2, float r2, double* __restrict__ row,
                                   double* __restrict__ grad) {
   __shared__ float sb[kDim * kTile];
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -124,26 +121,22 @@ struct CudaGaussTerms::Impl {
 
   // Runs one term of moving (on the device) against B (n_b points) and
   // finishes it on the host: *cost and grad (m x dim) as FastGaussTransform.
-  bool Term(const float* d_b, int m, int n_b, double scale, double cutoff,
-            double* cost, double* grad) {
+  bool Term(const float* d_b, int m, int n_b, double scale, double cutoff, double* cost,
+            double* grad) {
     const float neg_inv_s2 = float(-1.0 / (scale * scale));
     const float r2 = float(cutoff * cutoff);
     const int blocks = (m + kTile - 1) / kTile;
     if (dim == 2) {
-      CutoffGaussKernel<2><<<blocks, kTile>>>(d_moving, d_b, m, n_b,
-                                              neg_inv_s2, r2, d_row, d_grad);
+      CutoffGaussKernel<2><<<blocks, kTile>>>(d_moving, d_b, m, n_b, neg_inv_s2, r2, d_row, d_grad);
     } else {
-      CutoffGaussKernel<3><<<blocks, kTile>>>(d_moving, d_b, m, n_b,
-                                              neg_inv_s2, r2, d_row, d_grad);
+      CutoffGaussKernel<3><<<blocks, kTile>>>(d_moving, d_b, m, n_b, neg_inv_s2, r2, d_row, d_grad);
     }
     if (!Ok(cudaGetLastError(), "kernel launch")) return false;
     h_row.resize(m);
     h_grad.resize(size_t(m) * dim);
-    if (!Ok(cudaMemcpy(h_row.data(), d_row, sizeof(double) * m,
-                       cudaMemcpyDeviceToHost),
+    if (!Ok(cudaMemcpy(h_row.data(), d_row, sizeof(double) * m, cudaMemcpyDeviceToHost),
             "copy of row sums") ||
-        !Ok(cudaMemcpy(h_grad.data(), d_grad, sizeof(double) * m * dim,
-                       cudaMemcpyDeviceToHost),
+        !Ok(cudaMemcpy(h_grad.data(), d_grad, sizeof(double) * m * dim, cudaMemcpyDeviceToHost),
             "copy of gradient")) {
       return false;
     }
@@ -185,8 +178,7 @@ bool CudaGaussTerms::SetScene(const double* scene, int n, int dim) {
     }
   }
   if (!Resize(&s.d_scene, &s.scene_cap, h.size(), "scene allocation") ||
-      !Ok(cudaMemcpy(s.d_scene, h.data(), sizeof(float) * h.size(),
-                     cudaMemcpyHostToDevice),
+      !Ok(cudaMemcpy(s.d_scene, h.data(), sizeof(float) * h.size(), cudaMemcpyHostToDevice),
           "scene upload")) {
     return false;
   }
@@ -197,30 +189,24 @@ bool CudaGaussTerms::SetScene(const double* scene, int n, int dim) {
 }
 
 bool CudaGaussTerms::HasScene(const double* scene, int n, int dim) const {
-  return impl_->n > 0 && impl_->scene_ptr == scene && impl_->n == n &&
-         impl_->dim == dim;
+  return impl_->n > 0 && impl_->scene_ptr == scene && impl_->n == n && impl_->dim == dim;
 }
 
-bool CudaGaussTerms::Compute(const double* moving, int m, double scale,
-                             double cutoff, double* cross, double* cross_grad,
-                             double* self, double* self_grad) {
+bool CudaGaussTerms::Compute(const double* moving, int m, double scale, double cutoff,
+                             double* cross, double* cross_grad, double* self, double* self_grad) {
   Impl& s = *impl_;
   if (s.n == 0 || m <= 0) return false;
   const int dim = s.dim;
   s.h_moving.resize(size_t(m) * dim);
   for (int i = 0; i < m; ++i) {
     for (int d = 0; d < dim; ++d) {
-      s.h_moving[size_t(d) * m + i] =
-          float(moving[size_t(i) * dim + d] - s.origin[d]);
+      s.h_moving[size_t(d) * m + i] = float(moving[size_t(i) * dim + d] - s.origin[d]);
     }
   }
-  if (!Resize(&s.d_moving, &s.moving_cap, s.h_moving.size(),
-              "moving allocation") ||
+  if (!Resize(&s.d_moving, &s.moving_cap, s.h_moving.size(), "moving allocation") ||
       !Resize(&s.d_row, &s.row_cap, size_t(m), "row allocation") ||
-      !Resize(&s.d_grad, &s.grad_cap, size_t(m) * dim,
-              "gradient allocation") ||
-      !Ok(cudaMemcpy(s.d_moving, s.h_moving.data(),
-                     sizeof(float) * s.h_moving.size(),
+      !Resize(&s.d_grad, &s.grad_cap, size_t(m) * dim, "gradient allocation") ||
+      !Ok(cudaMemcpy(s.d_moving, s.h_moving.data(), sizeof(float) * s.h_moving.size(),
                      cudaMemcpyHostToDevice),
           "moving upload")) {
     return false;

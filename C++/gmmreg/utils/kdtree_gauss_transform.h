@@ -71,14 +71,12 @@ using MatrixAdaptor = PointCloudAdaptor<PointCloud<T>>;
 
 template <typename T>
 using KdTree =
-    nanoflann::KDTreeSingleIndexAdaptor<
-        nanoflann::L2_Simple_Adaptor<T, MatrixAdaptor<T>>,
-                             MatrixAdaptor<T>>;
+    nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<T, MatrixAdaptor<T>>,
+                                        MatrixAdaptor<T>>;
 
 /// Result list of KdTree<T>::radiusSearch: (index, squared distance) pairs.
 template <typename T>
-using NeighborList =
-    std::vector<nanoflann::ResultItem<typename KdTree<T>::IndexType, T>>;
+using NeighborList = std::vector<nanoflann::ResultItem<typename KdTree<T>::IndexType, T>>;
 
 template <typename T>
 struct NanoflannTree {
@@ -100,15 +98,15 @@ struct NanoflannTree {
 };
 
 template <typename T>
-T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
-                     T scale, vnl_matrix<T>& gradient) {
+T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving, T scale,
+                     vnl_matrix<T>& gradient) {
   T* grad = gradient.data_block();
 
   int m = moving.rows();
   int dim = moving.cols();
 
   T cross_term = 0;
-  #pragma omp parallel for
+#pragma omp parallel for
   for (int i = 0; i < m * dim; ++i) {
     grad[i] = 0;
   }
@@ -128,23 +126,21 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   // Per-row sums added in index order: deterministic for any thread count
   // (an OpenMP reduction adds per-thread partials in arbitrary order).
   std::vector<T> row_sum(m, T(0));
-  #pragma omp parallel
+#pragma omp parallel
   {
     // One neighbor list per thread, reused across queries (radiusSearch
     // clears it). Reserving n entries per query, as before, allocated
     // m x n entries per call.
     NeighborList<T> indices_distances;
-    #pragma omp for
+#pragma omp for
     for (int j = 0; j < m; ++j) {
-      size_t nfound =
-          tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
+      size_t nfound = tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
       T cost_ij = 0;
       for (size_t i = 0; i < nfound; ++i) {
         const auto entry = indices_distances[i];
         cost_ij = std::exp(-entry.second * inv_h2);
         for (int d = 0; d < dim; ++d) {
-          grad[j * dim + d] -=
-              cost_ij * 2.0 * (A[j * dim + d] - B[entry.first * dim + d]);
+          grad[j * dim + d] -= cost_ij * 2.0 * (A[j * dim + d] - B[entry.first * dim + d]);
         }
         row_sum[j] += cost_ij;
       }
@@ -154,7 +150,7 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   h2 *= m * n;
   inv_h2 = 1.0 / h2;
 
-  #pragma omp parallel for
+#pragma omp parallel for
   for (int i = 0; i < m * dim; ++i) {
     grad[i] *= inv_h2;
   }
@@ -162,12 +158,11 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
 }
 
 // Estimates the fraction of (moving, fixed) pairs whose distance is within the
-// FastGaussTransform cutoff radius (see UseHashGrid in hash_grid.h), by brute-force counting for up to
-// `max_samples` evenly spaced moving points. Costs O(max_samples * n).
+// FastGaussTransform cutoff radius (see UseHashGrid in hash_grid.h), by brute-force counting for up
+// to `max_samples` evenly spaced moving points. Costs O(max_samples * n).
 template <typename T>
-double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving,
-                                        const vnl_matrix<T>& fixed, T scale,
-                                        int max_samples = 32) {
+double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving, const vnl_matrix<T>& fixed,
+                                        T scale, int max_samples = 32) {
   const int m = moving.rows(), n = fixed.rows(), dim = moving.cols();
   if (m == 0 || n == 0) return 0.0;
   const int samples = std::min(m, max_samples);
@@ -196,9 +191,8 @@ double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving,
 // tree on another set would yield pairs that are out of range or wrong.
 // Returns false, with `edges` empty, if the tree was built on other points.
 template <typename T>
-[[nodiscard]] bool FastNeighborSearch(const NanoflannTree<T>& tree,
-                                      const vnl_matrix<T>& moving, T scale,
-                                      std::vector<std::pair<int, int>>* edges) {
+[[nodiscard]] bool FastNeighborSearch(const NanoflannTree<T>& tree, const vnl_matrix<T>& moving,
+                                      T scale, std::vector<std::pair<int, int>>* edges) {
   edges->clear();
   if (&tree.matrix_adaptor.derived() != &moving) {
     return false;
@@ -216,10 +210,9 @@ template <typename T>
   params.sorted = false;
 
   NeighborList<T> indices_distances;  // reused: radiusSearch clears it
-  #pragma omp for
+#pragma omp for
   for (int j = 0; j < m; ++j) {
-    size_t nfound =
-        tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
+    size_t nfound = tree.tree.radiusSearch(&A[j * dim], r2, indices_distances, params);
     for (size_t i = 0; i < nfound; ++i) {
       edges->emplace_back(j, int(indices_distances[i].first));
     }
@@ -228,9 +221,8 @@ template <typename T>
 }
 
 template <typename T>
-T FastSelfGaussTransform(const vnl_matrix<T>& pts,
-                         const std::vector<std::pair<int, int>>& edges, T scale,
-                         vnl_matrix<T>& gradient) {
+T FastSelfGaussTransform(const vnl_matrix<T>& pts, const std::vector<std::pair<int, int>>& edges,
+                         T scale, vnl_matrix<T>& gradient) {
   T* grad = gradient.data_block();
 
   int m = pts.rows();
@@ -255,8 +247,7 @@ T FastSelfGaussTransform(const vnl_matrix<T>& pts,
     int j = edges[k].second;
     T dist_ij = 0;
     for (int d = 0; d < dim; ++d) {
-      dist_ij +=
-          (A[i * dim + d] - A[j * dim + d]) * (A[i * dim + d] - A[j * dim + d]);
+      dist_ij += (A[i * dim + d] - A[j * dim + d]) * (A[i * dim + d] - A[j * dim + d]);
     }
     T cost_ij = std::exp(-dist_ij * inv_h2);
     for (int d = 0; d < dim; ++d) {
@@ -267,7 +258,7 @@ T FastSelfGaussTransform(const vnl_matrix<T>& pts,
   }
   h2 *= m * m;
   inv_h2 = 1.0 / h2;
-  #pragma omp parallel for
+#pragma omp parallel for
   for (int i = 0; i < m * dim; ++i) {
     grad[i] *= inv_h2;
   }

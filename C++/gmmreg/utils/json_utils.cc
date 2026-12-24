@@ -13,7 +13,8 @@ std::vector<double> ParseFlatArray(const std::string& json, const char* key) {
   size_t close = json.find(']', open + 1);
   if (close == std::string::npos) return {};
   std::string seg = json.substr(open + 1, close - open - 1);
-  for (char& c : seg) if (c == ',') c = ' ';
+  for (char& c : seg)
+    if (c == ',') c = ' ';
   std::istringstream ss(seg);
   std::vector<double> vals;
   double v;
@@ -31,14 +32,17 @@ std::vector<double> ParseMatrix(const std::string& json, const char* key) {
   size_t pos = outer_open + 1;
   int depth = 1;
   while (pos < json.size() && depth > 0) {
-    if (json[pos] == '[') ++depth;
-    else if (json[pos] == ']') --depth;
+    if (json[pos] == '[')
+      ++depth;
+    else if (json[pos] == ']')
+      --depth;
     ++pos;
   }
   if (depth != 0) return {};
   // pos now points one past the outer ']'
   std::string seg = json.substr(outer_open + 1, pos - outer_open - 2);
-  for (char& c : seg) if (c == '[' || c == ']' || c == ',') c = ' ';
+  for (char& c : seg)
+    if (c == '[' || c == ']' || c == ',') c = ' ';
   std::istringstream ss(seg);
   std::vector<double> vals;
   double v;

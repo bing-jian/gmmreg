@@ -2,6 +2,7 @@
 #define GMMREG_TPS_COST_FUNCTION_H_
 
 #include <vnl/vnl_cost_function.h>
+
 #include "gmmreg/registration_base.h"
 #include "gmmreg/utils/gauss_terms.h"
 
@@ -11,8 +12,8 @@ class TpsCostFunction : public vnl_cost_function {
  public:
   TpsCostFunction() = default;
 
-  virtual double Eval(const double f1, const double f2,
-      const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) = 0;
+  virtual double Eval(const double f1, const double f2, const vnl_matrix<double>& g1,
+                      const vnl_matrix<double>& g2) = 0;
   double f(const vnl_vector<double>& x) override;
   void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) override;
 
@@ -31,36 +32,26 @@ class TpsCostFunction : public vnl_cost_function {
   }
   // Whether the hash grid may sum in single precision (HashGrid). Set before
   // SetScale.
-  inline void SetSinglePrecision(const bool single) {
-    gauss_terms_.set_single_precision(single);
-  }
+  inline void SetSinglePrecision(const bool single) { gauss_terms_.set_single_precision(single); }
   // Whether to sum both Gauss terms on the GPU when this build and machine
   // can (GaussTerms::set_gpu); otherwise the CPU sums them.
   inline void SetGpu(const bool gpu) { gauss_terms_.set_gpu(gpu); }
-  inline double GetScale() const {
-    return this->scale_;
-  }
-  inline void SetLambda(const double lambda) {
-    this->lambda_ = lambda;
-  }
-  inline double GetLambda() const {
-    return this->lambda_;
-  }
+  inline double GetScale() const { return this->scale_; }
+  inline void SetLambda(const double lambda) { this->lambda_ = lambda; }
+  inline double GetLambda() const { return this->lambda_; }
 
   void PrepareParamGradient();
 
   inline void SetFixAffine(const bool fix_affine) {
     this->fix_affine_ = fix_affine;
     if (fix_affine) {
-      set_number_of_unknowns((n_ - d_ - 1) * d_); //dim = (n-d-1)*d;
+      set_number_of_unknowns((n_ - d_ - 1) * d_);  // dim = (n-d-1)*d;
     } else {
-      set_number_of_unknowns(n_ * d_); //dim = n*d;
+      set_number_of_unknowns(n_ * d_);  // dim = n*d;
     }
-    //gmmreg->dim = get_number_of_unknowns(); //dim;
+    // gmmreg->dim = get_number_of_unknowns(); //dim;
   }
-  inline bool GetFixAffine() const {
-    return this->fix_affine_;
-  }
+  inline bool GetFixAffine() const { return this->fix_affine_; }
 
  protected:
   RegistrationBase* base_;
@@ -75,14 +66,13 @@ class TpsCostFunction : public vnl_cost_function {
 };
 
 class TpsL2CostFunction : public TpsCostFunction {
-  double Eval(const double f1, const double f2,
-      const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) override;
+  double Eval(const double f1, const double f2, const vnl_matrix<double>& g1,
+              const vnl_matrix<double>& g2) override;
 };
 
-
 class TpsKcCostFunction : public TpsCostFunction {
-  double Eval(const double f1, const double f2,
-      const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) override;
+  double Eval(const double f1, const double f2, const vnl_matrix<double>& g1,
+              const vnl_matrix<double>& g2) override;
 };
 
 }  // namespace gmmreg

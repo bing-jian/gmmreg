@@ -9,8 +9,7 @@ namespace gmmreg {
 
 class GrbfCostFunction : public vnl_cost_function {
  public:
-  GrbfCostFunction(): vnl_cost_function(), m_(0), n_(0), d_(0) {}
-  virtual ~GrbfCostFunction() {}
+  GrbfCostFunction() = default;
 
   virtual double Eval(const double f1, const double f2,
       vnl_matrix<double>& g1, vnl_matrix<double>& g2) = 0;
@@ -62,7 +61,7 @@ class GrbfCostFunction : public vnl_cost_function {
  private:
   GaussTerms<double> gauss_terms_;
   double scale_, lambda_, beta_;
-  int m_, n_, d_;
+  int m_ = 0, n_ = 0, d_ = 0;
   vnl_matrix<double> gradient1_, gradient2_, grad_all_;
 };
 

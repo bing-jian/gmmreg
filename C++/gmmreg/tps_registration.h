@@ -1,6 +1,8 @@
 #ifndef GMMREG_TPS_REGISTRATION_H_
 #define GMMREG_TPS_REGISTRATION_H_
 
+#include <memory>
+#include <utility>
 #include <vector>
 
 #include "gmmreg/registration_base.h"
@@ -10,13 +12,6 @@ namespace gmmreg {
 
 class TpsRegistration: public RegistrationBase {
  public:
-  TpsRegistration() {
-    section_ = "GMMREG_OPT";
-  }
-  virtual ~TpsRegistration() {
-    delete func_;
-  }
-
   // Set initial TPS params directly (no file needed).
   // affine: (d+1) x d;  tps: (n-d-1) x d.
   // Call after Prepare() so that n_ and d_ are known.
@@ -30,7 +25,13 @@ class TpsRegistration: public RegistrationBase {
   }
 
  protected:
-  TpsCostFunction* func_;
+  // `func` is the cost function (L2 or KC) this registration minimizes.
+  explicit TpsRegistration(std::unique_ptr<TpsCostFunction> func)
+      : func_(std::move(func)) {
+    section_ = "GMMREG_OPT";
+  }
+
+  std::unique_ptr<TpsCostFunction> func_;
 
  private:
   vnl_matrix<double> param_affine_, param_tps_, param_all_;
@@ -65,16 +66,14 @@ class TpsRegistration: public RegistrationBase {
 
 class TpsL2Registration: public TpsRegistration {
  public:
-  TpsL2Registration(): TpsRegistration() {
-    func_ = new TpsL2CostFunction;
-  }
+  TpsL2Registration()
+      : TpsRegistration(std::make_unique<TpsL2CostFunction>()) {}
 };
 
 class TpsKcRegistration: public TpsRegistration {
  public:
-  TpsKcRegistration(): TpsRegistration() {
-    func_ = new TpsKcCostFunction;
-  }
+  TpsKcRegistration()
+      : TpsRegistration(std::make_unique<TpsKcCostFunction>()) {}
 };
 
 }  // namespace gmmreg

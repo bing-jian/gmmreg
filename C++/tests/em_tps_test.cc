@@ -10,7 +10,8 @@
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/json_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // ── fish_full (2-D) ───────────────────────────────────────────────────────────
 
@@ -144,3 +145,6 @@ TEST_F(EmTpsFaceTest, OutputMatchesExpected) {
         EXPECT_NEAR(am[i], em[i], 5.0e-3)
             << "transformed_model flat index " << i << " mismatch";
 }
+
+}  // namespace
+}  // namespace gmmreg

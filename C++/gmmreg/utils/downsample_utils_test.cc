@@ -6,7 +6,8 @@
 
 #include "gmmreg/utils/downsample_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 template <typename T>
 std::unique_ptr<NanoflannTree<T>> MakeTree(const vnl_matrix<T>& pts) {
@@ -75,3 +76,6 @@ TEST(CreateSparseNodes, OutputPointsMutuallyBeyondRadius) {
         }
     }
 }
+
+}  // namespace
+}  // namespace gmmreg

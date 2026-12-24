@@ -44,8 +44,7 @@ struct RegistrationInput {
 
 class RegistrationBase {
  public:
-  RegistrationBase() {
-  }
+  RegistrationBase() = default;
 
   // Reads the config, registers, and saves the results. Returns -1, without
   // registering, if the inputs named in the config cannot be read.
@@ -83,7 +82,7 @@ class RegistrationBase {
   virtual void ComputeGradient(const double lambda,
       const vnl_matrix<double>& gradient, vnl_matrix<double>& grad_all) = 0;
 
-  virtual ~RegistrationBase() {}
+  virtual ~RegistrationBase() = default;
 
  protected:
   /* m: # of points in model */

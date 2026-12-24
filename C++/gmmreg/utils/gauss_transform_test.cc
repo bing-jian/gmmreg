@@ -3,7 +3,8 @@
 
 #include "gmmreg/utils/gauss_transform.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // Two identical single points: exp(0) / 1 = 1.0
 TEST(GaussTransform, IdenticalSinglePoints) {
@@ -82,3 +83,6 @@ TEST(GaussTransform, GradientNumericalCheck) {
         }
     }
 }
+
+}  // namespace
+}  // namespace gmmreg

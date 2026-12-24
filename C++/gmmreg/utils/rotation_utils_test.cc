@@ -6,7 +6,8 @@
 
 #include "gmmreg/utils/rotation_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 static vnl_matrix<double> Mat33() { return vnl_matrix<double>(3, 3, 0.0); }
 
@@ -87,3 +88,6 @@ TEST(Quaternion2Rotation, GradientNumericalCheck) {
                     << "g" << k+1 << "(" << i << "," << j << ") mismatch";
     }
 }
+
+}  // namespace
+}  // namespace gmmreg

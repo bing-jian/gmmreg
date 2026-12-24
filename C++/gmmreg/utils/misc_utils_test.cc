@@ -5,7 +5,8 @@
 
 #include "gmmreg/utils/misc_utils.h"
 
-using namespace gmmreg::utils;
+namespace gmmreg {
+namespace {
 
 // ── ParseTokens (float overload) ────────────────────────────────────────────
 
@@ -134,3 +135,6 @@ TEST(ParseTokensInt, EmptyString) {
     ParseTokens(buf, " ", &v);
     EXPECT_TRUE(v.empty());
 }
+
+}  // namespace
+}  // namespace gmmreg

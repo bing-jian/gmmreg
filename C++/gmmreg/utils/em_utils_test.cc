@@ -5,7 +5,8 @@
 
 #include "gmmreg/utils/em_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // ── Column normalisation ─────────────────────────────────────────────────────
 
@@ -187,3 +188,6 @@ TEST(ComputePStats, DegenerateSigmaGivesZeros) {
     EXPECT_EQ(p1.sum(), 0.0);
     EXPECT_EQ(py.array_one_norm(), 0.0);
 }
+
+}  // namespace
+}  // namespace gmmreg

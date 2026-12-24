@@ -11,7 +11,8 @@
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/json_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 struct TempFile {
     const char* path;
@@ -218,3 +219,6 @@ TEST(ParseMatrix, EmptyModel) {
     SaveOutputToJson(path, params, model, 0.0, 0.0);
     EXPECT_TRUE(ParseMatrix(ReadAll(path), "transformed_model").empty());
 }
+
+}  // namespace
+}  // namespace gmmreg

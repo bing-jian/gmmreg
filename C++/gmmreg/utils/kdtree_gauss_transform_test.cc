@@ -10,7 +10,8 @@
 #include "gmmreg/utils/kdtree_gauss_transform.h"
 #include "gmmreg/utils/gauss_transform.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 template <typename T>
 std::unique_ptr<NanoflannTree<T>> MakeTree(const vnl_matrix<T>& pts) {
@@ -300,3 +301,6 @@ TEST(FastSelfGaussTransform, GradientNumericalCheck) {
         }
     }
 }
+
+}  // namespace
+}  // namespace gmmreg

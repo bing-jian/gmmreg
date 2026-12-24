@@ -29,7 +29,13 @@
 #include "gmmreg/utils/kdtree_gauss_transform.h"
 #include "gmmreg/utils/normalization_utils.h"
 
-using namespace gmmreg;
+using gmmreg::FastGaussTransform;
+using gmmreg::GaussTransform;
+using gmmreg::KdTree;
+using gmmreg::kDefaultEpsilonCoefficient;
+using gmmreg::NanoflannTree;
+using gmmreg::NeighborList;
+using gmmreg::Normalize;
 using Clock = std::chrono::steady_clock;
 
 static vnl_matrix<double> LoadTxt(const std::string& path) {

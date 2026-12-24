@@ -5,7 +5,8 @@
 
 #include "gmmreg/utils/match_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // ── ComputeSquaredDistanceMatrix ─────────────────────────────────────────────
 
@@ -171,3 +172,6 @@ TEST(FindWorkingPairs, NoMatchWhenFarApart) {
     int n = FindWorkingPairs(M, S, transformed_model, 1.0, working_model, wS);
     EXPECT_EQ(n, 0);
 }
+
+}  // namespace
+}  // namespace gmmreg

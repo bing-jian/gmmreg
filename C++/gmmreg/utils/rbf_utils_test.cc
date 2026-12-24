@@ -7,7 +7,8 @@
 
 #include "gmmreg/utils/rbf_utils.h"
 
-using namespace gmmreg;
+namespace gmmreg {
+namespace {
 
 // ── GaussianAffinityMatrix ───────────────────────────────────────────────────
 
@@ -213,3 +214,6 @@ TEST(ComputeTPSKernel, NearbyPointsBelowCutoffAreZero2D) {
     EXPECT_EQ(U(0, 1), 0.0);  // r^2 log r^2 / 2 = 0 at r^2 = 1
     EXPECT_NEAR(K(0, 1), (1 - 5e-4) * (1 - 5e-4) * std::log((1 - 5e-4) * (1 - 5e-4)) / 2, 1e-15);
 }
+
+}  // namespace
+}  // namespace gmmreg

@@ -1,6 +1,8 @@
 #ifndef GMMREG_RIGID_REGISTRATION_H_
 #define GMMREG_RIGID_REGISTRATION_H_
 
+#include <memory>
+
 #include "gmmreg/registration_base.h"
 #include "gmmreg/rigid_cost_function.h"
 
@@ -8,13 +10,7 @@ namespace gmmreg {
 
 class RigidRegistration: public RegistrationBase {
  public:
-  RigidRegistration() {
-    section_ = "GMMREG_OPT";
-    func_ = new RigidCostFunction;
-  }
-  ~RigidRegistration() {
-    delete func_;
-  }
+  RigidRegistration() { section_ = "GMMREG_OPT"; }
 
   // Set initial rigid params directly (no file needed).
   // 2-D: [tx, ty, theta];  3-D: [q1, q2, q3, q4, tx, ty, tz].
@@ -31,7 +27,8 @@ class RigidRegistration: public RegistrationBase {
 
  private:
   vnl_vector<double> param_rigid_;
-  RigidCostFunction* func_;
+  std::unique_ptr<RigidCostFunction> func_ =
+      std::make_unique<RigidCostFunction>();
 
   bool NeedsCtrlPts() const override { return false; }
   bool SharedScaleNormalization() const override { return true; }

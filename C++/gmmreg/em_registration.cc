@@ -121,9 +121,13 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
   //column_sum.set_size(s);
   while ((iter < max_iter_) && (ntol > tol_)) {
     //std::cout << "iter=" << iter << "\n";
-    em_iter = 0;   em_tol_ = tol_ + 10;
+    // Inner EM loop at this sigma: stop when the relative change of the
+    // energy drops below em_tol_ ('emtol'). The outer loop stops when the
+    // model moves less than tol_ ('tol') over one sigma.
+    em_iter = 0;
+    double rel_change = em_tol_ + 10;
     prev_model = moving_model;
-    while ((em_iter < max_em_iter_) && (em_tol_ > tol_)) {
+    while ((em_iter < max_em_iter_) && (rel_change > em_tol_)) {
       //std::cout << "EMiter="<<em_iter<< "\t";
       //std::cout << "E="<<E<<"\t";
       //std::cout << "sigma="<<sigma<<std::endl;
@@ -132,13 +136,17 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
       bending = UpdateParam();
       moving_model = model_ + basis_ * param_all_;
       E = Eu + (lambda_ / 2) * bending;
-      em_tol_ = fabs(E_old - E) / E_old;
+      rel_change = fabs(E_old - E) / E_old;
       ++em_iter;
     }
     sigma_ *= anneal_;
     ++iter;
     ntol = (moving_model - prev_model).array_two_norm();
   }
+  // Report the final parameters (n x d, row-major), as the other methods
+  // report their optimizer's vector; the output JSON's "params" is this.
+  params.set_size(n_ * d_);
+  params.copy_in(param_all_.data_block());
 }
 
 void EmRegistration::ApplyInitParams(const RegistrationInput& input) {

@@ -10,7 +10,7 @@ function scale = estimate_scale(M)
 %%=====================================================================
 
 [m,d] = size(M);
-scale = det(M'*M/m);
-for i=1:d
-    scale = sqrt(scale);
-end
+% det(C)^(1/(2d)) is the geometric mean of the standard deviations along
+% the principal axes, so it scales linearly with M. cov(.,1) subtracts the
+% mean and divides by m.
+scale = power(det(cov(M, 1)), 1/(2*d));

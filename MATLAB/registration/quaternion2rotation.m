@@ -51,36 +51,38 @@ if (nargout>1)
     g3(3,3) = 4*z*(x2+y2)/ssss; g4(3,3) = 4*r*(x2+y2)/ssss;
 
     % fill off diagonal terms
+    % R(a,b) below is already divided by ss, so d/dq of N/ss is
+    % dN/dq/ss - 2*q*R(a,b)/ss; this holds for any |q|, not only |q| = 1.
     % derivative of R(1,2) = 2 * (xy + rz);			
-    g1(1,2) = 2*y/ss - 2*x*R(1,2)/ssss;
-    g2(1,2) = 2*x/ss - 2*y*R(1,2)/ssss;
-    g3(1,2) = 2*r/ss - 2*z*R(1,2)/ssss;
-    g4(1,2) = 2*z/ss - 2*r*R(1,2)/ssss;
+    g1(1,2) = 2*y/ss - 2*x*R(1,2)/ss;
+    g2(1,2) = 2*x/ss - 2*y*R(1,2)/ss;
+    g3(1,2) = 2*r/ss - 2*z*R(1,2)/ss;
+    g4(1,2) = 2*z/ss - 2*r*R(1,2)/ss;
     % derivative of R(1,3) = 2 * (zx - ry);
-    g1(1,3) = 2*z/ss - 2*x*R(1,3)/ssss;
-    g2(1,3) = -2*r/ss - 2*y*R(1,3)/ssss;
-    g3(1,3) = 2*x/ss - 2*z*R(1,3)/ssss;
-    g4(1,3) = -2*y/ss - 2*r*R(1,3)/ssss;
+    g1(1,3) = 2*z/ss - 2*x*R(1,3)/ss;
+    g2(1,3) = -2*r/ss - 2*y*R(1,3)/ss;
+    g3(1,3) = 2*x/ss - 2*z*R(1,3)/ss;
+    g4(1,3) = -2*y/ss - 2*r*R(1,3)/ss;
     % derivative of R(2,3) = 2 * (yz + rx);
-    g1(2,3) = 2*r/ss - 2*x*R(2,3)/ssss;
-    g2(2,3) = 2*z/ss - 2*y*R(2,3)/ssss;
-    g3(2,3) = 2*y/ss - 2*z*R(2,3)/ssss;
-    g4(2,3) = 2*x/ss - 2*r*R(2,3)/ssss;
+    g1(2,3) = 2*r/ss - 2*x*R(2,3)/ss;
+    g2(2,3) = 2*z/ss - 2*y*R(2,3)/ss;
+    g3(2,3) = 2*y/ss - 2*z*R(2,3)/ss;
+    g4(2,3) = 2*x/ss - 2*r*R(2,3)/ss;
     % derivative of R(2,1) = 2 * (xy - rz);
-    g1(2,1) = 2*y/ss - 2*x*R(2,1)/ssss;
-    g2(2,1) = 2*x/ss - 2*y*R(2,1)/ssss;
-    g3(2,1) = -2*r/ss - 2*z*R(2,1)/ssss;
-    g4(2,1) = -2*z/ss - 2*r*R(2,1)/ssss;
+    g1(2,1) = 2*y/ss - 2*x*R(2,1)/ss;
+    g2(2,1) = 2*x/ss - 2*y*R(2,1)/ss;
+    g3(2,1) = -2*r/ss - 2*z*R(2,1)/ss;
+    g4(2,1) = -2*z/ss - 2*r*R(2,1)/ss;
     % derivative of R(3,1) = 2 * (zx + ry);
-    g1(3,1) = 2*z/ss - 2*x*R(3,1)/ssss;
-    g2(3,1) = 2*r/ss - 2*y*R(3,1)/ssss;
-    g3(3,1) = 2*x/ss - 2*z*R(3,1)/ssss;
-    g4(3,1) = 2*y/ss - 2*r*R(3,1)/ssss;
+    g1(3,1) = 2*z/ss - 2*x*R(3,1)/ss;
+    g2(3,1) = 2*r/ss - 2*y*R(3,1)/ss;
+    g3(3,1) = 2*x/ss - 2*z*R(3,1)/ss;
+    g4(3,1) = 2*y/ss - 2*r*R(3,1)/ss;
     % derivative of R(3,2) = 2 * (yz - rx);
-    g1(3,2) = -2*r/ss - 2*x*R(3,2)/ssss;
-    g2(3,2) = 2*z/ss - 2*y*R(3,2)/ssss;
-    g3(3,2) = 2*y/ss - 2*z*R(3,2)/ssss;
-    g4(3,2) = -2*x/ss - 2*r*R(3,2)/ssss;
+    g1(3,2) = -2*r/ss - 2*x*R(3,2)/ss;
+    g2(3,2) = 2*z/ss - 2*y*R(3,2)/ss;
+    g3(3,2) = 2*y/ss - 2*z*R(3,2)/ss;
+    g4(3,2) = -2*x/ss - 2*r*R(3,2)/ss;
     
     g{1} = g1; g{2} = g2; g{3} = g3; g{4} = g4;
 end

@@ -115,7 +115,7 @@ The transformed fish is written to `C++/testdata/transformed_model.txt`. The exe
 ## Reproducing the experiments
 
 * **Stanford dragon stand** (3D rigid; Section 6.1 and Table 2 of the [PAMI'11 paper](gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` registers every pair of scans 24°, 48°, 72° and 96° apart. The current results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md#reproducing-the-dragon-experiment).
-* **Stanford lounge** (3D rigid, RGB-D frames): `expts/lounge/run.sh` registers each frame with the frame 5 later. On 2995 pairs, an earlier version of the code had a median rotation error of 0.41° at about 60 ms per pair; see [`docs/lounge_results.md`](docs/lounge_results.md).
+* **Stanford lounge** (3D rigid, RGB-D frames): `expts/lounge/run.sh` registers each frame with the frame 5 later, and so do `bench_golden`'s `lounge` groups. On 2995 pairs the median rotation error is 0.41°, as in the original record, and the median time per pair 5.7 ms on 12 threads (the original record: about 60 ms, on an older CPU); see [`docs/lounge_results.md`](docs/lounge_results.md).
 
 [`expts/README.md`](expts/README.md) explains how to get the data and run both, with Docker or locally.
 
@@ -125,7 +125,7 @@ The transformed fish is written to `C++/testdata/transformed_model.txt`. The exe
 * [`docs/building.md`](docs/building.md): building, testing, running a registration, configuration files.
 * [`expts/README.md`](expts/README.md): the dragon and lounge experiments.
 * [`docs/implementation_notes.md`](docs/implementation_notes.md): reproducing the paper's dragon results, performance of the Gauss transform, fixes and open issues.
-* [`docs/lounge_results.md`](docs/lounge_results.md): earlier results on the lounge dataset.
+* [`docs/lounge_results.md`](docs/lounge_results.md): results on the lounge dataset, then and now.
 * [`docs/performance.md`](docs/performance.md): how fast each release is on the same cases, measured together, and how to add a release.
 * [`docs/paper_review.md`](docs/paper_review.md): a review of the paper's theory, presentation and experiments.
 * [`docs/paper_reception.md`](docs/paper_reception.md): how the paper has been received since 2011.

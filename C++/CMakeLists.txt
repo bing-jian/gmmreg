@@ -221,7 +221,7 @@ gmmreg_add_test(rigid_registration_test tests/rigid_registration_test.cc
                 LIBS gmmreg_api TESTDATA)
 
 # Accuracy tests on the golden cases.
-foreach(name neuropal synthetic road dragon bunny)
+foreach(name neuropal synthetic road dragon bunny lounge)
   gmmreg_add_test(${name}_test tests/${name}_test.cc
                   LIBS gmmreg_api golden_cases TESTDATA)
 endforeach()

@@ -99,6 +99,7 @@ The C++ code follows the [Google C++ Style Guide](https://google.github.io/style
 | `scaling` | One 3D warp sampled at 1k, 5k and 20k points, with a grid of control points, for timing at scale. Not run by default; generate the data with `scaling_data/make_scaling.py` first. | [`scaling_data`](../C++/testdata/scaling_data/README.md) |
 | `dragon` | 15 scan pairs at each of 24°, 48°, 72° and 96° apart. Rigid only. | [`dragon_data`](../C++/testdata/dragon_data/README.md) |
 | `bunny` | The Stanford bunny's six neighbouring scan pairs both ways, and `bun000` → `bun045` with 10–50% uniform outliers. Rigid only. | [`bunny_data`](../C++/testdata/bunny_data/README.md) |
+| `lounge`, `lounge-all` | Stanford lounge depth frames, each registered to the frame 5 later: 295 pairs (frames 1–300) or all 2995, with the settings of [`lounge_results.md`](lounge_results.md). Rigid only. Not run by default; generate the frames with `lounge_data/make_lounge.py --all` first. | [`lounge_data`](../C++/testdata/lounge_data/README.md) |
 
 From `C++/testdata`, after building:
 
@@ -116,7 +117,7 @@ Options:
 
 To compare releases with each other, `C++/bench/perf_history.sh` runs this benchmark on several git refs in one session; results are in [`performance.md`](performance.md).
 
-The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`, `bunny_test`) run the same cases through the same code, in `C++/golden/`.
+The accuracy tests (`synthetic_test`, `road_test`, `neuropal_test`, `dragon_test`, `bunny_test`, `lounge_test`) run the same cases through the same code, in `C++/golden/`.
 
 ## Running a registration
 

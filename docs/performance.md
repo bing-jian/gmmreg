@@ -26,6 +26,7 @@ Times are sums of per-case medians (3 runs at 12 threads, 1 run at 1 thread), in
 | EM-TPS / EM-GRBF, 5,000 points, 12 threads | 18.6× / 6.2× |
 | Rigid, 20,000 points, 12 threads | 2.5× |
 | Rigid on the dragon and bunny scans, 12 threads | 2.2× / 3.4× |
+| Rigid on the lounge frames (2995 pairs, median per pair), 12 threads | 1.7× ([`lounge_results.md`](lounge_results.md)) |
 | All default golden groups, 12 threads / 1 thread | 1.2× / 1.6× |
 
 - **The gains grow with the number of points.** The golden cases are small (a few hundred points, apart from the scans), so their totals improve least. Most of their time is EM-GRBF, which hasn't changed.

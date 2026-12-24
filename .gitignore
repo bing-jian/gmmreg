@@ -213,3 +213,4 @@ data/lounge/lounge.ply
 
 # Generated on demand by C++/testdata/scaling_data/make_scaling.py
 C++/testdata/scaling_data/blob_*
+C++/testdata/lounge_data/all/

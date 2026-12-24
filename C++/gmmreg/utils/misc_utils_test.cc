@@ -136,5 +136,23 @@ TEST(ParseTokensInt, EmptyString) {
   EXPECT_TRUE(v.empty());
 }
 
+// ── kListDelimiters (the separators of config list values) ─────────────────
+
+TEST(ListDelimiters, NegativeNumbersAndExponents) {
+  std::vector<float> v;
+  ParseTokens("1e-3 -0.5, 2.5e+1;\t-4", kListDelimiters, &v);
+  ASSERT_EQ(v.size(), 4u);
+  EXPECT_FLOAT_EQ(v[0], 1e-3f);
+  EXPECT_FLOAT_EQ(v[1], -0.5f);
+  EXPECT_FLOAT_EQ(v[2], 25.0f);
+  EXPECT_FLOAT_EQ(v[3], -4.0f);
+}
+
+TEST(ListDelimiters, SpacesCommasSemicolonsAndTabs) {
+  std::vector<int> v;
+  ParseTokens(" 100\t200, 300 ;400 ", kListDelimiters, &v);
+  EXPECT_EQ(v, (std::vector<int>{100, 200, 300, 400}));
+}
+
 }  // namespace
 }  // namespace gmmreg

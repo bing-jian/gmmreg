@@ -12,11 +12,18 @@
 #include "third_party/nanoflann.hpp"
 #include "gmmreg/utils/gauss_transform.h"
 
-typedef std::chrono::high_resolution_clock::time_point TimeVar;
+namespace {
 
-#define duration(a) \
-  std::chrono::duration_cast<std::chrono::microseconds>(a).count()
-#define time_now() std::chrono::high_resolution_clock::now()
+using Clock = std::chrono::steady_clock;
+
+// Microseconds since `start`.
+long long MicrosecondsSince(Clock::time_point start) {
+  return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() -
+                                                               start)
+      .count();
+}
+
+}  // namespace
 
 using namespace std;
 
@@ -55,10 +62,10 @@ int main(int argc, char* argv[]) {
     cout << "------------ " << endl;
     cout << "Evaluating Gauss Transform using a direct brute-force method ... "
          << endl;
-    TimeVar t1 = time_now();
+    const Clock::time_point t1 = Clock::now();
     res = gmmreg::GaussTransform(A, B, scale, gradient);
     cout << "  result: " << res << endl;
-    cout << "  time elapsed: " << duration(time_now() - t1) << " microseconds."
+    cout << "  time elapsed: " << MicrosecondsSince(t1) << " microseconds."
          << endl;
 
     if (argc > 4) {
@@ -70,19 +77,19 @@ int main(int argc, char* argv[]) {
   {
     cout << "------------ " << endl;
     cout << "Building k-d tree ... " << endl;
-    TimeVar t1 = time_now();
+    const Clock::time_point t1 = Clock::now();
     std::unique_ptr<gmmreg::NanoflannTree<double>> tree;
     tree.reset(new gmmreg::NanoflannTree<double>(B));
     tree->tree.buildIndex();
-    cout << "  time elapsed: " << duration(time_now() - t1) << " microseconds."
+    cout << "  time elapsed: " << MicrosecondsSince(t1) << " microseconds."
          << endl;
 
     cout << "------------ " << endl;
     cout << "Evaluating truncated Gauss Transform using k-d tree ... " << endl;
-    TimeVar t2 = time_now();
+    const Clock::time_point t2 = Clock::now();
     res = gmmreg::FastGaussTransform(*(tree.get()), A, scale, gradient);
     cout << "  result: " << res << endl;
-    cout << "  time elapsed: " << duration(time_now() - t2) << " microseconds."
+    cout << "  time elapsed: " << MicrosecondsSince(t2) << " microseconds."
          << endl;
 
     if (argc > 5) {

@@ -152,22 +152,22 @@ TEST(PickIndices, ThresholdTooLow) {
 
 // Transformed_M == S → all points pair up (threshold > 0)
 TEST(FindWorkingPairs, ExactMatchReturnsAllPairs) {
-    vnl_matrix<double> M(3, 2), S(3, 2), TM(3, 2);
+    vnl_matrix<double> M(3, 2), S(3, 2), transformed_model(3, 2);
     M(0,0)=0; M(0,1)=0; M(1,0)=1; M(1,1)=0; M(2,0)=2; M(2,1)=0;
     S(0,0)=0; S(0,1)=1; S(1,0)=1; S(1,1)=1; S(2,0)=2; S(2,1)=1;
-    TM = S;  // perfectly aligned
-    vnl_matrix<double> wM, wS;
-    int n = FindWorkingPairs(M, S, TM, 0.01, wM, wS);
+    transformed_model = S;  // perfectly aligned
+    vnl_matrix<double> working_model, wS;
+    int n = FindWorkingPairs(M, S, transformed_model, 0.01, working_model, wS);
     EXPECT_EQ(n, 3);
-    EXPECT_EQ(wM.rows(), 3u);
+    EXPECT_EQ(working_model.rows(), 3u);
     EXPECT_EQ(wS.rows(), 3u);
 }
 
 // Transformed_M far from S → no pairs below threshold
 TEST(FindWorkingPairs, NoMatchWhenFarApart) {
-    vnl_matrix<double> M(2, 2), S(2, 2), TM(2, 2);
-    M.fill(0); S.fill(0); TM.fill(100.0);
-    vnl_matrix<double> wM, wS;
-    int n = FindWorkingPairs(M, S, TM, 1.0, wM, wS);
+    vnl_matrix<double> M(2, 2), S(2, 2), transformed_model(2, 2);
+    M.fill(0); S.fill(0); transformed_model.fill(100.0);
+    vnl_matrix<double> working_model, wS;
+    int n = FindWorkingPairs(M, S, transformed_model, 1.0, working_model, wS);
     EXPECT_EQ(n, 0);
 }

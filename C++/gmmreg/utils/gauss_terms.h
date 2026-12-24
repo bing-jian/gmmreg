@@ -32,7 +32,7 @@ class GaussTerms {
  public:
   /// `grid_pair_fraction` is UseHashGrid's threshold: 0 always uses the grid
   /// (when there are pairs within the cutoff), and a value above 1 never does.
-  explicit GaussTerms(double grid_pair_fraction = DEFAULT_GRID_PAIR_FRACTION)
+  explicit GaussTerms(double grid_pair_fraction = kDefaultGridPairFraction)
       : grid_pair_fraction_(grid_pair_fraction) {}
 
   /// Call when the scale changes: the grid or k-d tree choice is made again,
@@ -65,7 +65,7 @@ class GaussTerms {
                T scale, T* self, vnl_matrix<T>& self_gradient, T* cross,
                vnl_matrix<T>& cross_gradient) {
     const vnl_matrix<T>& scene = scene_tree.matrix_adaptor.derived();
-    const T cutoff = scale * DEFAULT_EPSILON_COEFF;
+    const T cutoff = scale * kDefaultEpsilonCoefficient;
     last_on_gpu_ = gpu_ && ComputeOnGpu(moving, scene, scale, cutoff, self,
                                         self_gradient, cross, cross_gradient);
     if (last_on_gpu_) return;

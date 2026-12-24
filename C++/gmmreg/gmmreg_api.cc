@@ -50,21 +50,21 @@ void print_usage() {
 extern "C"
 #endif
 int gmmreg_api(const char* input_config, const char* method) {
-  char f_config[1024];
-  gmmreg::utils::get_config_fullpath(input_config, f_config);
+  char config_file[1024];
+  gmmreg::utils::GetConfigFullPath(input_config, config_file);
 
   std::string config_error;
-  if (!gmmreg::ValidateConfigFile(f_config, &config_error)) {
+  if (!gmmreg::ValidateConfigFile(config_file, &config_error)) {
     cerr << "Error: " << config_error << endl;
     return -1;
   }
 
   char method_lower[64] = {0};
   strncpy(method_lower, method, sizeof(method_lower) - 1);
-  auto instance = gmmreg::RegistrationFactory::CreateInstance(strlwr(method_lower));
+  auto instance = gmmreg::RegistrationFactory::CreateInstance(gmmreg::utils::ToLowerInPlace(method_lower));
   if (instance == nullptr) {
     print_usage();
     return -1;
   }
-  return instance->Run(f_config);
+  return instance->Run(config_file);
 }

@@ -63,14 +63,13 @@ class TpsCostFunction : public vnl_cost_function {
     return this->fix_affine_;
   }
 
-  bool fix_affine_;
-
  protected:
   RegistrationBase* base_;
   vnl_matrix<double> gradient_;
 
  private:
   GaussTerms<double> gauss_terms_;
+  bool fix_affine_ = false;
   double scale_, lambda_;
   int m_, n_, d_;
   vnl_matrix<double> gradient1_, gradient2_, grad_all_;

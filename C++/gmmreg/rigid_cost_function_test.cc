@@ -222,6 +222,6 @@ TEST(RigidCostFunctionGridSwitch, PicksSumPerScaleAndCostsAgree) {
     const double val = func.f(identity);
     // RigidCostFunction::Eval negates the Gauss cross-term.
     EXPECT_NEAR(val, -kd, 1e-12 * std::abs(kd)) << "scale=" << scale;
-    EXPECT_NEAR(val, -exact, gmmreg::DEFAULT_EPSILON) << "scale=" << scale;
+    EXPECT_NEAR(val, -exact, gmmreg::kDefaultEpsilon) << "scale=" << scale;
   }
 }

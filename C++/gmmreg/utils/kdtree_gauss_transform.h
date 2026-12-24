@@ -20,10 +20,10 @@ using namespace nanoflann;
 
 namespace gmmreg {
 
-/// The default fgt epsilon.
-const double DEFAULT_EPSILON = 1e-4;
-const double DEFAULT_EPSILON_COEFF = 3.034854258770293;
-// std::sqrt(std::log(1.0 / DEFAULT_EPSILON))
+// Relative size of the Gauss terms dropped by the cutoff sums.
+inline constexpr double kDefaultEpsilon = 1e-4;
+// The cutoff radius over the scale, sqrt(log(1 / kDefaultEpsilon)).
+inline constexpr double kDefaultEpsilonCoefficient = 3.034854258770293;
 
 template <typename T>
 using PointCloud = vnl_matrix<T>;
@@ -36,7 +36,7 @@ struct PointCloudAdaptor {
   const Derived& obj;  //!< A const ref to the data set origin
 
   /// The constructor that sets the data set source
-  PointCloudAdaptor(const Derived& obj_) : obj(obj_) {}
+  PointCloudAdaptor(const Derived& data) : obj(data) {}
 
   /// CRTP helper method
   inline const Derived& derived() const { return obj; }
@@ -117,7 +117,7 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving,
   const T* B = tree.matrix_adaptor.derived().data_block();
   int n = tree.matrix_adaptor.derived().rows();
 
-  T cutoff_radius = scale * DEFAULT_EPSILON_COEFF;
+  T cutoff_radius = scale * kDefaultEpsilonCoefficient;
   T r2 = cutoff_radius * cutoff_radius;
 
   T h2 = scale * scale;
@@ -172,7 +172,7 @@ double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving,
   const int m = moving.rows(), n = fixed.rows(), dim = moving.cols();
   if (m == 0 || n == 0) return 0.0;
   const int samples = std::min(m, max_samples);
-  const T cutoff = scale * DEFAULT_EPSILON_COEFF;
+  const T cutoff = scale * kDefaultEpsilonCoefficient;
   const T r2 = cutoff * cutoff;
   const T* A = moving.data_block();
   const T* B = fixed.data_block();
@@ -210,7 +210,7 @@ template <typename T>
 
   const T* A = moving.data_block();
 
-  T cutoff_radius = scale * DEFAULT_EPSILON_COEFF;
+  T cutoff_radius = scale * kDefaultEpsilonCoefficient;
   T r2 = cutoff_radius * cutoff_radius;
 
   nanoflann::SearchParameters params;

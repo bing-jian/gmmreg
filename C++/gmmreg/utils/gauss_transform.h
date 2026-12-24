@@ -4,7 +4,7 @@
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 #include <vector>
-#include "gmmreg/utils/macros.h"
+#include "gmmreg/utils/math_utils.h"
 
 namespace gmmreg {
 
@@ -27,12 +27,12 @@ T GaussTransform(const vnl_matrix<T>& A, const vnl_matrix<T>& B, T scale,
 template <typename T>
 T GaussTransform(const T* A, const T* B, int m, int n, int dim, T scale) {
   T cross_term = 0;
-  scale = SQR(scale);
+  scale = Square(scale);
   for (int i = 0; i < m; ++i) {
     for (int j = 0; j < n; ++j) {
       T dist_ij = 0;
       for (int d = 0; d < dim; ++d) {
-        dist_ij += SQR(A[i * dim + d] - B[j * dim + d]);
+        dist_ij += Square(A[i * dim + d] - B[j * dim + d]);
       }
       T cost_ij = exp(-1.0 * dist_ij / scale);
       cross_term += cost_ij;
@@ -52,7 +52,7 @@ T GaussTransform(const T* A, const T* B, int m, int n, int dim, T scale,
     grad[i] = 0;
   }
 
-  scale = SQR(scale);
+  scale = Square(scale);
 
   // Each row's sum goes to its own slot and the slots are added in index
   // order, so the result does not depend on the thread count or scheduling
@@ -64,7 +64,7 @@ T GaussTransform(const T* A, const T* B, int m, int n, int dim, T scale,
     for (int j = 0; j < n; ++j) {
       T dist_ij = 0;
       for (int d = 0; d < dim; ++d) {
-        dist_ij += SQR(A[i * dim + d] - B[j * dim + d]);
+        dist_ij += Square(A[i * dim + d] - B[j * dim + d]);
       }
       T cost_ij = exp(-1.0 * dist_ij / scale);
       for (int d = 0; d < dim; ++d) {

@@ -4,7 +4,7 @@
 #ifdef __cplusplus
 extern "C"
 #endif
-int gmmreg_api(const char* f_config, const char* method);
+int gmmreg_api(const char* config_file, const char* method);
 
 #ifdef __cplusplus
 extern "C"

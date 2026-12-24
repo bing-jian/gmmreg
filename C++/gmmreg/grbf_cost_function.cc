@@ -1,10 +1,6 @@
 #include "gmmreg/grbf_cost_function.h"
 
-#ifdef USE_KDTREE
 #include "gmmreg/utils/kdtree_gauss_transform.h"
-#else
-#include "gmmreg/utils/gauss_transform.h"
-#endif
 
 namespace gmmreg {
 
@@ -27,16 +23,9 @@ double GrbfKcCostFunction::Eval(const double f1, const double f2,
 
 double GrbfCostFunction::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
-#ifdef USE_KDTREE
   double energy1, energy2;
   gauss_terms_.Compute(base_->transformed_model_, *base_->scene_tree_, scale_,
                        &energy1, gradient1_, &energy2, gradient2_);
-#else
-  double energy1 = GaussTransform(base_->transformed_model_,
-      base_->transformed_model_, scale_, gradient1_);
-  double energy2 = GaussTransform(
-      base_->transformed_model_, base_->scene_, scale_, gradient2_);
-#endif
   double energy = Eval(energy1, energy2, gradient1_, gradient2_);
   double bending = base_->BendingEnergy();
   energy += lambda_ * bending;

@@ -53,7 +53,7 @@ class CudaGaussTerms {
   /// FastGaussTransform(scene tree, moving, scale, grad) computes it. If
   /// `self` is not null, also *self and self_grad = against `moving` itself
   /// (all pairs, the diagonal included), as FastGaussTransform with a tree on
-  /// `moving`. `cutoff` is the radius, scale * DEFAULT_EPSILON_COEFF. Returns
+  /// `moving`. `cutoff` is the radius, scale * kDefaultEpsilonCoefficient. Returns
   /// false, writing nothing, without a scene or if a CUDA call fails.
   bool Compute(const double* moving, int m, double scale, double cutoff,
                double* cross, double* cross_grad, double* self,

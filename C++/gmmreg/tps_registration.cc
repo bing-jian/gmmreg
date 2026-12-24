@@ -15,11 +15,11 @@
 
 namespace gmmreg {
 
-int TpsRegistration::PrepareInput(const char* f_config) {
-  if (RegistrationBase::PrepareInput(f_config) < 0) return -1;
-  const std::string f_ctrl_pts =
-      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
-  if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {
+int TpsRegistration::PrepareInput(const char* config_file) {
+  if (RegistrationBase::PrepareInput(config_file) < 0) return -1;
+  const std::string ctrl_pts_file =
+      gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, config_file);
+  if (SetCtrlPts(ctrl_pts_file.c_str()) < 0) {
     // TODO: compute the ctrl pts on the fly
     return -1;
   }
@@ -35,13 +35,13 @@ void TpsRegistration::StartRegistration(vnl_vector<double>& params) {
     // shape); the last level refines in double on the CPU.
     func_->SetSinglePrecision(single_precision_ != 0 && k + 1 < level_);
     func_->SetGpu(gpu_ != 0 && k + 1 < level_);
-    func_->SetScale(v_scale_[k]);
-    func_->SetLambda(v_lambda_[k]);
-    bool b_fix_affine = (v_affine_[k] == 1);
-    func_->SetFixAffine(b_fix_affine);
+    func_->SetScale(scales_[k]);
+    func_->SetLambda(lambdas_[k]);
+    bool fix_affine = (fix_affine_levels_[k] == 1);
+    func_->SetFixAffine(fix_affine);
     func_->PrepareParamGradient();
     SetParam(params);
-    int n_max_func_evals = v_func_evals_[k];
+    int n_max_func_evals = max_func_evals_[k];
     minimizer.set_max_function_evals(n_max_func_evals);
     // For more options, please see
     // https://public.kitware.com/vxl/doc/release/core/vnl/html/vnl__nonlinear__minimizer_8h_source.html
@@ -65,13 +65,13 @@ void TpsRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int TpsRegistration::SetInitParams(const char* f_config) {
-  const std::string f_init_affine =
-      gmmreg::GetConfigString(common_section_, "init_affine", nullptr, f_config);
-  SetInitAffine(f_init_affine.c_str());
-  const std::string f_init_tps =
-      gmmreg::GetConfigString(common_section_, "init_tps", nullptr, f_config);
-  SetInitTps(f_init_tps.c_str());
+int TpsRegistration::SetInitParams(const char* config_file) {
+  const std::string init_affine_file =
+      gmmreg::GetConfigString(common_section_, "init_affine", nullptr, config_file);
+  SetInitAffine(init_affine_file.c_str());
+  const std::string init_tps_file =
+      gmmreg::GetConfigString(common_section_, "init_tps", nullptr, config_file);
+  SetInitTps(init_tps_file.c_str());
   param_all_.set_size(n_, d_);
   param_all_.update(param_affine_);
   param_all_.update(param_tps_, d_ + 1);
@@ -195,38 +195,38 @@ void TpsRegistration::ComputeGradient(const double lambda,
 #endif
 }
 
-void TpsRegistration::SaveResults(const char* f_config,
+void TpsRegistration::SaveResults(const char* config_file,
     const vnl_vector<double>& params) {
-  SaveElapsedTime(f_config);
+  SaveElapsedTime(config_file);
 
-  const std::string f_final_affine =
-      gmmreg::GetConfigString(common_section_, "final_affine", nullptr, f_config);
-  const std::string f_final_tps =
-      gmmreg::GetConfigString(common_section_, "final_tps", nullptr, f_config);
-  const std::string f_transformed =
-      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, f_config);
+  const std::string final_affine_file =
+      gmmreg::GetConfigString(common_section_, "final_affine", nullptr, config_file);
+  const std::string final_tps_file =
+      gmmreg::GetConfigString(common_section_, "final_tps", nullptr, config_file);
+  const std::string transformed_file =
+      gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, config_file);
 
-  SaveTransformed(f_transformed.c_str(), params, f_config);
-  SaveMatrixToAsciiFile(f_final_affine.c_str(), param_affine_);
-  SaveMatrixToAsciiFile(f_final_tps.c_str(), param_tps_);
+  SaveTransformed(transformed_file.c_str(), params, config_file);
+  SaveMatrixToAsciiFile(final_affine_file.c_str(), param_affine_);
+  SaveMatrixToAsciiFile(final_tps_file.c_str(), param_tps_);
 }
 
 
-void TpsRegistration::PrepareOwnOptions(const char* f_config) {
-  MultiScaleOptions(f_config);
+void TpsRegistration::PrepareOwnOptions(const char* config_file) {
+  MultiScaleOptions(config_file);
   char delims[] = " -,;";
   char s_lambda[256] = {0};
-  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, f_config);
-  utils::parse_tokens(s_lambda, delims, v_lambda_);
-  if (v_lambda_.size() < level_) {
+  gmmreg::GetConfigString(section_, "lambda", NULL, s_lambda, 255, config_file);
+  utils::ParseTokens(s_lambda, delims, lambdas_);
+  if (lambdas_.size() < level_) {
     std::cerr<< " Need more 'lambda' parameters. " << std::endl;
     exit(1);
   }
   char s_affine[256] = {0};
   gmmreg::GetConfigString(section_, "fix_affine", NULL,
-      s_affine, 255, f_config);
-  utils::parse_tokens(s_affine, delims, v_affine_);
-  if (v_affine_.size() < level_) {
+      s_affine, 255, config_file);
+  utils::ParseTokens(s_affine, delims, fix_affine_levels_);
+  if (fix_affine_levels_.size() < level_) {
     std::cerr<< " Need more 'fixed_affine' parameters. " << std::endl;
     exit(1);
   }
@@ -236,7 +236,7 @@ void TpsRegistration::SetParam(vnl_vector<double>& x0) {
   int k = 0;
   x0.set_size(func_->get_number_of_unknowns());
   x0.fill(0);
-  if (!func_->fix_affine_) { // x0 includes affine
+  if (!func_->GetFixAffine()) { // x0 includes affine
     for (int i = 0; i < param_affine_.rows(); ++i) {
       for (int j = 0; j < d_; ++j, ++k) {
         x0[k] = param_affine_(i, j);
@@ -253,7 +253,7 @@ void TpsRegistration::SetParam(vnl_vector<double>& x0) {
 void TpsRegistration::SetAffineAndTps(const vnl_vector<double>& x) {
   /* reshape x, assuming x is row major; */
   int rows_x = x.size() / d_;
-  if (func_->fix_affine_) { // affine is given, x does not include affine
+  if (func_->GetFixAffine()) { // affine is given, x does not include affine
     param_all_.update(param_affine_);
     for (int i = 0, k = 0; i < rows_x; ++i) {
       for (int j = 0; j < d_; ++j, ++k) {

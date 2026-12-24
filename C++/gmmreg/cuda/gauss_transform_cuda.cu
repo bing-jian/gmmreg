@@ -26,45 +26,45 @@ bool Ok(cudaError_t e, const char* what) {
 // i]). Terms are computed in float; each tile's subtotal is added to a
 // double total, in index order, so the result is deterministic. Pairs beyond
 // the cutoff (d2 > r2) add nothing, as in FastGaussTransform.
-template <int DIM>
+template <int kDim>
 __global__ void CutoffGaussKernel(const float* __restrict__ A,
                                   const float* __restrict__ B, int m, int n,
                                   float neg_inv_s2, float r2,
                                   double* __restrict__ row,
                                   double* __restrict__ grad) {
-  __shared__ float sb[DIM * kTile];
+  __shared__ float sb[kDim * kTile];
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
-  float a[DIM];
-  for (int d = 0; d < DIM; ++d) a[d] = i < m ? A[d * m + i] : 0.f;
-  double sum = 0, g[DIM];
-  for (int d = 0; d < DIM; ++d) g[d] = 0;
+  float a[kDim];
+  for (int d = 0; d < kDim; ++d) a[d] = i < m ? A[d * m + i] : 0.f;
+  double sum = 0, g[kDim];
+  for (int d = 0; d < kDim; ++d) g[d] = 0;
   for (int t = 0; t < n; t += kTile) {
     const int j = t + threadIdx.x;
     if (j < n) {
-      for (int d = 0; d < DIM; ++d) sb[d * kTile + threadIdx.x] = B[d * n + j];
+      for (int d = 0; d < kDim; ++d) sb[d * kTile + threadIdx.x] = B[d * n + j];
     }
     __syncthreads();
     const int cnt = min(kTile, n - t);
-    float ts = 0, tg[DIM];
-    for (int d = 0; d < DIM; ++d) tg[d] = 0;
+    float ts = 0, tg[kDim];
+    for (int d = 0; d < kDim; ++d) tg[d] = 0;
 #pragma unroll 8
     for (int k = 0; k < cnt; ++k) {
-      float diff[DIM], d2 = 0;
-      for (int d = 0; d < DIM; ++d) {
+      float diff[kDim], d2 = 0;
+      for (int d = 0; d < kDim; ++d) {
         diff[d] = a[d] - sb[d * kTile + k];
         d2 += diff[d] * diff[d];
       }
       const float e = d2 <= r2 ? __expf(d2 * neg_inv_s2) : 0.f;
       ts += e;
-      for (int d = 0; d < DIM; ++d) tg[d] += e * diff[d];
+      for (int d = 0; d < kDim; ++d) tg[d] += e * diff[d];
     }
     sum += ts;
-    for (int d = 0; d < DIM; ++d) g[d] += tg[d];
+    for (int d = 0; d < kDim; ++d) g[d] += tg[d];
     __syncthreads();
   }
   if (i < m) {
     row[i] = sum;
-    for (int d = 0; d < DIM; ++d) grad[size_t(i) * DIM + d] = g[d];
+    for (int d = 0; d < kDim; ++d) grad[size_t(i) * kDim + d] = g[d];
   }
 }
 

@@ -3,22 +3,19 @@
 
 #include <vector>
 
-#ifdef WIN32
-#include <windows.h>
-#else
-char *strupr(char *string);
-char *strlwr(char *string);
-#endif
-
 namespace gmmreg {
 namespace utils {
 
-void parse_tokens(char* str, const char delims[],
-                  std::vector<float>& v_tokens);
-void parse_tokens(char* str, const char delims[],
-                  std::vector<int>& v_tokens);
+// Convert a C string to upper or lower case in place; return it.
+char* ToUpperInPlace(char* string);
+char* ToLowerInPlace(char* string);
 
-int get_config_fullpath(const char* input_config,char* f_config);
+void ParseTokens(char* str, const char delims[],
+                  std::vector<float>& tokens);
+void ParseTokens(char* str, const char delims[],
+                  std::vector<int>& tokens);
+
+int GetConfigFullPath(const char* input_config,char* config_file);
 
 }  // namespace utils
 }  // namespace gmmreg

@@ -37,8 +37,8 @@ class EmRegistration : public RegistrationBase {
 
  protected:
   vnl_matrix<double> basis_, param_all_;
-  double EMtol, tol, beta_, anneal;
-  int max_iter, max_em_iter, outliers;
+  double em_tol_, tol_, beta_, anneal_;
+  int max_iter_, max_em_iter_, outliers_;
   // From the E step (ComputePStats): p1_[i] = sum_j P(i, j), py_ = P * scene.
   vnl_vector<double> p1_;
   vnl_matrix<double> py_;
@@ -52,7 +52,7 @@ class EmTpsRegistration: public EmRegistration {
   // Rows of P * scene divided by the row sums of P; a row whose sum is at
   // most eps_ keeps its previous value.
   vnl_matrix<double> nPY_;
-  vnl_matrix<double> G, Q1, R, invR, invG;
+  vnl_matrix<double> G_, Q1_, R_, invR_, invG_;
 
   void PrepareBasisKernel() override;
   double UpdateParam() override;
@@ -60,9 +60,9 @@ class EmTpsRegistration: public EmRegistration {
 
 class EmGrbfRegistration: public EmRegistration {
  private:
-  vnl_matrix<double> dPG;
-  vnl_matrix<double> dPY0;
-  vnl_matrix<double> Gtranspose, invG;
+  vnl_matrix<double> dPG_;
+  vnl_matrix<double> dPY0_;
+  vnl_matrix<double> G_transpose_, invG_;
 
   void PrepareBasisKernel() override;
   double UpdateParam() override;

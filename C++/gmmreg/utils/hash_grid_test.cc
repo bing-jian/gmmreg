@@ -44,7 +44,7 @@ double KdCost(const vnl_matrix<double>& moving, const vnl_matrix<double>& fixed,
 void ExpectMatchesKdTree(const vnl_matrix<double>& A,
                          const vnl_matrix<double>& B, double scale) {
   HashGrid<double> grid;
-  ASSERT_TRUE(grid.Build(B, scale * DEFAULT_EPSILON_COEFF));
+  ASSERT_TRUE(grid.Build(B, scale * kDefaultEpsilonCoefficient));
   vnl_matrix<double> g_grid(A.rows(), A.cols()), g_kd(A.rows(), A.cols());
   const double grid_cost = grid.CutoffGaussTransform(A, scale, g_grid);
   const double kd_cost = KdCost(A, B, scale, g_kd);
@@ -88,8 +88,8 @@ TEST(HashGrid, WidenedCellsStillMatch) {
   const vnl_matrix<double> A = MakeCloud(200, 3, 31), B = MakeCloud(100, 3, 32);
   const double scale = 1e-3;
   HashGrid<double> grid;
-  ASSERT_TRUE(grid.Build(B, scale * DEFAULT_EPSILON_COEFF));
-  EXPECT_GT(grid.cell_size(), 10 * scale * DEFAULT_EPSILON_COEFF);
+  ASSERT_TRUE(grid.Build(B, scale * kDefaultEpsilonCoefficient));
+  EXPECT_GT(grid.cell_size(), 10 * scale * kDefaultEpsilonCoefficient);
   ExpectMatchesKdTree(A, B, scale);
   ExpectMatchesKdTree(B, B, scale);  // self pairs only
 }
@@ -109,11 +109,11 @@ TEST(HashGrid, MatchesExactWithinEpsilon) {
   const vnl_matrix<double> A = MakeCloud(300, 3, 51), B = MakeCloud(280, 3, 52);
   for (double scale : {0.5, 0.2, 0.05}) {
     HashGrid<double> grid;
-    ASSERT_TRUE(grid.Build(B, scale * DEFAULT_EPSILON_COEFF));
+    ASSERT_TRUE(grid.Build(B, scale * kDefaultEpsilonCoefficient));
     vnl_matrix<double> g_grid(300, 3), g_exact(300, 3);
     const double grid_cost = grid.CutoffGaussTransform(A, scale, g_grid);
     const double exact = GaussTransform(A, B, scale, g_exact);
-    EXPECT_NEAR(grid_cost, exact, DEFAULT_EPSILON) << "scale=" << scale;
+    EXPECT_NEAR(grid_cost, exact, kDefaultEpsilon) << "scale=" << scale;
   }
 }
 
@@ -121,7 +121,7 @@ TEST(HashGrid, MatchesExactWithinEpsilon) {
 TEST(HashGrid, SmallerScaleThanBuiltFor) {
   const vnl_matrix<double> A = MakeCloud(200, 3, 61), B = MakeCloud(200, 3, 62);
   HashGrid<double> grid;
-  ASSERT_TRUE(grid.Build(B, 0.5 * DEFAULT_EPSILON_COEFF));
+  ASSERT_TRUE(grid.Build(B, 0.5 * kDefaultEpsilonCoefficient));
   vnl_matrix<double> g_grid(200, 3), g_kd(200, 3);
   const double grid_cost = grid.CutoffGaussTransform(A, 0.1, g_grid);
   const double kd_cost = KdCost(A, B, 0.1, g_kd);
@@ -133,7 +133,7 @@ TEST(HashGrid, FarAwayQueriesGiveZero) {
   const vnl_matrix<double> B = MakeCloud(50, 3, 72);
   A += 100.0;
   HashGrid<double> grid;
-  ASSERT_TRUE(grid.Build(B, 0.1 * DEFAULT_EPSILON_COEFF));
+  ASSERT_TRUE(grid.Build(B, 0.1 * kDefaultEpsilonCoefficient));
   vnl_matrix<double> g(50, 3, 1.0);
   EXPECT_EQ(grid.CutoffGaussTransform(A, 0.1, g), 0.0);
   EXPECT_EQ(g.absolute_value_max(), 0.0);
@@ -145,7 +145,7 @@ TEST(HashGrid, NonFiniteQueryContributesNothing) {
   A(3, 1) = std::numeric_limits<double>::quiet_NaN();
   A(4, 0) = std::numeric_limits<double>::infinity();
   HashGrid<double> grid;
-  ASSERT_TRUE(grid.Build(B, 0.5 * DEFAULT_EPSILON_COEFF));
+  ASSERT_TRUE(grid.Build(B, 0.5 * kDefaultEpsilonCoefficient));
   vnl_matrix<double> g(10, 3);
   const double cost = grid.CutoffGaussTransform(A, 0.5, g);
   EXPECT_TRUE(std::isfinite(cost));
@@ -195,7 +195,7 @@ TEST(HashGrid, CostIndependentOfThreadCount) {
 #else
   const vnl_matrix<double> A = MakeCloud(500, 3, 3), B = MakeCloud(450, 3, 5);
   HashGrid<double> grid;
-  ASSERT_TRUE(grid.Build(B, 0.5 * DEFAULT_EPSILON_COEFF));
+  ASSERT_TRUE(grid.Build(B, 0.5 * kDefaultEpsilonCoefficient));
   const int saved = omp_get_max_threads();
   omp_set_num_threads(1);
   vnl_matrix<double> g1(500, 3), gn(500, 3);
@@ -305,8 +305,8 @@ TEST(GridKernel, SimdMatchesScalar) {
         for (double scale : {0.01, 0.05, 0.2, 1.0}) {
             HashGrid<double> simd, scalar;
             scalar.set_use_simd(false);
-            ASSERT_TRUE(simd.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
-            ASSERT_TRUE(scalar.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
+            ASSERT_TRUE(simd.Build(fixed, scale * kDefaultEpsilonCoefficient));
+            ASSERT_TRUE(scalar.Build(fixed, scale * kDefaultEpsilonCoefficient));
             vnl_matrix<double> g_simd(700, dim), g_scalar(700, dim);
             const double e_simd = simd.CutoffGaussTransform(moving, scale, g_simd);
             const double e_scalar = scalar.CutoffGaussTransform(moving, scale, g_scalar);
@@ -356,8 +356,8 @@ TEST(GridKernel, SinglePrecisionMatchesDouble) {
             for (double scale : {0.01, 0.05, 0.2, 1.0}) {
                 HashGrid<double> single, dbl;
                 single.set_single_precision(true);
-                ASSERT_TRUE(single.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
-                ASSERT_TRUE(dbl.Build(fixed, scale * DEFAULT_EPSILON_COEFF));
+                ASSERT_TRUE(single.Build(fixed, scale * kDefaultEpsilonCoefficient));
+                ASSERT_TRUE(dbl.Build(fixed, scale * kDefaultEpsilonCoefficient));
                 vnl_matrix<double> g_single(700, dim), g_dbl(700, dim), g_one(700, dim);
                 const double e_single = single.CutoffGaussTransform(moving, scale, g_single);
                 const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g_dbl);
@@ -386,7 +386,7 @@ TEST(GridKernel, SinglePrecisionTakesEffectAtBuild) {
     if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
     const vnl_matrix<double> moving = MakeCloud(300, 3, 51u);
     const vnl_matrix<double> fixed = MakeCloud(300, 3, 53u);
-    const double scale = 0.2, cutoff = scale * DEFAULT_EPSILON_COEFF;
+    const double scale = 0.2, cutoff = scale * kDefaultEpsilonCoefficient;
     vnl_matrix<double> g(300, 3);
     HashGrid<double> dbl;
     ASSERT_TRUE(dbl.Build(fixed, cutoff));

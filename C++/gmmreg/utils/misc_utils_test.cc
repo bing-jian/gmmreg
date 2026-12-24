@@ -7,12 +7,12 @@
 
 using namespace gmmreg::utils;
 
-// ── parse_tokens (float overload) ────────────────────────────────────────────
+// ── ParseTokens (float overload) ────────────────────────────────────────────
 
 TEST(ParseTokensFloat, SpaceDelimited) {
     char buf[] = "1.5 2.5 3.5";
     std::vector<float> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_FLOAT_EQ(v[0], 1.5f);
     EXPECT_FLOAT_EQ(v[1], 2.5f);
@@ -22,7 +22,7 @@ TEST(ParseTokensFloat, SpaceDelimited) {
 TEST(ParseTokensFloat, CommaDelimited) {
     char buf[] = "0.1,0.2,0.3";
     std::vector<float> v;
-    parse_tokens(buf, ",", v);
+    ParseTokens(buf, ",", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_FLOAT_EQ(v[0], 0.1f);
     EXPECT_FLOAT_EQ(v[1], 0.2f);
@@ -33,7 +33,7 @@ TEST(ParseTokensFloat, CommaDelimited) {
 TEST(ParseTokensFloat, MultipleDelimChars) {
     char buf[] = "1.0 2.0,3.0";
     std::vector<float> v;
-    parse_tokens(buf, " ,", v);
+    ParseTokens(buf, " ,", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_FLOAT_EQ(v[0], 1.0f);
     EXPECT_FLOAT_EQ(v[1], 2.0f);
@@ -44,7 +44,7 @@ TEST(ParseTokensFloat, MultipleDelimChars) {
 TEST(ParseTokensFloat, LeadingAndConsecutiveDelimiters) {
     char buf[] = "  1.0  2.0  ";
     std::vector<float> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 2u);
     EXPECT_FLOAT_EQ(v[0], 1.0f);
     EXPECT_FLOAT_EQ(v[1], 2.0f);
@@ -53,7 +53,7 @@ TEST(ParseTokensFloat, LeadingAndConsecutiveDelimiters) {
 TEST(ParseTokensFloat, SingleToken) {
     char buf[] = "3.14";
     std::vector<float> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 1u);
     EXPECT_FLOAT_EQ(v[0], 3.14f);
 }
@@ -61,7 +61,7 @@ TEST(ParseTokensFloat, SingleToken) {
 TEST(ParseTokensFloat, NegativeValues) {
     char buf[] = "-1.5 0.0 2.5";
     std::vector<float> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_FLOAT_EQ(v[0], -1.5f);
     EXPECT_FLOAT_EQ(v[1],  0.0f);
@@ -72,7 +72,7 @@ TEST(ParseTokensFloat, NegativeValues) {
 TEST(ParseTokensFloat, EmptyString) {
     char buf[] = "";
     std::vector<float> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     EXPECT_TRUE(v.empty());
 }
 
@@ -80,7 +80,7 @@ TEST(ParseTokensFloat, EmptyString) {
 TEST(ParseTokensFloat, AppendsToExistingVector) {
     char buf[] = "3.0 4.0";
     std::vector<float> v = {1.0f, 2.0f};
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 4u);
     EXPECT_FLOAT_EQ(v[0], 1.0f);
     EXPECT_FLOAT_EQ(v[1], 2.0f);
@@ -88,12 +88,12 @@ TEST(ParseTokensFloat, AppendsToExistingVector) {
     EXPECT_FLOAT_EQ(v[3], 4.0f);
 }
 
-// ── parse_tokens (int overload) ───────────────────────────────────────────────
+// ── ParseTokens (int overload) ───────────────────────────────────────────────
 
 TEST(ParseTokensInt, SpaceDelimited) {
     char buf[] = "10 20 30";
     std::vector<int> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_EQ(v[0], 10);
     EXPECT_EQ(v[1], 20);
@@ -103,7 +103,7 @@ TEST(ParseTokensInt, SpaceDelimited) {
 TEST(ParseTokensInt, CommaDelimited) {
     char buf[] = "1,2,3";
     std::vector<int> v;
-    parse_tokens(buf, ",", v);
+    ParseTokens(buf, ",", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_EQ(v[0], 1);
     EXPECT_EQ(v[1], 2);
@@ -113,7 +113,7 @@ TEST(ParseTokensInt, CommaDelimited) {
 TEST(ParseTokensInt, NegativeValues) {
     char buf[] = "-3 0 7";
     std::vector<int> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 3u);
     EXPECT_EQ(v[0], -3);
     EXPECT_EQ(v[1],  0);
@@ -123,7 +123,7 @@ TEST(ParseTokensInt, NegativeValues) {
 TEST(ParseTokensInt, SingleToken) {
     char buf[] = "42";
     std::vector<int> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     ASSERT_EQ(v.size(), 1u);
     EXPECT_EQ(v[0], 42);
 }
@@ -131,6 +131,6 @@ TEST(ParseTokensInt, SingleToken) {
 TEST(ParseTokensInt, EmptyString) {
     char buf[] = "";
     std::vector<int> v;
-    parse_tokens(buf, " ", v);
+    ParseTokens(buf, " ", v);
     EXPECT_TRUE(v.empty());
 }

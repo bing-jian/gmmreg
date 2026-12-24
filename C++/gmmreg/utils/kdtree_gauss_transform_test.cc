@@ -142,9 +142,9 @@ TEST(EstimatePairFractionWithinCutoff, DecreasesWithScale) {
     }
 }
 
-// The cutoff sum stays within DEFAULT_EPSILON of the exact one: each pair the
-// kd-tree drops contributes less than DEFAULT_EPSILON, so the averaged costs
-// differ by at most DEFAULT_EPSILON.
+// The cutoff sum stays within kDefaultEpsilon of the exact one: each pair the
+// kd-tree drops contributes less than kDefaultEpsilon, so the averaged costs
+// differ by at most kDefaultEpsilon.
 TEST(FastGaussTransform, MatchesExactWithinEpsilon) {
     vnl_matrix<double> A = MakeCloud(400, 3, 7), B = MakeCloud(350, 3, 11);
     auto tree = MakeTree(B);
@@ -152,7 +152,7 @@ TEST(FastGaussTransform, MatchesExactWithinEpsilon) {
         vnl_matrix<double> g_exact(400, 3, 0.0), g_kd(400, 3, 0.0);
         double exact = GaussTransform(A, B, scale, g_exact);
         double kd = FastGaussTransform(*tree, A, scale, g_kd);
-        EXPECT_NEAR(exact, kd, DEFAULT_EPSILON) << "scale=" << scale;
+        EXPECT_NEAR(exact, kd, kDefaultEpsilon) << "scale=" << scale;
         EXPECT_LT((g_exact - g_kd).absolute_value_max(),
                   1e-2 * g_exact.absolute_value_max() + 1e-12)
             << "scale=" << scale;

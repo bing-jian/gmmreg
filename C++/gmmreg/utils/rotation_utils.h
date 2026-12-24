@@ -58,36 +58,38 @@ void Quaternion2Rotation(const vnl_vector<T>& q, vnl_matrix<T>& R, vnl_matrix<T>
   g4(2, 2) = 4 * r * (x2 + y2) / ssss;
 
   // fill off diagonal terms
+  // R(a, b) is already divided by ss, so d/dq of N / ss is
+  // dN/dq / ss - 2 * q * R(a, b) / ss, for any |q|, not only |q| = 1.
   // derivative of R(0,1) = 2 * (xy + rz);
-  g1(0, 1) = 2 * y / ss - 2 * x * R(0, 1) / ssss;
-  g2(0, 1) = 2 * x / ss - 2 * y * R(0, 1) / ssss;
-  g3(0, 1) = 2 * r / ss - 2 * z * R(0, 1) / ssss;
-  g4(0, 1) = 2 * z / ss - 2 * r * R(0, 1) / ssss;
+  g1(0, 1) = 2 * y / ss - 2 * x * R(0, 1) / ss;
+  g2(0, 1) = 2 * x / ss - 2 * y * R(0, 1) / ss;
+  g3(0, 1) = 2 * r / ss - 2 * z * R(0, 1) / ss;
+  g4(0, 1) = 2 * z / ss - 2 * r * R(0, 1) / ss;
   // derivative of R(0,2) = 2 * (zx - ry);
-  g1(0, 2) = 2 * z / ss - 2 * x * R(0, 2) / ssss;
-  g2(0, 2) = -2 * r / ss - 2 * y * R(0, 2) / ssss;
-  g3(0, 2) = 2 * x / ss - 2 * z * R(0, 2) / ssss;
-  g4(0, 2) = -2 * y / ss - 2 * r * R(0, 2) / ssss;
+  g1(0, 2) = 2 * z / ss - 2 * x * R(0, 2) / ss;
+  g2(0, 2) = -2 * r / ss - 2 * y * R(0, 2) / ss;
+  g3(0, 2) = 2 * x / ss - 2 * z * R(0, 2) / ss;
+  g4(0, 2) = -2 * y / ss - 2 * r * R(0, 2) / ss;
   // derivative of R(1,2) = 2 * (yz + rx);
-  g1(1, 2) = 2 * r / ss - 2 * x * R(1, 2) / ssss;
-  g2(1, 2) = 2 * z / ss - 2 * y * R(1, 2) / ssss;
-  g3(1, 2) = 2 * y / ss - 2 * z * R(1, 2) / ssss;
-  g4(1, 2) = 2 * x / ss - 2 * r * R(1, 2) / ssss;
+  g1(1, 2) = 2 * r / ss - 2 * x * R(1, 2) / ss;
+  g2(1, 2) = 2 * z / ss - 2 * y * R(1, 2) / ss;
+  g3(1, 2) = 2 * y / ss - 2 * z * R(1, 2) / ss;
+  g4(1, 2) = 2 * x / ss - 2 * r * R(1, 2) / ss;
   // derivative of R(1,0) = 2 * (xy - rz);
-  g1(1, 0) = 2 * y / ss - 2 * x * R(1, 0) / ssss;
-  g2(1, 0) = 2 * x / ss - 2 * y * R(1, 0) / ssss;
-  g3(1, 0) = -2 * r / ss - 2 * z * R(1, 0) / ssss;
-  g4(1, 0) = -2 * z / ss - 2 * r * R(1, 0) / ssss;
+  g1(1, 0) = 2 * y / ss - 2 * x * R(1, 0) / ss;
+  g2(1, 0) = 2 * x / ss - 2 * y * R(1, 0) / ss;
+  g3(1, 0) = -2 * r / ss - 2 * z * R(1, 0) / ss;
+  g4(1, 0) = -2 * z / ss - 2 * r * R(1, 0) / ss;
   // derivative of R(2,0) = 2 * (zx + ry);
-  g1(2, 0) = 2 * z / ss - 2 * x * R(2, 0) / ssss;
-  g2(2, 0) = 2 * r / ss - 2 * y * R(2, 0) / ssss;
-  g3(2, 0) = 2 * x / ss - 2 * z * R(2, 0) / ssss;
-  g4(2, 0) = 2 * y / ss - 2 * r * R(2, 0) / ssss;
+  g1(2, 0) = 2 * z / ss - 2 * x * R(2, 0) / ss;
+  g2(2, 0) = 2 * r / ss - 2 * y * R(2, 0) / ss;
+  g3(2, 0) = 2 * x / ss - 2 * z * R(2, 0) / ss;
+  g4(2, 0) = 2 * y / ss - 2 * r * R(2, 0) / ss;
   // derivative of R(2,1) = 2 * (yz - rx);
-  g1(2, 1) = -2 * r / ss - 2 * x * R(2, 1) / ssss;
-  g2(2, 1) = 2 * z / ss - 2 * y * R(2, 1) / ssss;
-  g3(2, 1) = 2 * y / ss - 2 * z * R(2, 1) / ssss;
-  g4(2, 1) = -2 * x / ss - 2 * r * R(2, 1) / ssss;
+  g1(2, 1) = -2 * r / ss - 2 * x * R(2, 1) / ss;
+  g2(2, 1) = 2 * z / ss - 2 * y * R(2, 1) / ss;
+  g3(2, 1) = 2 * y / ss - 2 * z * R(2, 1) / ss;
+  g4(2, 1) = -2 * x / ss - 2 * r * R(2, 1) / ss;
 }
 
 template <typename T>

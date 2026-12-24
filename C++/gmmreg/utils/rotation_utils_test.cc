@@ -62,12 +62,13 @@ TEST(Quaternion2Rotation, ScaleInvariance) {
 
 // ── Quaternion2Rotation with gradients ──────────────────────────────────────
 
-// g1..g4 must match central finite differences of R w.r.t. q[0..3].
-// The gradient formulas in rotation_utils.cc are only correct for unit
-// quaternions (ss=1 cancels the ss vs ss² difference in off-diagonal terms).
-TEST(Quaternion2Rotation, GradientNumericalCheck) {
+// g1..g4 must match central finite differences of R w.r.t. q[0..3]. The
+// optimizer does not keep q on the unit sphere, so check non-unit q too.
+class QuaternionGradientTest : public testing::TestWithParam<double> {};
+
+TEST_P(QuaternionGradientTest, MatchesFiniteDifferences) {
   auto q0 = Quat(1, 2, 3, 4);
-  q0 = q0 / q0.two_norm();  // normalise: gradient code requires ||q||=1
+  q0 = q0 * (GetParam() / q0.two_norm());
   vnl_matrix<double> R = Mat33();
   vnl_matrix<double> g1 = Mat33(), g2 = Mat33(), g3 = Mat33(), g4 = Mat33();
   Quaternion2Rotation(q0, R, g1, g2, g3, g4);
@@ -88,6 +89,8 @@ TEST(Quaternion2Rotation, GradientNumericalCheck) {
             << "g" << k + 1 << "(" << i << "," << j << ") mismatch";
   }
 }
+
+INSTANTIATE_TEST_SUITE_P(Norms, QuaternionGradientTest, testing::Values(1.0, 0.5, 0.8, 1.7));
 
 }  // namespace
 }  // namespace gmmreg

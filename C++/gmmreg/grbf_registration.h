@@ -31,10 +31,8 @@ class GrbfRegistration : public RegistrationBase {
  private:
   vnl_matrix<double> param_grbf_;
   vnl_matrix<double> basis_, param_all_;
-  std::vector<float> betas_;
-  double beta_;
+  double beta_;  // Gaussian kernel width, the config key 'beta'
   std::vector<float> lambdas_;
-  std::vector<int> fix_affine_levels_;
 
   void StartRegistration(vnl_vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;

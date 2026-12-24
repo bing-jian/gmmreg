@@ -39,8 +39,6 @@ class GrbfCostFunction : public vnl_cost_function {
   inline double GetScale() const { return this->scale_; }
   inline void SetLambda(const double lambda) { this->lambda_ = lambda; }
   inline double GetLambda() const { return this->lambda_; }
-  inline void SetBeta(const double beta) { this->beta_ = beta; }
-  inline double GetBeta() const { return this->beta_; }
   void PrepareParamGradient();
 
  protected:
@@ -49,7 +47,7 @@ class GrbfCostFunction : public vnl_cost_function {
 
  private:
   GaussTerms<double> gauss_terms_;
-  double scale_, lambda_, beta_;
+  double scale_, lambda_;
   int m_ = 0, n_ = 0, d_ = 0;
   vnl_matrix<double> gradient1_, gradient2_, grad_all_;
 };

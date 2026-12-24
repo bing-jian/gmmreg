@@ -121,6 +121,7 @@ The transformed fish is written to `C++/testdata/transformed_model.txt`. The exe
 
 ## Documentation
 
+* [`docs/algorithms.md`](docs/algorithms.md): illustrated guide to the algorithms: the L2 and KC costs, the rigid, TPS and GRBF transformations, coarse-to-fine optimization, the EM methods and the Gauss transform engines.
 * [`docs/building.md`](docs/building.md): building, testing, running a registration, configuration files.
 * [`expts/README.md`](expts/README.md): the dragon and lounge experiments.
 * [`docs/implementation_notes.md`](docs/implementation_notes.md): reproducing the paper's dragon results, performance of the Gauss transform, fixes and open issues.

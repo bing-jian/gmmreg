@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Source of the diagrams in docs/algorithms.md. Edit this page, then run
+     python3 docs/diagrams/export_svgs.py to regenerate docs/images/algo_*.svg. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How gmmreg registers point sets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d45;--line:#2a3870;--ink:#eef1ff;--dim:#aab3dc;--m:#e8452c;--s:#4fc1c6;--a:#f7e463;--b:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5.2vw,52px);max-width:18ch}
+h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:12px}
+h3{font-size:19px;font-weight:800;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+main,header,nav,.wrap{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}
+header{padding-top:clamp(28px,5vw,56px);padding-bottom:8px}
+.lede{color:var(--dim);font-size:18px;margin-top:14px}
+nav{display:flex;gap:6px 18px;flex-wrap:wrap;padding-block:14px;border-block:1px solid var(--line);margin-block:20px 8px}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:8px 0}
+nav a:hover,nav a:focus-visible{color:var(--a)}
+@media(min-width:900px){nav{position:sticky;top:0;background:var(--bg);z-index:2}}
+section{padding-block:clamp(36px,6vw,64px);border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+figure{margin:18px 0 0}
+svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{color:var(--dim);font-size:15px;margin-top:10px;max-width:80ch}
+.hero{background:var(--panel);border-radius:6px;padding:clamp(10px,2vw,22px)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;margin-top:20px}
+.card{background:var(--panel);border-radius:6px;padding:18px}
+.card p{font-size:15.5px;margin:0}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:15px;color:var(--dim);margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;background:#1a2756;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.eq{font-family:"Red Hat Display",sans-serif;font-weight:500;font-size:18px;background:var(--panel);border-left:3px solid var(--a);padding:12px 16px;margin:14px 0;max-width:68ch;overflow-x:auto}
+.m{color:var(--m)}.s{color:var(--s)}.a{color:var(--a)}
+footer{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,40px) 48px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>How gmmreg turns registration into overlapping blurs</h1>
+<p class="lede">Each point set becomes a Gaussian mixture. A transformation moves the model's mixture until it overlaps the scene's as much as possible. Below: the costs, the three transformation models, the coarse-to-fine schedule, the EM variants, and the four engines that sum the Gaussians.</p>
+</header>
+
+<div class="wrap">
+<figure class="hero">
+<svg id="hero" viewBox="0 0 1200 420" role="img" aria-label="The fish model and scene point sets, the same points as overlapping Gaussian blurs, and the model after thin-plate spline L2 registration lying on the scene."></svg>
+<div class="key"><span><i style="background:var(--m)"></i>model (moves)</span><span><i style="background:var(--s)"></i>scene (fixed)</span></div>
+<figcaption>The repo's fish test case (<code>testdata/fish_full.ini</code>), drawn from its real data. Left: 98 model and 98 scene points. Middle: each point as a Gaussian of width σ, which is all the cost function sees. Right: the model after <code>tps_l2</code>, taken from the test's expected output. Its RMS error to the true positions is 0.003.</figcaption>
+</figure>
+</div>
+
+<nav aria-label="Sections">
+<a href="#pipeline">Pipeline</a><a href="#costs">L2 and KC</a><a href="#transforms">Transformations</a><a href="#multiscale">Coarse to fine</a><a href="#em">EM methods</a><a href="#engines">Gauss transforms</a>
+</nav>
+
+<main>
+<section id="pipeline">
+<h2>One entry point, two families of methods</h2>
+<p><code>gmmreg_demo config.ini method</code> calls <code>gmmreg_api()</code>, and <code>RegistrationFactory</code> builds the method by name. Every method normalizes the points first and undoes it at the end. In between, the <em>direct</em> methods minimize a distance between two mixtures with L-BFGS. The <em>EM</em> methods instead alternate soft correspondences with a linear solve.</p>
+<figure>
+<svg id="pipeline" viewBox="0 0 1240 330" role="img" aria-label="Pipeline: config, load, normalize, then either the direct methods or the EM methods, then denormalize and write the outputs.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="10" y="135" width="150" height="64" rx="6"/>
+<rect x="200" y="135" width="160" height="64" rx="6"/>
+<rect x="400" y="135" width="160" height="64" rx="6"/>
+<rect x="620" y="20" width="330" height="130" rx="6" stroke="#4fc1c6" stroke-width="2"/>
+<rect x="620" y="185" width="330" height="130" rx="6" stroke="#f7e463" stroke-width="2"/>
+<rect x="990" y="135" width="110" height="64" rx="6"/>
+<rect x="1130" y="120" width="104" height="94" rx="6"/>
+</g>
+<g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+<line x1="160" y1="167" x2="198" y2="167"/>
+<line x1="360" y1="167" x2="398" y2="167"/>
+<path d="M560 160 C590 160 590 85 618 85"/>
+<path d="M560 174 C590 174 590 250 618 250"/>
+<path d="M950 85 C975 85 970 160 988 160"/>
+<path d="M950 250 C975 250 970 174 988 174"/>
+<line x1="1100" y1="167" x2="1128" y2="167"/>
+</g>
+<g fill="currentColor" font-size="14" text-anchor="middle" font-family="Red Hat Text, sans-serif">
+<text x="85" y="162" font-weight="600">config</text><text x="85" y="182" fill="#aab3dc">.ini or .toml</text>
+<text x="280" y="162" font-weight="600">load points</text><text x="280" y="182" fill="#aab3dc">model, scene, ctrl pts</text>
+<text x="480" y="162" font-weight="600">normalize</text><text x="480" y="182" fill="#aab3dc">centre, unit scale</text>
+<text x="785" y="48" font-weight="600" font-size="16">Direct: minimize a GMM distance</text>
+<text x="785" y="76" fill="#4fc1c6">rigid · tps_l2 · tps_kc · grbf_l2 · grbf_kc</text>
+<text x="785" y="104" fill="#aab3dc">L2 or kernel correlation cost</text>
+<text x="785" y="126" fill="#aab3dc">L-BFGS at each σ level, coarse to fine</text>
+<text x="785" y="213" font-weight="600" font-size="16">EM: soft correspondences</text>
+<text x="785" y="241" fill="#f7e463">em_tps · em_grbf</text>
+<text x="785" y="269" fill="#aab3dc">E-step: who matches whom, P</text>
+<text x="785" y="291" fill="#aab3dc">M-step: linear solve; σ annealed</text>
+<text x="1045" y="162" font-weight="600">denormalize</text><text x="1045" y="182" fill="#aab3dc">scene's frame</text>
+<text x="1182" y="148" font-weight="600">outputs</text><text x="1182" y="170" fill="#aab3dc" font-size="12.5">transformed</text><text x="1182" y="186" fill="#aab3dc" font-size="12.5">model, params,</text><text x="1182" y="202" fill="#aab3dc" font-size="12.5">output.json</text>
+</g>
+</svg>
+<figcaption>Every method goes through the same front and back end: <code>RegistrationBase</code> handles normalization, I/O and timing. Methods differ only in how they move the model. Rigid normalizes both sets with one shared scale, so the rotation stays a rotation.</figcaption>
+</figure>
+</section>
+
+<section id="costs">
+<h2>The cost: how much two blurs overlap</h2>
+<p>Model points <span class="m">x<sub>i</sub></span> moved by a transformation T, and scene points <span class="s">y<sub>j</sub></span>, become mixtures <span class="m">g<sub>m</sub></span> and <span class="s">g<sub>s</sub></span> with one shared width σ. Every term below is a <em>Gauss transform</em>, a double sum Σ<sub>i</sub>Σ<sub>j</sub> exp(−‖a<sub>i</sub> − b<sub>j</sub>‖² / σ²), so a cost and its gradient come from the same few sums.</p>
+<figure>
+<svg id="overlap" viewBox="0 0 1200 300" role="img" aria-label="Two one-dimensional mixtures: badly aligned they overlap little, aligned they overlap a lot; the overlap is the cross term the cost rewards."></svg>
+<figcaption>Yellow is the overlap, ∫ g<sub>m</sub> g<sub>s</sub>, the term both costs reward. Sliding the model to the right (right panel) makes it grow; the cost keeps pushing until the two curves coincide.</figcaption>
+</figure>
+<div class="cols">
+<div class="card"><h3>L2 distance (<code>tps_l2</code>, <code>grbf_l2</code>, <code>rigid</code>)</h3><p class="eq" style="margin:8px 0">∫(g<sub>m</sub> − g<sub>s</sub>)² = <span class="m">∫g<sub>m</sub>²</span> − 2<span class="a">∫g<sub>m</sub>g<sub>s</sub></span> + const</p><p>The self term ∫g<sub>m</sub>² keeps the model from collapsing onto dense parts of the scene. Under a rigid motion it is constant, so <code>rigid</code> just maximizes the overlap. L2 is robust to outliers: a stray point adds a bounded amount.</p></div>
+<div class="card"><h3>Kernel correlation (<code>tps_kc</code>, <code>grbf_kc</code>)</h3><p class="eq" style="margin:8px 0">−(<span class="a">∫g<sub>m</sub>g<sub>s</sub></span>)² / <span class="m">∫g<sub>m</sub>²</span></p><p>The same two sums, combined as a ratio, after Tsin and Kanade (ECCV 2004). It ignores how spread out the model is and rewards only the overlap relative to it.</p></div>
+<div class="card"><h3>Plus a smoothness penalty</h3><p>Non-rigid costs add λ times the warp's bending energy: tr(W<sup>T</sup>KW) for TPS, tr(W<sup>T</sup>GW) for GRBF. Without it the model could fold to hit every scene point. λ is set per level (<code>lambda = .1 .02 .01 .02</code>).</p></div>
+</div>
+</section>
+
+<section id="transforms">
+<h2>Three ways the model may move</h2>
+<p>The transformation decides what the optimizer searches over. Rigid has a handful of parameters. TPS and GRBF put weights on control points (<code>ctrl_pts</code>) and interpolate a smooth warp between them.</p>
+<figure>
+<svg id="warps" viewBox="0 0 1200 380" role="img" aria-label="A grid under the three transformations: rigid rotates and shifts it, thin-plate spline bends it globally, Gaussian RBF bends it locally around control points."></svg>
+<figcaption>The same grid under each model. Yellow dots are control points. Under GRBF, each one moves only what lies within about β of it, and the dashed circle shows that reach.</figcaption>
+</figure>
+<div class="cols">
+<div class="card"><h3>Rigid</h3><p>2-D: [t<sub>x</sub>, t<sub>y</sub>, θ]. 3-D: a quaternion plus a translation, 7 numbers. It is optimized with bounded L-BFGS-B, and <code>final_rigid</code> holds the result as a homogeneous matrix.</p></div>
+<div class="card"><h3>Thin-plate spline</h3><p>An affine part, (d+1)×d, plus a non-linear part on the control points, (n−d−1)×d. The affine part costs nothing to bend and can be frozen per level (<code>fix_affine</code>). The non-linear part pays λ·tr(W<sup>T</sup>KW) with the TPS kernel U(r).</p></div>
+<div class="card"><h3>Gaussian RBF</h3><p>Displacement = Σ<sub>k</sub> w<sub>k</sub> exp(−‖x − c<sub>k</sub>‖² / β²), giving n×d weights. A small β allows local deformation, and a large one is nearly rigid. There is no separate affine part.</p></div>
+</div>
+</section>
+
+<section id="multiscale">
+<h2>Coarse to fine: start blurry, sharpen</h2>
+<p>A wide σ makes the cost smooth with a single basin, but its minimum is imprecise. A narrow σ is precise but full of local minima. The direct methods therefore run L-BFGS once per level (<code>level = 4</code>, <code>sigma = .3 .2 .1 .05</code>), and each level starts where the previous one stopped.</p>
+<figure>
+<svg id="scales" viewBox="0 0 1200 300" role="img" aria-label="The cost of shifting a 1-D model over a scene at four widths: wide is a single smooth basin, narrow has several minima; each level starts from the previous level's minimum."></svg>
+<figcaption>A real calculation: the L2 cost of sliding a 1-D model over a 1-D scene. From the hollow dot, the widest σ already finds the right basin, and each narrower level only sharpens it (filled dots). The finest σ alone, from the same start, stops in the nearest dip (×). Each level also has its own evaluation budget (<code>max_function_evals = 100 200 300 400</code>) and its own λ.</figcaption>
+</figure>
+</section>
+
+<section id="em">
+<h2>EM methods: soft matches, then a linear solve</h2>
+<p><code>em_tps</code> (after Chui and Rangarajan, 2003) and <code>em_grbf</code> (after Coherent Point Drift, Myronenko et al., 2006) use no gradient-based optimizer. Each pass guesses how likely every model point is to be every scene point's partner, then solves for the warp that best fits those guesses. σ shrinks a little after every pass.</p>
+<figure>
+<svg id="em" viewBox="0 0 1200 400" role="img" aria-label="EM loop: E-step computes match probabilities with an outlier term, M-step solves a linear system for the warp, repeated at one sigma, then sigma is annealed; the run stops when the model stops moving, after max_iter, or when the E-step has no answer.">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="20" y="20" width="800" height="270" rx="10" fill="none" stroke="#2a3870" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="440" y="50" fill="#aab3dc" font-size="14" font-family="Red Hat Text, sans-serif">one σ: ≤ max_em_iter passes, until ΔE &lt; emtol</text>
+<g fill="none" stroke-width="2">
+<rect x="50" y="80" width="330" height="150" rx="6" stroke="#4fc1c6"/>
+<rect x="460" y="80" width="330" height="150" rx="6" stroke="#e8452c"/>
+<rect x="890" y="80" width="290" height="110" rx="6" stroke="#f7e463"/>
+<rect x="890" y="250" width="290" height="130" rx="6" stroke="currentColor"/>
+</g>
+<g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+<line x1="380" y1="140" x2="458" y2="140"/>
+<path d="M625 230 C625 275 215 275 215 233"/>
+<line x1="820" y1="135" x2="888" y2="135"/>
+<path d="M1035 80 C1035 0 215 0 215 78"/>
+<line x1="1035" y1="190" x2="1035" y2="248"/>
+</g>
+<g fill="currentColor" font-family="Red Hat Text, sans-serif" font-size="14" text-anchor="middle">
+<text x="215" y="108" font-weight="600" font-size="16" fill="#4fc1c6">E-step</text>
+<text x="215" y="136">P<tspan dy="4" font-size="11">ij</tspan><tspan dy="-4"> ∝ exp(−‖T(x</tspan><tspan dy="4" font-size="11">i</tspan><tspan dy="-4">) − y</tspan><tspan dy="4" font-size="11">j</tspan><tspan dy="-4">‖² / 2σ²)</tspan></text>
+<text x="215" y="160" fill="#aab3dc">each scene column normalized,</text>
+<text x="215" y="180" fill="#aab3dc">plus an outlier term (outliers = 1)</text>
+<text x="215" y="210" fill="#aab3dc">gives p1 = row sums, PY</text>
+<text x="625" y="108" font-weight="600" font-size="16" fill="#e8452c">M-step</text>
+<text x="625" y="136">solve for the warp weights W</text>
+<text x="625" y="160" fill="#aab3dc">GRBF: (GᵀdP G + λσ²K) W = Gᵀ(PY − dP X)</text>
+<text x="625" y="180" fill="#aab3dc">TPS: QR splits affine from bending,</text>
+<text x="625" y="200" fill="#aab3dc">one precomputed inverse per run</text>
+<text x="420" y="285" fill="#aab3dc">model moves; energy re-checked</text>
+<text x="1035" y="112" font-weight="600" font-size="16" fill="#f7e463">anneal</text>
+<text x="1035" y="140">σ ← anneal · σ</text>
+<text x="1035" y="164" fill="#aab3dc">e.g. 0.97 per pass</text>
+<text x="640" y="12" fill="#aab3dc">next σ</text>
+<text x="1035" y="278" font-weight="600" font-size="16">stop when</text>
+<text x="1035" y="304" fill="#aab3dc">the model moved less than tol,</text>
+<text x="1035" y="326" fill="#aab3dc">or max_iter passes are done,</text>
+<text x="1035" y="348" fill="#aab3dc">or some scene point is out of</text>
+<text x="1035" y="368" fill="#aab3dc">reach: P has no answer</text>
+</g>
+</svg>
+<figcaption>The last stop condition is new, from PR #61. With partial data, annealing used to drive σ down until the scene's unmatched tail had no partner within reach. P then came back as zeros, and the GRBF solve reset W to 0, throwing away the deformation. Now the run stops at the last good warp. On the partial fish this cut <code>em_grbf</code>'s error from 0.143 to 0.037.</figcaption>
+</figure>
+</section>
+
+<section id="engines">
+<h2>Four engines for the same double sum</h2>
+<p>Every cost evaluation needs Σ<sub>i</sub>Σ<sub>j</sub> exp(−‖a<sub>i</sub> − b<sub>j</sub>‖² / σ²). Computed exactly, that is m×n terms. Most terms are negligible, though: beyond r = 3.03σ each one is below 10<sup>−4</sup>, and the cutoff engines skip them.</p>
+<figure>
+<svg id="engines-fig" viewBox="0 0 1200 330" role="img" aria-label="Four ways to sum Gaussians for one query point: exact visits every scene point, the k-d tree visits only points within radius r, the hash grid scans the 3 by 3 cells around the query, and the GPU gives each row its own thread."></svg>
+<figcaption>All four views show the sum for one query point (red). A line is a term that gets computed. The k-d tree and the hash grid compute the same terms in a different order. Both add each row's terms in index order, so results don't depend on the number of OpenMP threads.</figcaption>
+</figure>
+<figure>
+<svg id="engine-choice" viewBox="0 0 980 200" role="img" aria-label="Which engine runs: the GPU when gpu is on and this is not the last level; otherwise the hash grid when the data are 2-D or 3-D and more than 1 percent of pairs fall within the cutoff; otherwise the k-d tree.">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke-width="1.6">
+<rect x="10" y="70" width="250" height="60" rx="6" stroke="currentColor"/>
+<rect x="340" y="10" width="200" height="52" rx="6" stroke="#f7e463"/>
+<rect x="340" y="110" width="330" height="70" rx="6" stroke="currentColor"/>
+<rect x="760" y="70" width="200" height="50" rx="6" stroke="#e8452c"/>
+<rect x="760" y="140" width="200" height="50" rx="6" stroke="#4fc1c6"/>
+</g>
+<g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#ar3)">
+<path d="M260 88 C300 88 300 36 338 36"/>
+<path d="M260 112 C300 112 300 145 338 145"/>
+<path d="M670 132 C715 132 715 95 758 95"/>
+<path d="M670 158 C715 158 715 165 758 165"/>
+</g>
+<g fill="currentColor" font-family="Red Hat Text, sans-serif" font-size="14" text-anchor="middle">
+<text x="135" y="96" font-weight="600">gpu = 1 and not</text>
+<text x="135" y="116" font-weight="600">the last level?</text>
+<text x="440" y="34" font-weight="600" fill="#f7e463">GPU</text>
+<text x="440" y="52" fill="#aab3dc" font-size="12.5">single precision</text>
+<text x="505" y="140" font-weight="600">2-D or 3-D, and over 1% of</text>
+<text x="505" y="160" font-weight="600">pairs within the cutoff r?</text>
+<text x="860" y="100" font-weight="600" fill="#e8452c">hash grid</text>
+<text x="860" y="170" font-weight="600" fill="#4fc1c6">k-d tree</text>
+</g>
+<g fill="#aab3dc" font-family="Red Hat Text, sans-serif" font-size="12.5">
+<text x="298" y="56">yes</text><text x="298" y="140">no</text><text x="712" y="106">yes</text><text x="712" y="180">no</text>
+</g>
+</svg>
+<figcaption>The choice is made once per σ level, from a sampled estimate of the pair fraction (<code>UseHashGrid</code>). The last level always runs on the CPU in double precision, so the final answer is exact to the cutoff. <code>single_precision</code> similarly lets the hash grid sum in float on the earlier levels.</figcaption>
+</figure>
+</section>
+</main>
+<footer>Drawn from the gmmreg source as of master f846044. The fish data and the tps_l2 result come from <code>C++/testdata</code>, and the 1-D curves are computed in this page. Reference: B. Jian and B. C. Vemuri, “Robust Point Set Registration Using Gaussian Mixture Models,” IEEE TPAMI 33(8), 2011.</footer>
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const C={m:'#e8452c',s:'#4fc1c6',a:'#f7e463',ink:'#eef1ff',dim:'#aab3dc',line:'#2a3870'};
+const f=v=>Math.round(v*10)/10;
+const attrs=o=>Object.entries(o).map(([k,v])=>`${k}="${v}"`).join(' ');
+const tag=(t,o,inner='')=>`<${t} ${attrs(o)}>${inner}</${t}>`;
+const txt=(x,y,s,o={})=>tag('text',{x,y,fill:C.dim,'font-size':14,'font-family':'Red Hat Text, sans-serif','text-anchor':'middle',...o},s);
+const pl=(pts,o)=>tag('polyline',{points:pts.map(p=>f(p[0])+','+f(p[1])).join(' '),fill:'none',...o});
+const arrowDefs=id=>`<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${C.ink}"/></marker></defs>`;
+
+/* ---------- hero: fish ---------- */
+const X=[[0.282, 0.598], [0.31, 0.615], [0.31, 0.586], [0.322, 0.563], [0.333, 0.54], [0.351, 0.644], [0.345, 0.632], [0.356, 0.529], [0.379, 0.661], [0.374, 0.511], [0.385, 0.609], [0.385, 0.598], [0.391, 0.494], [0.414, 0.678], [0.402, 0.667], [0.414, 0.471], [0.425, 0.46], [0.443, 0.701], [0.437, 0.471], [0.448, 0.454], [0.454, 0.713], [0.483, 0.73], [0.483, 0.437], [0.511, 0.437], [0.517, 0.425], [0.529, 0.747], [0.546, 0.764], [0.552, 0.42], [0.586, 0.793], [0.586, 0.414], [0.598, 0.391], [0.609, 0.684], [0.615, 0.655], [0.615, 0.379], [0.632, 0.816], [0.621, 0.724], [0.632, 0.575], [0.632, 0.552], [0.632, 0.523], [0.632, 0.356], [0.644, 0.839], [0.655, 0.759], [0.655, 0.661], [0.649, 0.586], [0.644, 0.506], [0.649, 0.483], [0.655, 0.345], [0.667, 0.851], [0.667, 0.454], [0.667, 0.425], [0.667, 0.322], [0.678, 0.874], [0.69, 0.793], [0.69, 0.69], [0.678, 0.575], [0.678, 0.414], [0.678, 0.379], [0.69, 0.345], [0.69, 0.31], [0.695, 0.891], [0.701, 0.552], [0.701, 0.816], [0.701, 0.713], [0.736, 0.897], [0.724, 0.862], [0.713, 0.839], [0.724, 0.724], [0.713, 0.54], [0.724, 0.523], [0.713, 0.299], [0.718, 0.287], [0.73, 0.931], [0.759, 0.966], [0.747, 0.937], [0.747, 0.908], [0.759, 0.753], [0.753, 0.483], [0.77, 0.989], [0.782, 1.0], [0.787, 0.77], [0.787, 0.586], [0.782, 0.552], [0.782, 0.517], [0.793, 0.483], [0.793, 0.454], [0.793, 0.69], [0.793, 0.655], [0.793, 0.621], [0.805, 0.713], [0.816, 0.73], [0.816, 0.471], [0.822, 0.443], [0.828, 0.42], [0.833, 0.782], [0.839, 0.747], [0.862, 0.787], [0.851, 0.77], [0.885, 0.793]];
+const Y=[[-0.098, 0.61], [-0.081, 0.617], [-0.079, 0.592], [-0.068, 0.569], [-0.056, 0.548], [-0.056, 0.631], [-0.059, 0.622], [-0.037, 0.533], [-0.035, 0.638], [-0.02, 0.516], [-0.028, 0.59], [-0.027, 0.581], [-0.001, 0.5], [-0.01, 0.645], [-0.018, 0.637], [0.027, 0.479], [0.043, 0.469], [0.011, 0.659], [0.05, 0.474], [0.068, 0.461], [0.019, 0.667], [0.04, 0.677], [0.113, 0.443], [0.147, 0.437], [0.159, 0.429], [0.074, 0.683], [0.084, 0.697], [0.205, 0.418], [0.108, 0.719], [0.252, 0.408], [0.279, 0.392], [0.161, 0.605], [0.177, 0.578], [0.308, 0.382], [0.136, 0.736], [0.157, 0.642], [0.23, 0.507], [0.241, 0.489], [0.255, 0.468], [0.341, 0.366], [0.138, 0.76], [0.175, 0.674], [0.216, 0.578], [0.245, 0.513], [0.278, 0.454], [0.298, 0.437], [0.376, 0.356], [0.152, 0.771], [0.335, 0.416], [0.35, 0.399], [0.4, 0.342], [0.154, 0.796], [0.19, 0.708], [0.237, 0.604], [0.284, 0.501], [0.371, 0.391], [0.388, 0.371], [0.418, 0.351], [0.432, 0.333], [0.163, 0.815], [0.323, 0.48], [0.191, 0.733], [0.237, 0.626], [0.194, 0.823], [0.195, 0.784], [0.193, 0.758], [0.253, 0.639], [0.343, 0.471], [0.366, 0.457], [0.462, 0.324], [0.472, 0.317], [0.182, 0.862], [0.202, 0.904], [0.196, 0.87], [0.202, 0.837], [0.272, 0.672], [0.421, 0.427], [0.21, 0.933], [0.22, 0.948], [0.292, 0.696], [0.397, 0.513], [0.412, 0.482], [0.433, 0.454], [0.464, 0.429], [0.48, 0.41], [0.341, 0.614], [0.362, 0.58], [0.383, 0.546], [0.34, 0.641], [0.342, 0.661], [0.494, 0.424], [0.514, 0.405], [0.53, 0.391], [0.333, 0.721], [0.357, 0.686], [0.36, 0.737], [0.357, 0.714], [0.383, 0.751]];
+const T=[[-0.106, 0.607], [-0.084, 0.615], [-0.082, 0.592], [-0.071, 0.571], [-0.059, 0.55], [-0.054, 0.63], [-0.058, 0.622], [-0.039, 0.536], [-0.032, 0.638], [-0.021, 0.519], [-0.026, 0.592], [-0.025, 0.583], [-0.002, 0.502], [-0.006, 0.645], [-0.015, 0.637], [0.025, 0.48], [0.041, 0.47], [0.015, 0.659], [0.047, 0.475], [0.066, 0.461], [0.023, 0.667], [0.043, 0.677], [0.111, 0.442], [0.144, 0.436], [0.157, 0.428], [0.076, 0.684], [0.086, 0.697], [0.204, 0.418], [0.108, 0.719], [0.252, 0.409], [0.279, 0.394], [0.162, 0.607], [0.178, 0.579], [0.307, 0.384], [0.135, 0.737], [0.159, 0.645], [0.229, 0.504], [0.24, 0.486], [0.254, 0.465], [0.339, 0.368], [0.137, 0.761], [0.175, 0.677], [0.217, 0.579], [0.244, 0.512], [0.277, 0.453], [0.298, 0.438], [0.373, 0.358], [0.152, 0.772], [0.336, 0.42], [0.351, 0.404], [0.397, 0.342], [0.155, 0.797], [0.19, 0.712], [0.238, 0.606], [0.283, 0.499], [0.371, 0.396], [0.387, 0.376], [0.415, 0.354], [0.429, 0.332], [0.164, 0.816], [0.322, 0.479], [0.191, 0.737], [0.238, 0.629], [0.196, 0.825], [0.196, 0.787], [0.193, 0.762], [0.254, 0.642], [0.342, 0.47], [0.365, 0.456], [0.46, 0.322], [0.471, 0.314], [0.183, 0.861], [0.199, 0.9], [0.196, 0.869], [0.203, 0.839], [0.273, 0.675], [0.421, 0.43], [0.204, 0.924], [0.212, 0.937], [0.293, 0.699], [0.397, 0.51], [0.411, 0.479], [0.431, 0.453], [0.464, 0.431], [0.48, 0.413], [0.343, 0.614], [0.362, 0.578], [0.382, 0.543], [0.341, 0.641], [0.344, 0.662], [0.493, 0.425], [0.515, 0.407], [0.532, 0.393], [0.336, 0.722], [0.359, 0.686], [0.364, 0.735], [0.36, 0.714], [0.386, 0.747]];
+
+{
+  const all=[...X,...Y,...T];
+  const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const W=360,H=330,pad=24,sc=Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0));
+  const map=(p,ox)=>[ox+pad+(p[0]-x0)*sc+((W-2*pad)-(x1-x0)*sc)/2, 60+pad+(y1-p[1])*sc+((H-2*pad)-(y1-y0)*sc)/2];
+  const dots=(P,ox,c,r,o={})=>P.map(p=>{const q=map(p,ox);return tag('circle',{cx:f(q[0]),cy:f(q[1]),r,fill:c,...o})}).join('');
+  const ox=[10,420,830];
+  let g=`<defs><filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter></defs>`+arrowDefs('ah');
+  g+=txt(ox[0]+180,32,'two point sets',{fill:C.ink,'font-size':17,'font-weight':600});
+  g+=txt(ox[1]+180,32,'as Gaussian mixtures',{fill:C.ink,'font-size':17,'font-weight':600});
+  g+=txt(ox[2]+180,32,'after tps_l2',{fill:C.ink,'font-size':17,'font-weight':600});
+  g+=dots(Y,ox[0],C.s,4)+dots(X,ox[0],C.m,4);
+  g+=`<g filter="url(#blur)" opacity="0.9">${dots(Y,ox[1],C.s,9,{opacity:.55})}${dots(X,ox[1],C.m,9,{opacity:.55})}</g>`;
+  g+=dots(Y,ox[2],'none',6.5,{stroke:C.s,'stroke-width':2})+dots(T,ox[2],C.m,3.5);
+  g+=`<line x1="378" y1="225" x2="418" y2="225" stroke="${C.ink}" stroke-width="2" marker-end="url(#ah)"/>`;
+  g+=`<line x1="788" y1="225" x2="828" y2="225" stroke="${C.ink}" stroke-width="2" marker-end="url(#ah)"/>`;
+  g+=txt(603,412,'minimize the L2 distance between the mixtures over the warp',{'font-size':14});
+  document.getElementById('hero').innerHTML=g;
+}
+
+/* ---------- 1-D overlap ---------- */
+{
+  const sg=0.055, N=400;
+  const gm=(xs,x)=>xs.reduce((a,c)=>a+Math.exp(-((x-c)**2)/(sg*sg)),0);
+  const scene=[0.38,0.5,0.56,0.74];
+  const model0=[0.14,0.26,0.32,0.5];
+  const panel=(ox,model,title)=>{
+    const W=570,H=210,top=60,base=top+H;
+    const px=x=>ox+20+x*(W-40), py=v=>base-v*120;
+    const xsamp=[...Array(N+1)].map((_,i)=>i/N);
+    const a=xsamp.map(x=>gm(model,x)), b=xsamp.map(x=>gm(scene,x));
+    const ov=xsamp.map((x,i)=>Math.min(a[i],b[i]));
+    let area=0; ov.forEach(v=>area+=v/N);
+    let g=txt(ox+W/2,32,title,{fill:C.ink,'font-size':16,'font-weight':600});
+    g+=tag('polygon',{points:[[px(0),base],...xsamp.map((x,i)=>[px(x),py(ov[i])]),[px(1),base]].map(p=>f(p[0])+','+f(p[1])).join(' '),fill:C.a,opacity:.45});
+    g+=pl(xsamp.map((x,i)=>[px(x),py(b[i])]),{stroke:C.s,'stroke-width':2.5});
+    g+=pl(xsamp.map((x,i)=>[px(x),py(a[i])]),{stroke:C.m,'stroke-width':2.5});
+    g+=tag('line',{x1:px(0),y1:base,x2:px(1),y2:base,stroke:C.line,'stroke-width':1.5});
+    g+=model.map(c=>tag('circle',{cx:f(px(c)),cy:base+12,r:4,fill:C.m})).join('')+scene.map(c=>tag('circle',{cx:f(px(c)),cy:base+24,r:4,fill:C.s})).join('');
+    g+=txt(ox+W-30,top+6,`overlap ${area.toFixed(3)}`,{'text-anchor':'end',fill:C.a,'font-size':15,'font-weight':600});
+    return g;
+  };
+  const shift=0.21;
+  document.getElementById('overlap').innerHTML=panel(10,model0,'misaligned: little overlap')+panel(620,model0.map(c=>c+shift),'model shifted right: more overlap')+txt(150,92,'g_m',{fill:C.m,'font-size':15})+txt(240,92,'g_s',{fill:C.s,'font-size':15});
+}
+
+/* ---------- warps ---------- */
+{
+  const solve=(A,b)=>{const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];for(let r=0;r<n;r++){if(r===c)continue;const k=M[r][c]/M[c][c];for(let j=c;j<=n;j++)M[r][j]-=k*M[c][j]}}return M.map((r,i)=>r[n]/r[i])};
+  const U=r=>r<1e-9?0:r*r*Math.log(r);
+  const tps=(ctrl,disp)=>{
+    const n=ctrl.length,A=[],bx=[],by=[];
+    for(let i=0;i<n+3;i++)A.push(Array(n+3).fill(0));
+    ctrl.forEach((p,i)=>{ctrl.forEach((q,j)=>A[i][j]=U(Math.hypot(p[0]-q[0],p[1]-q[1])));A[i][n]=A[n][i]=1;A[i][n+1]=A[n+1][i]=p[0];A[i][n+2]=A[n+2][i]=p[1]});
+    for(let i=0;i<n+3;i++){bx.push(i<n?ctrl[i][0]+disp[i][0]:0);by.push(i<n?ctrl[i][1]+disp[i][1]:0)}
+    const wx=solve(A,bx),wy=solve(A,by);
+    return ([x,y])=>{let X=wx[n]+wx[n+1]*x+wx[n+2]*y,Y=wy[n]+wy[n+1]*x+wy[n+2]*y;ctrl.forEach((p,i)=>{const u=U(Math.hypot(x-p[0],y-p[1]));X+=wx[i]*u;Y+=wy[i]*u});return [X,Y]};
+  };
+  const th=0.32,cs=Math.cos(th),sn=Math.sin(th);
+  const rigid=([x,y])=>[0.82*(cs*x-sn*y)+0.12,0.82*(sn*x+cs*y)+0.05];
+  const tctrl=[[-0.7,-0.7],[0.7,-0.7],[0.7,0.7],[-0.7,0.7],[0,0]];
+  const tdisp=[[0.05,0.15],[-0.1,-0.05],[0.12,0.1],[-0.05,-0.12],[0.22,-0.18]];
+  const tpsf=tps(tctrl,tdisp);
+  const beta=0.38,gctrl=[[-0.45,0.4],[0.45,0.35],[0.1,-0.5]],gw=[[0.22,0.12],[-0.18,0.2],[0.05,-0.25]];
+  const grbf=([x,y])=>{let X=x,Y=y;gctrl.forEach((c,k)=>{const e=Math.exp(-((x-c[0])**2+(y-c[1])**2)/(beta*beta));X+=gw[k][0]*e;Y+=gw[k][1]*e});return [X,Y]};
+  const panels=[['rigid',rigid,null,'rotation + translation'],['thin-plate spline',tpsf,tctrl,'affine + global bending'],['Gaussian RBF',grbf,gctrl,'local bumps, width β']];
+  let g=arrowDefs('aw');
+  panels.forEach(([name,fn,ctrl,sub],k)=>{
+    const ox=10+k*400,S=135,cx=ox+190,cy=205;
+    const P=([x,y])=>[cx+x*S,cy-y*S];
+    g+=txt(cx,30,name,{fill:C.ink,'font-size':17,'font-weight':600})+txt(cx,52,sub);
+    const lines=[];const L=9;
+    for(let i=0;i<L;i++){const v=-1+2*i/(L-1);const h=[],w=[];for(let j=0;j<=40;j++){const u=-1+2*j/40;h.push([u,v]);w.push([v,u])}lines.push(h,w)}
+    lines.forEach(l=>g+=pl(l.map(P),{stroke:C.line,'stroke-width':1}));
+    lines.forEach(l=>g+=pl(l.map(p=>P(fn(p))),{stroke:k===0?C.s:k===1?C.s:C.s,'stroke-width':1.6,opacity:.9}));
+    if(ctrl){ctrl.forEach(c=>{const a=P(c),b=P(fn(c));
+      if(k===2)g+=tag('circle',{cx:f(a[0]),cy:f(a[1]),r:f(beta*S),fill:'none',stroke:C.a,'stroke-dasharray':'4 4',opacity:.7});
+      g+=tag('line',{x1:f(a[0]),y1:f(a[1]),x2:f(b[0]),y2:f(b[1]),stroke:C.a,'stroke-width':2,'marker-end':'url(#aw)'});
+      g+=tag('circle',{cx:f(a[0]),cy:f(a[1]),r:4.5,fill:C.a})})}
+  });
+  g+=txt(600,372,'faint grid: before · teal grid: after',{'font-size':13});
+  document.getElementById('warps').innerHTML=g;
+}
+
+/* ---------- multiscale ---------- */
+{
+  const m=[0,0.12,0.3,0.36,0.6],s=m.map(v=>v+0.5);
+  const t0=0.0,levels=[0.3,0.2,0.1,0.05],N=700,tmin=-0.4,tmax=1.0;
+  const ts=[...Array(N+1)].map((_,i)=>tmin+(tmax-tmin)*i/N);
+  const cost=(sg)=>ts.map(t=>-m.reduce((a,x)=>a+s.reduce((b,y)=>b+Math.exp(-((x+t-y)**2)/(sg*sg)),0),0));
+  const desc=(c,t)=>{let i=Math.round((t-tmin)/(tmax-tmin)*N);for(;;){const j=i>0&&c[i-1]<c[i]?i-1:(i<N&&c[i+1]<c[i]?i+1:i);if(j===i)return i;i=j}};
+  let g=arrowDefs('as'),cur=t0,prev=null;
+  levels.forEach((sg,k)=>{
+    const ox=10+k*297,W=270,top=60,H=170;
+    const c=cost(sg),lo=Math.min(...c),hi=Math.max(...c);
+    const px=t=>ox+10+(t-tmin)/(tmax-tmin)*(W-20),py=v=>top+10+(hi-v)/(hi-lo||1)*(H-20);
+    g+=txt(ox+W/2,30,`level ${k+1}: σ = ${sg}`,{fill:C.ink,'font-size':16,'font-weight':600});
+    g+=tag('rect',{x:ox,y:top,width:W,height:H,fill:'none',stroke:C.line,rx:4});
+    g+=pl(ts.map((t,i)=>[px(t),py(c[i])]),{stroke:C.s,'stroke-width':2.2});
+    const i0=Math.round((cur-tmin)/(tmax-tmin)*N),i1=desc(c,cur);
+    g+=tag('circle',{cx:f(px(ts[i0])),cy:f(py(c[i0])),r:6,fill:'none',stroke:k===0?C.ink:C.dim,'stroke-width':2});
+    g+=tag('circle',{cx:f(px(ts[i1])),cy:f(py(c[i1])),r:6,fill:C.a});
+    if(k===levels.length-1){const ia=desc(c,t0);const q=[px(ts[ia]),py(c[ia])];g+=tag('path',{d:`M${f(q[0]-6)} ${f(q[1]-6)}L${f(q[0]+6)} ${f(q[1]+6)}M${f(q[0]+6)} ${f(q[1]-6)}L${f(q[0]-6)} ${f(q[1]+6)}`,stroke:C.m,'stroke-width':2.5});g+=txt(q[0]+4,q[1]+26,'σ = 0.05 alone',{fill:C.m,'font-size':12.5})}
+    g+=txt(ox+W/2,top+H+22,`minimum at shift ${ts[i1].toFixed(2)}`,{'font-size':13});
+    if(k<levels.length-1)g+=tag('line',{x1:ox+W+2,y1:top+H/2,x2:ox+W+25,y2:top+H/2,stroke:C.ink,'stroke-width':2,'marker-end':'url(#as)'});
+    cur=ts[i1];
+  });
+  g+=txt(600,290,'horizontal: shift of the model · vertical: L2 cost (lower is better), each panel scaled to fit',{'font-size':13});
+  document.getElementById('scales').innerHTML=g;
+}
+
+/* ---------- engines ---------- */
+{
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const W=270,H=230,pts=[...Array(70)].map(()=>[12+rnd()*(W-24),12+rnd()*(H-24)]);
+  const q=[W*0.46,H*0.52],r=52;
+  const names=['exact: all m × n','k-d tree: radius search','hash grid: 3 × 3 cells','GPU: a thread per row'];
+  const subs=['every pair, O(mn)','prunes boxes beyond r','cells of side r, O(m) to build','tiles of 256, float terms'];
+  let g='';
+  names.forEach((nm,k)=>{
+    const ox=10+k*297,oy=60;const P=p=>[ox+p[0],oy+p[1]];
+    g+=txt(ox+W/2,26,nm,{fill:C.ink,'font-size':15.5,'font-weight':600})+txt(ox+W/2,46,subs[k],{'font-size':13});
+    g+=tag('rect',{x:ox,y:oy,width:W,height:H,fill:'none',stroke:C.line,rx:4});
+    const inR=p=>Math.hypot(p[0]-q[0],p[1]-q[1])<r;
+    if(k===1){ // kd partitions
+      const split=(ps,x0,y0,x1,y1,d)=>{if(d>3||ps.length<4)return;const ax=d%2;const sorted=[...ps].sort((a,b)=>a[ax]-b[ax]);const md=sorted[sorted.length>>1][ax];
+        g+=ax===0?tag('line',{x1:f(ox+md),y1:oy+y0,x2:f(ox+md),y2:oy+y1,stroke:C.line,'stroke-width':1.2}):tag('line',{x1:ox+x0,y1:f(oy+md),x2:ox+x1,y2:f(oy+md),stroke:C.line,'stroke-width':1.2});
+        if(ax===0){split(sorted.filter(p=>p[0]<md),x0,y0,md,y1,d+1);split(sorted.filter(p=>p[0]>=md),md,y0,x1,y1,d+1)}else{split(sorted.filter(p=>p[1]<md),x0,y0,x1,md,d+1);split(sorted.filter(p=>p[1]>=md),x0,md,x1,y1,d+1)}};
+      split(pts,0,0,W,H,0);
+    }
+    let visit=()=>false;
+    if(k===2){
+      for(let x=0;x<=W;x+=r)g+=tag('line',{x1:f(ox+x),y1:oy,x2:f(ox+x),y2:oy+H,stroke:C.line,'stroke-width':1});
+      for(let y=0;y<=H;y+=r)g+=tag('line',{x1:ox,y1:f(oy+y),x2:ox+W,y2:f(oy+y),stroke:C.line,'stroke-width':1});
+      const cx=Math.floor(q[0]/r),cy=Math.floor(q[1]/r);
+      g+=tag('rect',{x:f(ox+(cx-1)*r),y:f(oy+(cy-1)*r),width:3*r,height:3*r,fill:C.a,opacity:.12});
+      visit=p=>Math.abs(Math.floor(p[0]/r)-cx)<=1&&Math.abs(Math.floor(p[1]/r)-cy)<=1;
+    }
+    if(k===1||k===2)g+=tag('circle',{cx:f(P(q)[0]),cy:f(P(q)[1]),r,fill:'none',stroke:C.a,'stroke-dasharray':'4 4'});
+    pts.forEach(p=>{const a=P(p),b=P(q);
+      const on=k===0||k===3||inR(p);
+      if(on&&!(k===3&&!inR(p)))g+=tag('line',{x1:f(b[0]),y1:f(b[1]),x2:f(a[0]),y2:f(a[1]),stroke:C.s,'stroke-width':1,opacity:k===0?.35:.8});
+      if(k===3&&!inR(p))g+=tag('line',{x1:f(b[0]),y1:f(b[1]),x2:f(a[0]),y2:f(a[1]),stroke:C.s,'stroke-width':1,opacity:.12,'stroke-dasharray':'2 3'});
+      g+=tag('circle',{cx:f(a[0]),cy:f(a[1]),r:3.2,fill:(k===2&&visit(p)&&!inR(p))?'none':C.s,stroke:C.s,'stroke-width':1.2});
+    });
+    const b=P(q);g+=tag('circle',{cx:f(b[0]),cy:f(b[1]),r:6,fill:C.m});
+  });
+  g+=txt(600,318,'hollow (hash grid): visited but beyond r, skipped · faint dashes (GPU): checked against r in parallel, not summed',{'font-size':13});
+  document.getElementById('engines-fig').innerHTML=g;
+}
+}
+</script>
+</body>
+</html>

@@ -6,10 +6,10 @@
 
 namespace gmmreg {
 
-// The separators of the numbers in a list value such as "sigma = .3 .2 .1".
-// '-' is one of them, so list values cannot hold negative numbers or
-// exponents like 1e-3.
-inline constexpr char kListDelimiters[] = " -,;";
+// The separators of the numbers in a list value such as "sigma = .3 .2 .1":
+// spaces, tabs, commas and semicolons. ('-' used to be one too, which broke
+// negative numbers and exponents like 1e-3.)
+inline constexpr char kListDelimiters[] = " \t,;";
 
 // Returns `s` in lower case (ASCII).
 std::string ToLower(std::string s);

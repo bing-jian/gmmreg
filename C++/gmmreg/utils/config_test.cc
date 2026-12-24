@@ -6,6 +6,9 @@
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include <vector>
+
+#include "gmmreg/utils/misc_utils.h"
 
 using gmmreg::Config;
 using gmmreg::GetConfigDouble;
@@ -160,6 +163,17 @@ TEST(ConfigToml, FloatsRoundTripExactly) {
   for (double expected : {0.1, 0.05, 0.3, 2.0}) {
     EXPECT_EQ(std::strtod(cursor, &cursor), expected);
   }
+}
+
+// A TOML float is rendered with %.17g, so a small one comes back as, e.g.,
+// "1.0000000000000001e-05"; the list parser must keep it in one piece.
+TEST(ConfigToml, SmallFloatsInListsParse) {
+  std::string p = WriteFile("small.toml", "[GMMREG_OPT]\nsigma = [1e-5, 0.3]\n");
+  std::vector<float> v;
+  gmmreg::ParseTokens(Str("GMMREG_OPT", "sigma", nullptr, p), gmmreg::kListDelimiters, &v);
+  ASSERT_EQ(v.size(), 2u);
+  EXPECT_FLOAT_EQ(v[0], 1e-5f);
+  EXPECT_FLOAT_EQ(v[1], 0.3f);
 }
 
 TEST(ConfigToml, UnknownKeyIsAnErrorWithLineNumber) {

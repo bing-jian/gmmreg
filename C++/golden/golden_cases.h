@@ -8,13 +8,13 @@
 #ifndef GMMREG_GOLDEN_GOLDEN_CASES_H_
 #define GMMREG_GOLDEN_GOLDEN_CASES_H_
 
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_matrix_fixed.h>
+
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
-
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_matrix_fixed.h>
 
 namespace gmmreg {
 namespace golden {
@@ -26,8 +26,8 @@ using Partners = std::vector<int>;
 // correspondence is `partner`. Errors are reported in `unit`, after
 // dividing by `scale` (1 to keep the data's own units).
 struct Case {
-  std::string group;       // e.g. "neuropal-within"
-  std::string name;        // e.g. "sub-55-YAaDV -> warped copy"
+  std::string group;  // e.g. "neuropal-within"
+  std::string name;   // e.g. "sub-55-YAaDV -> warped copy"
   std::string model_path, scene_path;
   std::string ctrl_pts_path;  // empty: the model's own points
   vnl_matrix<double> model, scene;
@@ -35,7 +35,7 @@ struct Case {
   Partners partner;
   double scale = 1;
   std::string unit;
-  bool rigid = false;      // a rigid problem: run with the rigid settings
+  bool rigid = false;  // a rigid problem: run with the rigid settings
 };
 
 struct Score {
@@ -73,9 +73,9 @@ void WriteRigidConfig(const std::string& config_path, const std::string& model_p
                       bool single_precision = false, bool gpu = false);
 
 struct RunResult {
-  bool ok;           // gmmreg_api returned 0 and wrote a result of the right size
+  bool ok;  // gmmreg_api returned 0 and wrote a result of the right size
   Score score;
-  double elapsed_ms; // wall time of the gmmreg_api call
+  double elapsed_ms;  // wall time of the gmmreg_api call
 };
 
 // Runs `method` on `c`, with the rigid settings if `c.rigid` and the

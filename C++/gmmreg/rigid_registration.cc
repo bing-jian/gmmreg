@@ -1,10 +1,10 @@
 #include "gmmreg/rigid_registration.h"
 
-#include <iostream>
-
 #include <vnl/algo/vnl_lbfgsb.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
+
+#include <iostream>
 
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/rotation_utils.h"
@@ -13,8 +13,7 @@ namespace gmmreg {
 
 const float kPi = 3.1415926f;
 
-void ConvertParamToRotationAndTranslation(const vnl_vector<double>& param,
-                                          const int d,
+void ConvertParamToRotationAndTranslation(const vnl_vector<double>& param, const int d,
                                           vnl_matrix<double>& rotation,
                                           vnl_matrix<double>& translation) {
   rotation.set_size(d, d);
@@ -97,8 +96,7 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
     // If enabled, single precision or the GPU (also single precision) at the
     // coarse levels, which cost the most (the cutoff ball covers much of the
     // shape); the last level refines in double on the CPU.
-    func_->SetSinglePrecision(this->single_precision_ != 0 &&
-                             k + 1 < this->level_);
+    func_->SetSinglePrecision(this->single_precision_ != 0 && k + 1 < this->level_);
     func_->SetGpu(this->gpu_ != 0 && k + 1 < this->level_);
     func_->SetScale(this->scales_[k]);
     SetParam(params);
@@ -114,8 +112,7 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
     double fxval = func_->f(params);
     std::cout << "Cost function minimized to " << fxval << std::endl
               << "# of iterations: " << minimizer.get_num_iterations() << ", "
-              << "# of evaluations: " << minimizer.get_num_evaluations()
-              << std::endl;
+              << "# of evaluations: " << minimizer.get_num_evaluations() << std::endl;
   }
 }
 
@@ -128,8 +125,7 @@ void RigidRegistration::GetTransformMatrix(vnl_matrix<double>* matrix) const {
   const vnl_matrix<double> R = matrix->extract(d_, d_, 0, 0);
   vnl_vector<double> t_n(d_);
   for (int i = 0; i < d_; ++i) t_n[i] = (*matrix)(i, d_);
-  const vnl_vector<double> t =
-      scene_centroid_ + scene_scale() * t_n - R * model_centroid_;
+  const vnl_vector<double> t = scene_centroid_ + scene_scale() * t_n - R * model_centroid_;
   for (int i = 0; i < d_; ++i) (*matrix)(i, d_) = t[i];
 }
 
@@ -168,9 +164,7 @@ int RigidRegistration::SetInitRigid(const char* filename) {
   return 0;
 }
 
-void RigidRegistration::SetParam(vnl_vector<double>& x0) {
-  x0 = this->param_rigid_;
-}
+void RigidRegistration::SetParam(vnl_vector<double>& x0) { x0 = this->param_rigid_; }
 
 void RigidRegistration::PerformTransform(const vnl_vector<double>& x) {
   vnl_matrix<double> translation;
@@ -179,8 +173,7 @@ void RigidRegistration::PerformTransform(const vnl_vector<double>& x) {
   ones.set_size(this->m_, 1);
   ones.fill(1);
   ConvertParamToRotationAndTranslation(x, this->d_, rotation, translation);
-  this->transformed_model_ =
-      this->model_ * rotation.transpose() + ones * translation;
+  this->transformed_model_ = this->model_ * rotation.transpose() + ones * translation;
   this->param_rigid_ = x;
 }
 
@@ -189,20 +182,17 @@ void RigidRegistration::SaveResults(const std::string& config_file,
   SaveElapsedTime(config_file);
 
   const std::string transformed_file =
-      gmmreg::GetConfigString(this->common_section_, "transformed_model", "",
-                              config_file);
+      gmmreg::GetConfigString(this->common_section_, "transformed_model", "", config_file);
   this->SaveTransformed(transformed_file.c_str(), params, config_file);
 
   const std::string final_rigid_file =
-      gmmreg::GetConfigString(this->common_section_, "final_rigid", "",
-                              config_file);
+      gmmreg::GetConfigString(this->common_section_, "final_rigid", "", config_file);
   SaveVectorToAsciiFile(final_rigid_file.c_str(), this->param_rigid_);
 
   vnl_matrix<double> matrix;
   GetTransformMatrix(&matrix);
   const std::string final_matrix_file =
-      gmmreg::GetConfigString(this->common_section_, "final_rigid_matrix", "",
-                              config_file);
+      gmmreg::GetConfigString(this->common_section_, "final_rigid_matrix", "", config_file);
   SaveMatrixToAsciiFile(final_matrix_file.c_str(), matrix);
 }
 

@@ -2,6 +2,7 @@
 #define GMMREG_GRBF_COST_FUNCTION_H_
 
 #include <vnl/vnl_cost_function.h>
+
 #include "gmmreg/registration_base.h"
 #include "gmmreg/utils/gauss_terms.h"
 
@@ -11,8 +12,8 @@ class GrbfCostFunction : public vnl_cost_function {
  public:
   GrbfCostFunction() = default;
 
-  virtual double Eval(const double f1, const double f2,
-      vnl_matrix<double>& g1, vnl_matrix<double>& g2) = 0;
+  virtual double Eval(const double f1, const double f2, vnl_matrix<double>& g1,
+                      vnl_matrix<double>& g2) = 0;
   double f(const vnl_vector<double>& x);
   void gradf(const vnl_vector<double>& x, vnl_vector<double>& g);
 
@@ -31,27 +32,15 @@ class GrbfCostFunction : public vnl_cost_function {
   }
   // Whether the hash grid may sum in single precision (HashGrid). Set before
   // SetScale.
-  inline void SetSinglePrecision(const bool single) {
-    gauss_terms_.set_single_precision(single);
-  }
+  inline void SetSinglePrecision(const bool single) { gauss_terms_.set_single_precision(single); }
   // Whether to sum both Gauss terms on the GPU when this build and machine
   // can (GaussTerms::set_gpu); otherwise the CPU sums them.
   inline void SetGpu(const bool gpu) { gauss_terms_.set_gpu(gpu); }
-  inline double GetScale() const {
-    return this->scale_;
-  }
-  inline void SetLambda(const double lambda) {
-    this->lambda_ = lambda;
-  }
-  inline double GetLambda() const {
-    return this->lambda_;
-  }
-  inline void SetBeta(const double beta) {
-    this->beta_ = beta;
-  }
-  inline double GetBeta() const {
-    return this->beta_;
-  }
+  inline double GetScale() const { return this->scale_; }
+  inline void SetLambda(const double lambda) { this->lambda_ = lambda; }
+  inline double GetLambda() const { return this->lambda_; }
+  inline void SetBeta(const double beta) { this->beta_ = beta; }
+  inline double GetBeta() const { return this->beta_; }
   void PrepareParamGradient();
 
  protected:
@@ -66,13 +55,11 @@ class GrbfCostFunction : public vnl_cost_function {
 };
 
 class GrbfL2CostFunction : public GrbfCostFunction {
-  double Eval(const double f1, const double f2,
-      vnl_matrix<double>& g1, vnl_matrix<double>& g2);
+  double Eval(const double f1, const double f2, vnl_matrix<double>& g1, vnl_matrix<double>& g2);
 };
 
 class GrbfKcCostFunction : public GrbfCostFunction {
-  double Eval(const double f1, const double f2,
-      vnl_matrix<double>& g1, vnl_matrix<double>& g2);
+  double Eval(const double f1, const double f2, vnl_matrix<double>& g1, vnl_matrix<double>& g2);
 };
 
 }  // namespace gmmreg

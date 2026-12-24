@@ -12,7 +12,8 @@ using std::endl;
 #ifdef __cplusplus
 extern "C"
 #endif
-void print_usage() {
+    void
+    print_usage() {
   cerr << "C++ implementation of the generic point set registration framework "
           "proposed in Bing Jian and Baba C. Vemuri, "
           "Robust Point Set Registration Using Gaussian Mixture Models, "
@@ -41,14 +42,14 @@ void print_usage() {
           "A Correlation-Based Approach to Robust Point Set Registration, "
           "ECCV (3) 2004: 558-569. "
        << endl;
-  cerr << " 'rigid':  rigid registration using Jian and Vemuri's algorithm."
-       << endl;
+  cerr << " 'rigid':  rigid registration using Jian and Vemuri's algorithm." << endl;
 }
 
 #ifdef __cplusplus
 extern "C"
 #endif
-int gmmreg_api(const char* config_file, const char* method) {
+    int
+    gmmreg_api(const char* config_file, const char* method) {
   if (config_file == nullptr || method == nullptr) {
     print_usage();
     return -1;
@@ -59,8 +60,7 @@ int gmmreg_api(const char* config_file, const char* method) {
     return -1;
   }
 
-  auto instance =
-      gmmreg::RegistrationFactory::CreateInstance(gmmreg::ToLower(method));
+  auto instance = gmmreg::RegistrationFactory::CreateInstance(gmmreg::ToLower(method));
   if (instance == nullptr) {
     print_usage();
     return -1;

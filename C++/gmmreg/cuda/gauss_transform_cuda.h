@@ -55,9 +55,8 @@ class CudaGaussTerms {
   /// (all pairs, the diagonal included), as FastGaussTransform with a tree on
   /// `moving`. `cutoff` is the radius, scale * kDefaultEpsilonCoefficient. Returns
   /// false, writing nothing, without a scene or if a CUDA call fails.
-  bool Compute(const double* moving, int m, double scale, double cutoff,
-               double* cross, double* cross_grad, double* self,
-               double* self_grad);
+  bool Compute(const double* moving, int m, double scale, double cutoff, double* cross,
+               double* cross_grad, double* self, double* self_grad);
 
  private:
   struct Impl;

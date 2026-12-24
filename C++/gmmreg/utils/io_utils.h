@@ -1,13 +1,13 @@
 #ifndef GMMREG_UTILS_IO_UTILS_H_
 #define GMMREG_UTILS_IO_UTILS_H_
 
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
+
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <string>
-
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
 
 namespace gmmreg {
 
@@ -17,25 +17,23 @@ inline std::string ReadAll(const char* filename) {
   return {std::istreambuf_iterator<char>(f), {}};
 }
 
-template<typename T>
+template <typename T>
 int LoadMatrixFromTxt(const char* filename, vnl_matrix<T>& matrix);
 
-template<typename T>
+template <typename T>
 void SaveMatrixToAsciiFile(const char* filename, const vnl_matrix<T>& x);
 
-template<typename T>
+template <typename T>
 void SaveVectorToAsciiFile(const char* filename, const vnl_vector<T>& x);
 
-
-template<typename T>
+template <typename T>
 int LoadMatrixFromTxt(const char* filename, vnl_matrix<T>& matrix) {
   std::ifstream infile(filename, std::ios_base::in);
   if (infile.is_open()) {
     if (matrix.read_ascii(infile)) {
       return matrix.rows();
     } else {
-      std::cerr << "unable to parse input file " << filename
-                << " as a matrix." << std::endl;
+      std::cerr << "unable to parse input file " << filename << " as a matrix." << std::endl;
       return -1;
     }
   } else {
@@ -44,7 +42,7 @@ int LoadMatrixFromTxt(const char* filename, vnl_matrix<T>& matrix) {
   }
 }
 
-template<typename T>
+template <typename T>
 void SaveMatrixToAsciiFile(const char* filename, const vnl_matrix<T>& x) {
   if (strlen(filename) > 0) {
     std::ofstream outfile(filename, std::ios_base::out);
@@ -52,7 +50,7 @@ void SaveMatrixToAsciiFile(const char* filename, const vnl_matrix<T>& x) {
   }
 }
 
-template<typename T>
+template <typename T>
 void SaveVectorToAsciiFile(const char* filename, const vnl_vector<T>& x) {
   if (strlen(filename) > 0) {
     std::ofstream outfile(filename, std::ios_base::out);

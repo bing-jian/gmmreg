@@ -17,8 +17,8 @@ bool CudaGaussTerms::SetScene(const double*, int, int) { return false; }
 
 bool CudaGaussTerms::HasScene(const double*, int, int) const { return false; }
 
-bool CudaGaussTerms::Compute(const double*, int, double, double, double*,
-                             double*, double*, double*) {
+bool CudaGaussTerms::Compute(const double*, int, double, double, double*, double*, double*,
+                             double*) {
   return false;
 }
 

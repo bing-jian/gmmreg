@@ -11,17 +11,17 @@
 // The thresholds are this code's results with a margin: they catch changes
 // that make registration worse.
 
+#include <gtest/gtest.h>
+#include <vnl/vnl_matrix.h>
+
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <string>
 #include <vector>
 
-#include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
-
-#include "golden/golden_cases.h"
 #include "gmmreg/utils/io_utils.h"
+#include "golden/golden_cases.h"
 
 namespace {
 
@@ -36,18 +36,18 @@ constexpr char kDataDir[] = ".";  // tests run in C++/testdata
 // 0.19 x scale along the line than at the truth, at every sigma: these
 // cases record that answer.
 const std::map<std::string, double> kMaxRms = {
-    {"road 30 clean", 0.1},     // 0.00
-    {"road 30 noise", 4.81},    // 4.31
-    {"road 30 outliers", 0.3},  // 0.05
-    {"road 30 missing", 1.62},  // 1.12
-    {"road 60 clean", 0.1},     // 0.00
-    {"road 60 noise", 4.78},    // 4.28
-    {"road 60 outliers", 0.3},  // 0.07
-    {"road 60 missing", 20.15}, // 19.65
-    {"road 90 clean", 0.1},     // 0.00
-    {"road 90 noise", 4.68},    // 4.18
-    {"road 90 outliers", 0.3},  // 0.05
-    {"road 90 missing", 20.15}, // 19.65
+    {"road 30 clean", 0.1},      // 0.00
+    {"road 30 noise", 4.81},     // 4.31
+    {"road 30 outliers", 0.3},   // 0.05
+    {"road 30 missing", 1.62},   // 1.12
+    {"road 60 clean", 0.1},      // 0.00
+    {"road 60 noise", 4.78},     // 4.28
+    {"road 60 outliers", 0.3},   // 0.07
+    {"road 60 missing", 20.15},  // 19.65
+    {"road 90 clean", 0.1},      // 0.00
+    {"road 90 noise", 4.68},     // 4.18
+    {"road 90 outliers", 0.3},   // 0.05
+    {"road 90 missing", 20.15},  // 19.65
 };
 
 TEST(RoadTest, RigidMeetsAccuracyThresholds) {

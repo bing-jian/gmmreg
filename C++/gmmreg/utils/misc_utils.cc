@@ -25,18 +25,14 @@ std::string ToLower(std::string s) {
   return s;
 }
 
-void ParseTokens(const std::string& str, const char* delims,
-                 std::vector<float>* tokens) {
-  ForEachToken(str, delims, [tokens](const std::string& token) {
-    tokens->push_back(std::atof(token.c_str()));
-  });
+void ParseTokens(const std::string& str, const char* delims, std::vector<float>* tokens) {
+  ForEachToken(str, delims,
+               [tokens](const std::string& token) { tokens->push_back(std::atof(token.c_str())); });
 }
 
-void ParseTokens(const std::string& str, const char* delims,
-                 std::vector<int>* tokens) {
-  ForEachToken(str, delims, [tokens](const std::string& token) {
-    tokens->push_back(std::atoi(token.c_str()));
-  });
+void ParseTokens(const std::string& str, const char* delims, std::vector<int>* tokens) {
+  ForEachToken(str, delims,
+               [tokens](const std::string& token) { tokens->push_back(std::atoi(token.c_str())); });
 }
 
 }  // namespace gmmreg

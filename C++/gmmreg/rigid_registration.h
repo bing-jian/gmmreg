@@ -8,15 +8,13 @@
 
 namespace gmmreg {
 
-class RigidRegistration: public RegistrationBase {
+class RigidRegistration : public RegistrationBase {
  public:
   RigidRegistration() { section_ = "GMMREG_OPT"; }
 
   // Set initial rigid params directly (no file needed).
   // 2-D: [tx, ty, theta];  3-D: [q1, q2, q3, q4, tx, ty, tz].
-  void SetInitParams(const vnl_vector<double>& params) {
-    param_rigid_ = params;
-  }
+  void SetInitParams(const vnl_vector<double>& params) { param_rigid_ = params; }
 
   // Return the estimated rigid transform as a (d+1)×(d+1) homogeneous matrix
   // in original (denormalized) coordinates: scene ≈ R * model + t.
@@ -27,8 +25,7 @@ class RigidRegistration: public RegistrationBase {
 
  private:
   vnl_vector<double> param_rigid_;
-  std::unique_ptr<RigidCostFunction> func_ =
-      std::make_unique<RigidCostFunction>();
+  std::unique_ptr<RigidCostFunction> func_ = std::make_unique<RigidCostFunction>();
 
   bool NeedsCtrlPts() const override { return false; }
   bool SharedScaleNormalization() const override { return true; }
@@ -41,11 +38,9 @@ class RigidRegistration: public RegistrationBase {
   void PrepareBasisKernel() override {};
   void PrepareParamGradient(bool) {};
   void PerformTransform(const vnl_vector<double>&) override;
-  double BendingEnergy() override {
-    return 0;
-  };
+  double BendingEnergy() override { return 0; };
   void ComputeGradient(double lambda, const vnl_matrix<double>& gradient,
-      vnl_matrix<double>& grad_all) override {};
+                       vnl_matrix<double>& grad_all) override {};
   void PrepareOwnOptions(const std::string& config_file) override;
 };
 

@@ -25,6 +25,8 @@
 //     [ --end            <int>       ] \   (default: auto-detected from dir)
 //     [ --save_transformed <0|1>     ]     (default: 0)
 
+#include <vnl/vnl_matrix.h>
+
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -36,15 +38,12 @@
 #include <string>
 #include <vector>
 
-#include <vnl/vnl_matrix.h>
-
 #ifdef WIN32
 #include <windows.h>
 #endif
 
-#include "gmmreg/utils/config.h"
-
 #include "gmmreg/rigid_registration.h"
+#include "gmmreg/utils/config.h"
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/misc_utils.h"
 #include "gmmreg/utils/transform_utils.h"
@@ -58,19 +57,19 @@ struct Config {
   std::string output_dir;
   std::string config_file;
   std::string gt_dir;
-  int  step             = 1;
-  int  start            = 1;   // 1-based
-  int  end              = -1;  // -1 = auto-detect
-  int  max_pairs        = 10;   // -1 = no limit
+  int step = 1;
+  int start = 1;       // 1-based
+  int end = -1;        // -1 = auto-detect
+  int max_pairs = 10;  // -1 = no limit
   bool save_transformed = false;
-  bool dry_run          = false;
-  bool circular         = false; // wrap tgt around [start,end]
+  bool dry_run = false;
+  bool circular = false;  // wrap tgt around [start,end]
 };
 
 struct RegConfig {
   bool normalize = true;
-  std::vector<double> scales        = {1.0};
-  std::vector<int>    max_func_evals = {100};
+  std::vector<double> scales = {1.0};
+  std::vector<int> max_func_evals = {100};
 };
 
 // Read optimization parameters from the [GMMREG_OPT] section of a TOML or INI
@@ -90,24 +89,20 @@ static RegConfig LoadRegConfig(const char* ini_file) {
   int level = gmmreg::GetConfigInt(kSection, "level", 1, ini_file);
 
   std::vector<float> scales;
-  gmmreg::ParseTokens(
-      gmmreg::GetConfigString(kSection, "sigma", "1.0", ini_file),
-      gmmreg::kListDelimiters, &scales);
+  gmmreg::ParseTokens(gmmreg::GetConfigString(kSection, "sigma", "1.0", ini_file),
+                      gmmreg::kListDelimiters, &scales);
   if (static_cast<int>(scales.size()) < level) {
-    std::cerr << "ERROR: need at least " << level
-              << " sigma values in [GMMREG_OPT]\n";
+    std::cerr << "ERROR: need at least " << level << " sigma values in [GMMREG_OPT]\n";
     std::exit(1);
   }
   scales.resize(level);
   rc.scales.assign(scales.begin(), scales.end());
 
   std::vector<int> max_evals;
-  gmmreg::ParseTokens(
-      gmmreg::GetConfigString(kSection, "max_function_evals", "100", ini_file),
-      gmmreg::kListDelimiters, &max_evals);
+  gmmreg::ParseTokens(gmmreg::GetConfigString(kSection, "max_function_evals", "100", ini_file),
+                      gmmreg::kListDelimiters, &max_evals);
   if (static_cast<int>(max_evals.size()) < level) {
-    std::cerr << "ERROR: need at least " << level
-              << " max_function_evals values in [GMMREG_OPT]\n";
+    std::cerr << "ERROR: need at least " << level << " max_function_evals values in [GMMREG_OPT]\n";
     std::exit(1);
   }
   max_evals.resize(level);
@@ -132,8 +127,7 @@ static std::string GtPosePath(const std::string& dir, int n) {
 
 static std::string PairTag(int src, int tgt) {
   std::ostringstream s;
-  s << std::setw(5) << std::setfill('0') << src
-    << "_" << std::setw(5) << std::setfill('0') << tgt;
+  s << std::setw(5) << std::setfill('0') << src << "_" << std::setw(5) << std::setfill('0') << tgt;
   return s.str();
 }
 
@@ -146,7 +140,8 @@ static int DetectLastFrame(const std::string& dir) {
     try {
       int n = std::stoi(name.substr(7, 5));
       last = std::max(last, n);
-    } catch (...) {}
+    } catch (...) {
+    }
   }
   return last;
 }
@@ -161,19 +156,17 @@ static Stats ComputeStats(std::vector<double> v) {
   Stats s{};
   if (v.empty()) return s;
   std::sort(v.begin(), v.end());
-  s.min    = v.front();
-  s.max    = v.back();
-  s.avg    = std::accumulate(v.begin(), v.end(), 0.0) / v.size();
+  s.min = v.front();
+  s.max = v.back();
+  s.avg = std::accumulate(v.begin(), v.end(), 0.0) / v.size();
   size_t n = v.size();
   s.median = (n % 2 == 0) ? (v[n / 2 - 1] + v[n / 2]) * 0.5 : v[n / 2];
   return s;
 }
 
 // Write a simple JSON results file to output_path.
-static void WriteJsonReport(const std::string& output_path,
-                            int n_ok, int n_failed,
-                            int start, int end, int step,
-                            const std::vector<double>& times_ms,
+static void WriteJsonReport(const std::string& output_path, int n_ok, int n_failed, int start,
+                            int end, int step, const std::vector<double>& times_ms,
                             const std::vector<double>& rot_errors,
                             const std::vector<double>& gt_diffs) {
   std::ofstream f(output_path);
@@ -184,30 +177,23 @@ static void WriteJsonReport(const std::string& output_path,
   };
 
   f << "{\n"
-    << "  \"pairs_ok\": "     << n_ok     << ",\n"
+    << "  \"pairs_ok\": " << n_ok << ",\n"
     << "  \"pairs_failed\": " << n_failed << ",\n"
-    << "  \"frames\": {\"start\": " << start
-    <<               ", \"end\": "   << end
-    <<               ", \"step\": "  << step << "},\n";
+    << "  \"frames\": {\"start\": " << start << ", \"end\": " << end << ", \"step\": " << step
+    << "},\n";
 
   if (!times_ms.empty()) {
     Stats t = ComputeStats(times_ms);
-    f << "  \"runtime_ms\": {"
-      << "\"avg\": " << fmt4(t.avg) << ", "
-      << "\"min\": " << fmt4(t.min) << ", "
-      << "\"max\": " << fmt4(t.max) << ", "
-      << "\"median\": " << fmt4(t.median) << "},\n"
-      << "  \"fps\": {"
-      << "\"avg\": "    << fmt4(1000.0 / t.avg)    << ", "
+    f << "  \"runtime_ms\": {" << "\"avg\": " << fmt4(t.avg) << ", " << "\"min\": " << fmt4(t.min)
+      << ", " << "\"max\": " << fmt4(t.max) << ", " << "\"median\": " << fmt4(t.median) << "},\n"
+      << "  \"fps\": {" << "\"avg\": " << fmt4(1000.0 / t.avg) << ", "
       << "\"median\": " << fmt4(1000.0 / t.median) << "},\n";
   }
 
   if (!rot_errors.empty()) {
     Stats r = ComputeStats(rot_errors);
-    f << "  \"rot_error_deg\": {"
-      << "\"avg\": " << fmt4(r.avg) << ", "
-      << "\"min\": " << fmt4(r.min) << ", "
-      << "\"max\": " << fmt4(r.max) << ", "
+    f << "  \"rot_error_deg\": {" << "\"avg\": " << fmt4(r.avg) << ", "
+      << "\"min\": " << fmt4(r.min) << ", " << "\"max\": " << fmt4(r.max) << ", "
       << "\"median\": " << fmt4(r.median) << "}";
     if (!gt_diffs.empty()) f << ",";
     f << "\n";
@@ -215,10 +201,8 @@ static void WriteJsonReport(const std::string& output_path,
 
   if (!gt_diffs.empty()) {
     Stats g = ComputeStats(gt_diffs);
-    f << "  \"gt_pose_diff_deg\": {"
-      << "\"avg\": " << fmt4(g.avg) << ", "
-      << "\"min\": " << fmt4(g.min) << ", "
-      << "\"max\": " << fmt4(g.max) << ", "
+    f << "  \"gt_pose_diff_deg\": {" << "\"avg\": " << fmt4(g.avg) << ", "
+      << "\"min\": " << fmt4(g.min) << ", " << "\"max\": " << fmt4(g.max) << ", "
       << "\"median\": " << fmt4(g.median) << "}\n";
   }
 
@@ -233,41 +217,53 @@ int main(int argc, char* argv[]) {
   for (int i = 1; i + 1 < argc; i += 2) {
     std::string key = argv[i];
     std::string val = argv[i + 1];
-    if      (key == "--pcloud_dir")       cfg.pcloud_dir       = val;
-    else if (key == "--output_dir")       cfg.output_dir       = val;
-    else if (key == "--config")           cfg.config_file      = val;
-    else if (key == "--gt_dir")           cfg.gt_dir           = val;
-    else if (key == "--step")             cfg.step             = std::stoi(val);
-    else if (key == "--start")            cfg.start            = std::stoi(val);
-    else if (key == "--end")              cfg.end              = std::stoi(val);
-    else if (key == "--max_pairs")        cfg.max_pairs        = std::stoi(val);
-    else if (key == "--save_transformed") cfg.save_transformed = (val != "0");
-    else if (key == "--dry_run")          cfg.dry_run          = (val != "0");
-    else if (key == "--circular")         cfg.circular         = (val != "0");
-    else { std::cerr << "Unknown option: " << key << "\n"; return 1; }
+    if (key == "--pcloud_dir")
+      cfg.pcloud_dir = val;
+    else if (key == "--output_dir")
+      cfg.output_dir = val;
+    else if (key == "--config")
+      cfg.config_file = val;
+    else if (key == "--gt_dir")
+      cfg.gt_dir = val;
+    else if (key == "--step")
+      cfg.step = std::stoi(val);
+    else if (key == "--start")
+      cfg.start = std::stoi(val);
+    else if (key == "--end")
+      cfg.end = std::stoi(val);
+    else if (key == "--max_pairs")
+      cfg.max_pairs = std::stoi(val);
+    else if (key == "--save_transformed")
+      cfg.save_transformed = (val != "0");
+    else if (key == "--dry_run")
+      cfg.dry_run = (val != "0");
+    else if (key == "--circular")
+      cfg.circular = (val != "0");
+    else {
+      std::cerr << "Unknown option: " << key << "\n";
+      return 1;
+    }
   }
 
   // --dry_run only requires --pcloud_dir; skip --output_dir and --config check.
   if (cfg.pcloud_dir.empty() ||
       (!cfg.dry_run && (cfg.output_dir.empty() || cfg.config_file.empty()))) {
-    std::cerr
-        << "Usage: seq_rigid3d\n"
-        << "  --pcloud_dir <dir>            point cloud input directory\n"
-        << "  --output_dir <dir>            output directory\n"
-        << "  --config     <config_file>    TOML or INI file with a [GMMREG_OPT] section\n"
-        << "  [--gt_dir <dir>]              GT pose directory (for error)\n"
-        << "  [--step <n>]                  frame step size (default: 1)\n"
-        << "  [--start <n>]                 first frame, 1-based (default: 1)\n"
-        << "  [--end <n>]                   last frame (default: auto)\n"
-        << "  [--max_pairs <n>]             stop after n pairs; -1 = no limit (default: 10)\n"
-        << "  [--save_transformed <0|1>]    save transformed point cloud (default: 0)\n"
-        << "  [--dry_run <0|1>]             check data availability only (default: 0)\n"
-        << "  [--circular <0|1>]            wrap tgt around [start,end] (default: 0)\n";
+    std::cerr << "Usage: seq_rigid3d\n"
+              << "  --pcloud_dir <dir>            point cloud input directory\n"
+              << "  --output_dir <dir>            output directory\n"
+              << "  --config     <config_file>    TOML or INI file with a [GMMREG_OPT] section\n"
+              << "  [--gt_dir <dir>]              GT pose directory (for error)\n"
+              << "  [--step <n>]                  frame step size (default: 1)\n"
+              << "  [--start <n>]                 first frame, 1-based (default: 1)\n"
+              << "  [--end <n>]                   last frame (default: auto)\n"
+              << "  [--max_pairs <n>]             stop after n pairs; -1 = no limit (default: 10)\n"
+              << "  [--save_transformed <0|1>]    save transformed point cloud (default: 0)\n"
+              << "  [--dry_run <0|1>]             check data availability only (default: 0)\n"
+              << "  [--circular <0|1>]            wrap tgt around [start,end] (default: 0)\n";
     return 1;
   }
 
-  if (cfg.end < 0)
-    cfg.end = DetectLastFrame(cfg.pcloud_dir);
+  if (cfg.end < 0) cfg.end = DetectLastFrame(cfg.pcloud_dir);
 
   if (cfg.end <= 0) {
     std::cerr << "ERROR: no pcloud_XXXXX.txt files found in " << cfg.pcloud_dir << "\n";
@@ -326,20 +322,19 @@ int main(int argc, char* argv[]) {
           !fs::exists(PcloudPath(cfg.pcloud_dir, tgt)))
         ++n_missing_pcloud;
       if (have_gt &&
-          (!fs::exists(GtPosePath(cfg.gt_dir, src)) ||
-           !fs::exists(GtPosePath(cfg.gt_dir, tgt))))
+          (!fs::exists(GtPosePath(cfg.gt_dir, src)) || !fs::exists(GtPosePath(cfg.gt_dir, tgt))))
         ++n_missing_gt;
     }
     std::cout << "Data summary\n"
               << "  pcloud_dir     : " << cfg.pcloud_dir << "\n"
               << "  gt_dir         : " << (have_gt ? cfg.gt_dir : "(none)") << "\n"
-              << "  frames         : " << cfg.start << " .. " << cfg.end
-              << "  step=" << cfg.step << "\n"
-              << "  max_pairs      : " << (cfg.max_pairs < 0 ? "unlimited" : std::to_string(cfg.max_pairs)) << "\n"
+              << "  frames         : " << cfg.start << " .. " << cfg.end << "  step=" << cfg.step
+              << "\n"
+              << "  max_pairs      : "
+              << (cfg.max_pairs < 0 ? "unlimited" : std::to_string(cfg.max_pairs)) << "\n"
               << "  pairs to check : " << n_pairs << "\n"
               << "  pcloud missing : " << n_missing_pcloud << "\n";
-    if (have_gt)
-      std::cout << "  gt_pose missing: " << n_missing_gt << "\n";
+    if (have_gt) std::cout << "  gt_pose missing: " << n_missing_gt << "\n";
 
     const bool data_ok = (n_missing_pcloud == 0 && n_missing_gt == 0);
     std::cout << (data_ok && (!cfg.config_file.empty() ? config_ok : true)
@@ -386,10 +381,10 @@ int main(int argc, char* argv[]) {
     }
 
     gmmreg::RegistrationInput input;
-    input.model          = model;
-    input.scene          = scene;
-    input.normalize      = rc.normalize;
-    input.scales         = rc.scales;
+    input.model = model;
+    input.scene = scene;
+    input.normalize = rc.normalize;
+    input.scales = rc.scales;
     input.max_func_evals = rc.max_func_evals;
 
     gmmreg::RigidRegistration reg;
@@ -399,24 +394,22 @@ int main(int argc, char* argv[]) {
       ++n_failed;
       continue;
     }
-    const double elapsed_ms = std::chrono::duration<double, std::milli>(
-        std::chrono::high_resolution_clock::now() - t0).count();
+    const double elapsed_ms =
+        std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - t0)
+            .count();
     times_ms.push_back(elapsed_ms);
 
     const std::string tag = PairTag(src, tgt);
 
     vnl_matrix<double> matrix;
     reg.GetTransformMatrix(&matrix);
-    gmmreg::SaveMatrixToAsciiFile(
-        (cfg.output_dir + "/transform_" + tag + ".txt").c_str(), matrix);
+    gmmreg::SaveMatrixToAsciiFile((cfg.output_dir + "/transform_" + tag + ".txt").c_str(), matrix);
 
     if (cfg.save_transformed)
-      gmmreg::SaveMatrixToAsciiFile(
-          (cfg.output_dir + "/transformed_" + tag + ".txt").c_str(),
-          reg.GetTransformedModel());
+      gmmreg::SaveMatrixToAsciiFile((cfg.output_dir + "/transformed_" + tag + ".txt").c_str(),
+                                    reg.GetTransformedModel());
 
-    summary << src << "," << tgt
-            << "," << std::fixed << std::setprecision(3) << elapsed_ms;
+    summary << src << "," << tgt << "," << std::fixed << std::setprecision(3) << elapsed_ms;
 
     if (have_gt) {
       vnl_matrix<double> gt_src, gt_tgt;
@@ -434,14 +427,12 @@ int main(int argc, char* argv[]) {
     summary << "\n";
 
     ++n_ok;
-    if (n_ok % 100 == 0)
-      std::cout << "  " << n_ok << " pairs done\n";
+    if (n_ok % 100 == 0) std::cout << "  " << n_ok << " pairs done\n";
   }
 
   const std::string json_path = cfg.output_dir + "/results.json";
-  WriteJsonReport(json_path, n_ok, n_failed,
-                  cfg.start, cfg.end, cfg.step,
-                  times_ms, rot_errors, gt_diffs);
+  WriteJsonReport(json_path, n_ok, n_failed, cfg.start, cfg.end, cfg.step, times_ms, rot_errors,
+                  gt_diffs);
 
   std::cout << "Done.  ok=" << n_ok << "  failed=" << n_failed << "\n";
   std::cout << "Results in " << cfg.output_dir << "/\n";

@@ -5,14 +5,14 @@
 #include <windows.h>
 #endif
 
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
+
 #include <cstring>
 #include <memory>
 #include <vector>
-#include <vnl/vnl_vector.h>
-#include <vnl/vnl_matrix.h>
 
 #include "gmmreg/utils/config.h"
-
 #include "gmmreg/utils/kdtree_gauss_transform.h"
 
 namespace gmmreg {
@@ -30,8 +30,8 @@ struct RegistrationInput {
 
   // Optimization options.
   bool normalize = true;
-  std::vector<double> scales        = {1.0};
-  std::vector<int>    max_func_evals = {100};
+  std::vector<double> scales = {1.0};
+  std::vector<int> max_func_evals = {100};
 
   // Init params: set the one field relevant to the registration method.
   // Leave empty (size 0) to start from identity / zero displacement.
@@ -52,8 +52,7 @@ class RegistrationBase {
 
   // Set model and scene directly (bypasses file I/O; useful for testing).
   // Returns 0 on success, -1 if model and scene have different column counts.
-  int SetModelAndScene(const vnl_matrix<double>& model,
-                       const vnl_matrix<double>& scene);
+  int SetModelAndScene(const vnl_matrix<double>& model, const vnl_matrix<double>& scene);
 
   // (Re)build kd-trees from the current model_ and scene_.
   // Call after SetModelAndScene or after any in-place data change.
@@ -73,14 +72,12 @@ class RegistrationBase {
   int RunWithData(const RegistrationInput& input);
 
   // Access the registered (and, if normalize=true, denormalized) model.
-  const vnl_matrix<double>& GetTransformedModel() const {
-    return transformed_model_;
-  }
+  const vnl_matrix<double>& GetTransformedModel() const { return transformed_model_; }
 
   virtual void PerformTransform(const vnl_vector<double>&) = 0;
   virtual double BendingEnergy() = 0;  // serving as a regularization term
-  virtual void ComputeGradient(const double lambda,
-      const vnl_matrix<double>& gradient, vnl_matrix<double>& grad_all) = 0;
+  virtual void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
+                               vnl_matrix<double>& grad_all) = 0;
 
   virtual ~RegistrationBase() = default;
 
@@ -116,8 +113,8 @@ class RegistrationBase {
   // Load input data from files
   virtual int PrepareInput(const std::string& config_file);
   int SetCtrlPts(const char* filename);
-  void SaveTransformed(const char* filename,
-      const vnl_vector<double>&, const std::string& config_file);
+  void SaveTransformed(const char* filename, const vnl_vector<double>&,
+                       const std::string& config_file);
   void MultiScaleOptions(const std::string& config_file);
   void DenormalizeAll();
   int Initialize(const std::string& config_file);
@@ -152,8 +149,7 @@ class RegistrationBase {
   virtual void PrepareOwnOptions(const std::string& config_file) = 0;
   virtual void PrepareBasisKernel() = 0;
   virtual int SetInitParams(const std::string& config_file) = 0;
-  virtual void SaveResults(const std::string& config_file,
-      const vnl_vector<double>&) = 0;
+  virtual void SaveResults(const std::string& config_file, const vnl_vector<double>&) = 0;
   virtual void StartRegistration(vnl_vector<double>& params) = 0;
 
   // Apply init params from a RegistrationInput. Subclasses override to read

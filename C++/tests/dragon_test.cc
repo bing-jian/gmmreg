@@ -12,14 +12,14 @@
 // (the transformed model is an exact rigid motion of the model), so the
 // test doesn't depend on how the parameters are stored.
 
+#include <gtest/gtest.h>
+#include <vnl/vnl_inverse.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <string>
-
-#include <gtest/gtest.h>
-#include <vnl/vnl_inverse.h>
 
 #include "golden/golden_cases.h"
 
@@ -31,9 +31,9 @@ using gmmreg::golden::Mat4;
 constexpr char kDataDir[] = ".";  // tests run in C++/testdata
 
 struct Tier {
-  int separation;               // degrees between model and scene
-  int min_successes;            // out of 15
-  double max_success_error;     // degrees, for every successful case
+  int separation;            // degrees between model and scene
+  int min_successes;         // out of 15
+  double max_success_error;  // degrees, for every successful case
 };
 
 class DragonRigidTest : public ::testing::TestWithParam<Tier> {};
@@ -50,8 +50,8 @@ TEST_P(DragonRigidTest, RecoversTurntableRotation) {
                                                  "dragon_" + std::to_string(t.separation));
     EXPECT_TRUE(r.ok) << a << " -> " << b;
     const bool ok = r.ok && r.rotation_error < gmmreg::golden::DragonSuccessDegrees();
-    std::printf("  %3d -> %3d: rotation error %7.2f deg, RMS %8.2f mm%s\n", a, b,
-                r.rotation_error, r.rms, ok ? "" : "  (failed)");
+    std::printf("  %3d -> %3d: rotation error %7.2f deg, RMS %8.2f mm%s\n", a, b, r.rotation_error,
+                r.rms, ok ? "" : "  (failed)");
     if (ok) {
       ++successes;
       sum_error += r.rotation_error;
@@ -69,13 +69,12 @@ TEST_P(DragonRigidTest, RecoversTurntableRotation) {
 //   72 deg: 7/15, successes within 1 deg except one at 11.3 (mean 2.08).
 // 96 deg succeeds on none of the 15, so it isn't tested. Thresholds allow one
 // fewer success at 48 and 72 deg.
-INSTANTIATE_TEST_SUITE_P(
-    Separations, DragonRigidTest,
-    ::testing::Values(Tier{24, 15, 2.0}, Tier{48, 9, 2.5},
-                      Tier{72, 6, gmmreg::golden::DragonSuccessDegrees()}),
-    [](const ::testing::TestParamInfo<Tier>& info) {
-      return std::to_string(info.param.separation) + "deg";
-    });
+INSTANTIATE_TEST_SUITE_P(Separations, DragonRigidTest,
+                         ::testing::Values(Tier{24, 15, 2.0}, Tier{48, 9, 2.5},
+                                           Tier{72, 6, gmmreg::golden::DragonSuccessDegrees()}),
+                         [](const ::testing::TestParamInfo<Tier>& info) {
+                           return std::to_string(info.param.separation) + "deg";
+                         });
 
 // The ground truth itself: the true transform maps view 0 onto view 24
 // closely where they overlap, and the angle between them is 24 degrees.

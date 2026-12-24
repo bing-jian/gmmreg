@@ -2,10 +2,11 @@
 #define GMMREG_RIGID_COST_FUNCTION_H_
 
 #include <vnl/vnl_cost_function.h>
-#include "gmmreg/registration_base.h"
+
 #include <memory>
 
 #include "gmmreg/cuda/gauss_transform_cuda.h"
+#include "gmmreg/registration_base.h"
 #include "gmmreg/utils/hash_grid.h"
 
 namespace gmmreg {
@@ -29,9 +30,7 @@ class RigidCostFunction : public vnl_cost_function {
   inline void SetGpu(const bool gpu) { gpu_ = gpu; }
   // Whether the hash grid may sum in single precision (HashGrid). Set before
   // SetScale.
-  inline void SetSinglePrecision(const bool single) {
-    grid_.set_single_precision(single);
-  }
+  inline void SetSinglePrecision(const bool single) { grid_.set_single_precision(single); }
   inline double GetScale() const { return this->scale_; }
 
   inline void SetBase(RegistrationBase* base) {

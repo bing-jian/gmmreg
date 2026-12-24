@@ -1,6 +1,9 @@
 #ifndef GMMREG_UTILS_JSON_UTILS_H_
 #define GMMREG_UTILS_JSON_UTILS_H_
 
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
+
 #include <cstring>
 #include <fstream>
 #include <iomanip>
@@ -8,18 +11,13 @@
 #include <string>
 #include <vector>
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 namespace gmmreg {
 
 // Write registration output as a structured JSON file.
 // No-op when filename is empty.
-template<typename T>
-void SaveOutputToJson(const char* filename,
-                      const vnl_vector<T>& params,
-                      const vnl_matrix<T>& transformed_model,
-                      T elapsed_time_in_ms,
+template <typename T>
+void SaveOutputToJson(const char* filename, const vnl_vector<T>& params,
+                      const vnl_matrix<T>& transformed_model, T elapsed_time_in_ms,
                       T initialization_time_in_ms) {
   if (strlen(filename) == 0) return;
   std::ofstream f(filename);

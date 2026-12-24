@@ -33,12 +33,10 @@ class Config {
 
   // Parses `path`. On failure returns nullptr and, if `error` is non-null,
   // sets it to a message naming the file (and line, where known).
-  static std::unique_ptr<Config> Load(const std::string& path,
-                                      std::string* error = nullptr);
+  static std::unique_ptr<Config> Load(const std::string& path, std::string* error = nullptr);
   // Like Load(), but a TOML file must also pass the strict checks: only
   // known sections and keys, with scalar or flat-array values.
-  static std::unique_ptr<Config> LoadStrict(const std::string& path,
-                                            std::string* error = nullptr);
+  static std::unique_ptr<Config> LoadStrict(const std::string& path, std::string* error = nullptr);
 
   static Format FormatOf(const std::string& path);
 
@@ -50,17 +48,15 @@ class Config {
                         const std::string& def = "") const;
   // Parses a leading (possibly signed) integer from the value; returns `def`
   // if the key is missing, empty, or does not start with an integer.
-  int GetInt(const std::string& section, const std::string& key,
-             int def) const;
+  int GetInt(const std::string& section, const std::string& key, int def) const;
 
  private:
   Format format_ = Format::kIni;
   std::map<std::string, std::map<std::string, std::string>> sections_;
 
-  static std::unique_ptr<Config> ParseIni(const std::string& path,
-                                          std::string* error);
-  static std::unique_ptr<Config> ParseToml(const std::string& path,
-                                           bool strict, std::string* error);
+  static std::unique_ptr<Config> ParseIni(const std::string& path, std::string* error);
+  static std::unique_ptr<Config> ParseToml(const std::string& path, bool strict,
+                                           std::string* error);
 };
 
 // Checks that `path` can be read and, for TOML, that it only uses known
@@ -82,8 +78,8 @@ int GetConfigInt(const std::string& section, const std::string& key, int def,
                  const std::string& path);
 // The value parsed as by std::strtod (0 if it does not start with a number,
 // as atof() gave).
-double GetConfigDouble(const std::string& section, const std::string& key,
-                       double def, const std::string& path);
+double GetConfigDouble(const std::string& section, const std::string& key, double def,
+                       const std::string& path);
 
 }  // namespace gmmreg
 

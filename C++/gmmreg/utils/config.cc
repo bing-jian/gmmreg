@@ -25,19 +25,17 @@ namespace {
 const std::map<std::string, std::set<std::string>>& KnownKeys() {
   static const std::map<std::string, std::set<std::string>> kKnown = {
       {"FILES",
-       {"model", "scene", "ctrl_pts", "source", "init_affine", "init_tps",
-        "init_params", "init_grbf", "transformed_model", "transformed_source",
-        "final_rigid", "final_rigid_matrix", "final_affine", "final_tps",
-        "final_params", "final_grbf", "elapsed_time_in_ms", "output_json"}},
+       {"model", "scene", "ctrl_pts", "source", "init_affine", "init_tps", "init_params",
+        "init_grbf", "transformed_model", "transformed_source", "final_rigid", "final_rigid_matrix",
+        "final_affine", "final_tps", "final_params", "final_grbf", "elapsed_time_in_ms",
+        "output_json"}},
       {"GMMREG_OPT",
-       {"normalize", "level", "sigma", "max_function_evals", "lambda",
-        "fix_affine", "beta", "init_rigid", "single_precision", "gpu"}},
+       {"normalize", "level", "sigma", "max_function_evals", "lambda", "fix_affine", "beta",
+        "init_rigid", "single_precision", "gpu"}},
       {"GMMREG_EM",
-       {"normalize", "sigma", "lambda", "beta", "anneal", "emtol", "tol",
-        "outliers", "max_iter", "max_em_iter"}},
-      {"CORRESPONDENCE",
-       {"num_of_thresholds", "min_threshold", "max_threshold",
-        "matched_pairs"}},
+       {"normalize", "sigma", "lambda", "beta", "anneal", "emtol", "tol", "outliers", "max_iter",
+        "max_em_iter"}},
+      {"CORRESPONDENCE", {"num_of_thresholds", "min_threshold", "max_threshold", "matched_pairs"}},
   };
   return kKnown;
 }
@@ -51,11 +49,10 @@ std::string Trim(const std::string& s) {
 
 bool EndsWithIgnoreCase(const std::string& s, const std::string& suffix) {
   if (s.size() < suffix.size()) return false;
-  return std::equal(suffix.rbegin(), suffix.rend(), s.rbegin(),
-                    [](char a, char b) {
-                      return std::tolower(static_cast<unsigned char>(a)) ==
-                             std::tolower(static_cast<unsigned char>(b));
-                    });
+  return std::equal(suffix.rbegin(), suffix.rend(), s.rbegin(), [](char a, char b) {
+    return std::tolower(static_cast<unsigned char>(a)) ==
+           std::tolower(static_cast<unsigned char>(b));
+  });
 }
 
 // Formats a TOML value the way the same value is written in an INI file.
@@ -65,8 +62,7 @@ bool RenderValue(const toml::node& node, std::string* out) {
   if (auto s = node.as_string()) {
     *out = s->get();
   } else if (auto i = node.as_integer()) {
-    std::snprintf(buf, sizeof(buf), "%lld",
-                  static_cast<long long>(i->get()));
+    std::snprintf(buf, sizeof(buf), "%lld", static_cast<long long>(i->get()));
     *out = buf;
   } else if (auto f = node.as_floating_point()) {
     // 17 significant digits parse back to exactly the same double.
@@ -107,17 +103,14 @@ Config::Format Config::FormatOf(const std::string& path) {
   return EndsWithIgnoreCase(path, ".toml") ? Format::kToml : Format::kIni;
 }
 
-std::unique_ptr<Config> Config::Load(const std::string& path,
-                                     std::string* error) {
-  return FormatOf(path) == Format::kToml ? ParseToml(path, false, error)
-                                         : ParseIni(path, error);
+std::unique_ptr<Config> Config::Load(const std::string& path, std::string* error) {
+  return FormatOf(path) == Format::kToml ? ParseToml(path, false, error) : ParseIni(path, error);
 }
 
 // INI: "[SECTION]" headers, "key = value" lines, '#' or ';' comment lines.
 // Keys and values are trimmed; the value is everything after the first '='.
 // The first occurrence of a key in a section wins, as with the old reader.
-std::unique_ptr<Config> Config::ParseIni(const std::string& path,
-                                         std::string* error) {
+std::unique_ptr<Config> Config::ParseIni(const std::string& path, std::string* error) {
   std::ifstream in(path);
   if (!in) {
     SetError(error, path + ": cannot open config file");
@@ -142,14 +135,13 @@ std::unique_ptr<Config> Config::ParseIni(const std::string& path,
   return config;
 }
 
-std::unique_ptr<Config> Config::ParseToml(const std::string& path,
-                                          bool strict, std::string* error) {
+std::unique_ptr<Config> Config::ParseToml(const std::string& path, bool strict,
+                                          std::string* error) {
   toml::table root;
   try {
     root = toml::parse_file(path);
   } catch (const toml::parse_error& e) {
-    SetError(error, Where(path, e.source()) + ": " +
-                        std::string(e.description()));
+    SetError(error, Where(path, e.source()) + ": " + std::string(e.description()));
     return nullptr;
   }
   auto config = std::unique_ptr<Config>(new Config());
@@ -160,27 +152,24 @@ std::unique_ptr<Config> Config::ParseToml(const std::string& path,
     const toml::table* table = section_node.as_table();
     if (table == nullptr) {
       SetError(error, Where(path, section_node.source()) + ": '" + section +
-                          "' must be a section ([" + section +
-                          "]), not a top-level value");
+                          "' must be a section ([" + section + "]), not a top-level value");
       return nullptr;
     }
     auto known_section = known.find(section);
     if (strict && known_section == known.end()) {
-      SetError(error, Where(path, section_node.source()) +
-                          ": unknown section [" + section + "]");
+      SetError(error, Where(path, section_node.source()) + ": unknown section [" + section + "]");
       return nullptr;
     }
     for (const auto& [key_key, value_node] : *table) {
       const std::string key(key_key.str());
       if (strict && known_section->second.count(key) == 0) {
-        SetError(error, Where(path, value_node.source()) + ": unknown key '" +
-                            key + "' in [" + section + "]");
+        SetError(error, Where(path, value_node.source()) + ": unknown key '" + key + "' in [" +
+                            section + "]");
         return nullptr;
       }
       std::string value;
       if (!RenderValue(value_node, &value)) {
-        SetError(error, Where(path, value_node.source()) + ": '" + key +
-                            "' in [" + section +
+        SetError(error, Where(path, value_node.source()) + ": '" + key + "' in [" + section +
                             "] must be a string, number, boolean or a flat "
                             "array of those");
         return nullptr;
@@ -196,8 +185,7 @@ bool Config::Has(const std::string& section, const std::string& key) const {
   return s != sections_.end() && s->second.count(key) > 0;
 }
 
-std::string Config::GetString(const std::string& section,
-                              const std::string& key,
+std::string Config::GetString(const std::string& section, const std::string& key,
                               const std::string& def) const {
   auto s = sections_.find(section);
   if (s == sections_.end()) return def;
@@ -206,8 +194,7 @@ std::string Config::GetString(const std::string& section,
   return k->second;
 }
 
-int Config::GetInt(const std::string& section, const std::string& key,
-                   int def) const {
+int Config::GetInt(const std::string& section, const std::string& key, int def) const {
   std::string v = GetString(section, key);
   if (v.empty()) return def;
   errno = 0;
@@ -219,10 +206,8 @@ int Config::GetInt(const std::string& section, const std::string& key,
   return static_cast<int>(n);
 }
 
-std::unique_ptr<Config> Config::LoadStrict(const std::string& path,
-                                           std::string* error) {
-  return FormatOf(path) == Format::kToml ? ParseToml(path, true, error)
-                                         : ParseIni(path, error);
+std::unique_ptr<Config> Config::LoadStrict(const std::string& path, std::string* error) {
+  return FormatOf(path) == Format::kToml ? ParseToml(path, true, error) : ParseIni(path, error);
 }
 
 bool ValidateConfigFile(const char* path, std::string* error) {
@@ -247,8 +232,8 @@ int GetConfigInt(const std::string& section, const std::string& key, int def,
   return config ? config->GetInt(section, key, def) : def;
 }
 
-double GetConfigDouble(const std::string& section, const std::string& key,
-                       double def, const std::string& path) {
+double GetConfigDouble(const std::string& section, const std::string& key, double def,
+                       const std::string& path) {
   const std::string value = GetConfigString(section, key, "", path);
   if (value.empty()) return def;
   return std::strtod(value.c_str(), nullptr);

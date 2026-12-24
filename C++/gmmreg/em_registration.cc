@@ -15,7 +15,7 @@ int EmRegistration::PrepareInput(const std::string& config_file) {
   const std::string ctrl_pts_file =
       gmmreg::GetConfigString(common_section_, "ctrl_pts", "", config_file);
   if (SetCtrlPts(ctrl_pts_file.c_str()) < 0) {
-    //todo: compute the ctrl pts on the fly
+    // todo: compute the ctrl pts on the fly
     return -1;
   }
   return 0;
@@ -26,8 +26,8 @@ void EmGrbfRegistration::PrepareBasisKernel() {
   G_transpose_ = basis_.transpose();
   dPG_.set_size(m_, n_);
   dPY0_.set_size(m_, d_);
-  //vnl_qr<double> qr(Gtranspose*dPG+lambda*sigma*sigma*kernel); //, 1e-18);
-  //invG = qr.inverse()*Gtranspose;
+  // vnl_qr<double> qr(Gtranspose*dPG+lambda*sigma*sigma*kernel); //, 1e-18);
+  // invG = qr.inverse()*Gtranspose;
 }
 
 double EmGrbfRegistration::UpdateParam() {
@@ -36,9 +36,9 @@ double EmGrbfRegistration::UpdateParam() {
     dPG_.set_row(i, p1_[i] * basis_.get_row(i));
     dPY0_.set_row(i, p1_[i] * model_.get_row(i));
   }
-  vnl_qr<double> qr(G_transpose_ * dPG_ + lambda_ * sigma_ * sigma_ * kernel_); //, 1e-18);
+  vnl_qr<double> qr(G_transpose_ * dPG_ + lambda_ * sigma_ * sigma_ * kernel_);  //, 1e-18);
   param_all_ = qr.solve(G_transpose_ * (py_ - dPY0_));
-  //param_all = invG*(P*scene-dPY0);
+  // param_all = invG*(P*scene-dPY0);
   return bending;
 }
 
@@ -46,7 +46,7 @@ void EmTpsRegistration::PrepareBasisKernel() {
   vnl_matrix<double> K, U;
   ComputeTPSKernel(model_, ctrl_pts_, U, K);
 
-  //n = ctrl_pts.rows();
+  // n = ctrl_pts.rows();
   vnl_matrix<double> Pn;
   Pn.set_size(n_, d_ + 1);
   Pn.set_column(0, 1);
@@ -56,7 +56,7 @@ void EmTpsRegistration::PrepareBasisKernel() {
   vnl_matrix<double> PP = V.extract(n_, n_ - d_ - 1, 0, d_ + 1);
   kernel_ = PP.transpose() * K * PP;
 
-  //m = model.rows();
+  // m = model.rows();
   vnl_matrix<double> Pm;
   Pm.set_size(m_, d_ + 1);
   Pm.set_column(0, 1);
@@ -88,10 +88,10 @@ void EmTpsRegistration::PrepareBasisKernel() {
 }
 
 double EmTpsRegistration::UpdateParam() {
-  tps_ = param_all_.extract(n_ - d_ -1, d_, d_ + 1,0);
-  //std::cout << "before: tps " << tps.array_two_norm() << std::endl;
+  tps_ = param_all_.extract(n_ - d_ - 1, d_, d_ + 1, 0);
+  // std::cout << "before: tps " << tps.array_two_norm() << std::endl;
   double bending = vnl_trace(tps_.transpose() * kernel_ * tps_);
-  //std::cout << "bending = " << bending << std::endl;
+  // std::cout << "bending = " << bending << std::endl;
   for (int i = 0; i < m_; ++i) {
     if (p1_[i] > eps_) {
       nPY_.set_row(i, py_.get_row(i) / p1_[i]);
@@ -100,8 +100,8 @@ double EmTpsRegistration::UpdateParam() {
   tps_ = invG_ * nPY_;
   affine_ = invR_ * Q1_.transpose() * (nPY_ - model_ - G_ * tps_);
   param_all_.update(affine_);
-  param_all_.update(tps_, d_+1);
-  //std::cout << "after: tps" << tps.array_two_norm() << std::endl;
+  param_all_.update(tps_, d_ + 1);
+  // std::cout << "after: tps" << tps.array_two_norm() << std::endl;
   return bending;
 }
 
@@ -109,28 +109,28 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
   int em_iter, iter = 0;
   double Eu, E_old;
   double E = 1;
-  //outlier_term = outliers_*pow((2*sigma*sigma*3.1415926),0.5*d);
+  // outlier_term = outliers_*pow((2*sigma*sigma*3.1415926),0.5*d);
   double ntol = tol_ + 10;
   vnl_matrix<double> dP;
   vnl_matrix<double> prev_model;
   vnl_matrix<double> moving_model(model_);
-  //vnl_matrix<double> eye(n,n);
-  //eye.set_identity();
+  // vnl_matrix<double> eye(n,n);
+  // eye.set_identity();
   /*PrepareBasisKernel(); already done */
   double bending;
-  //column_sum.set_size(s);
+  // column_sum.set_size(s);
   while ((iter < max_iter_) && (ntol > tol_)) {
-    //std::cout << "iter=" << iter << "\n";
-    // Inner EM loop at this sigma: stop when the relative change of the
-    // energy drops below em_tol_ ('emtol'). The outer loop stops when the
-    // model moves less than tol_ ('tol') over one sigma.
+    // std::cout << "iter=" << iter << "\n";
+    //  Inner EM loop at this sigma: stop when the relative change of the
+    //  energy drops below em_tol_ ('emtol'). The outer loop stops when the
+    //  model moves less than tol_ ('tol') over one sigma.
     em_iter = 0;
     double rel_change = em_tol_ + 10;
     prev_model = moving_model;
     while ((em_iter < max_em_iter_) && (rel_change > em_tol_)) {
-      //std::cout << "EMiter="<<em_iter<< "\t";
-      //std::cout << "E="<<E<<"\t";
-      //std::cout << "sigma="<<sigma<<std::endl;
+      // std::cout << "EMiter="<<em_iter<< "\t";
+      // std::cout << "E="<<E<<"\t";
+      // std::cout << "sigma="<<sigma<<std::endl;
       E_old = E;
       ComputePStats(moving_model, scene_, sigma_, outliers_, &p1_, &py_, &Eu);
       bending = UpdateParam();
@@ -175,17 +175,16 @@ int EmRegistration::SetInitParams(const std::string& config_file) {
   }
 }
 
-void EmRegistration::PerformTransform(const vnl_vector<double> &x) {
+void EmRegistration::PerformTransform(const vnl_vector<double>& x) {
   transformed_model_ = model_ + basis_ * param_all_;
-  //transformed_model = basis*param_all;
+  // transformed_model = basis*param_all;
 }
 
 double EmRegistration::BendingEnergy() {
   return vnl_trace(param_all_.transpose() * kernel_ * param_all_);
 }
 
-void EmRegistration::SaveResults(const std::string& config_file,
-    const vnl_vector<double>& params) {
+void EmRegistration::SaveResults(const std::string& config_file, const vnl_vector<double>& params) {
   const std::string transformed_file =
       gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
   SaveTransformed(transformed_file.c_str(), params, config_file);

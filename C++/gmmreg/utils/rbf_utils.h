@@ -3,28 +3,26 @@
 
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
+
 #include <cmath>
+
 #include "gmmreg/utils/math_utils.h"
 
 namespace gmmreg {
 
 template <typename T>
-void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim,
-                            T scale, T* dist);
+void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim, T scale, T* dist);
 
 template <typename T>
-void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
-                      vnl_matrix<T>& U, vnl_matrix<T>& K);
+void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& U,
+                      vnl_matrix<T>& K);
 
 template <typename T>
-void ComputeGaussianKernel(const vnl_matrix<T>& model,
-                           const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& G,
-                           vnl_matrix<T>& K, T beta);
-
+void ComputeGaussianKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
+                           vnl_matrix<T>& G, vnl_matrix<T>& K, T beta);
 
 template <typename T>
-void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim,
-                            T scale, T* dist) {
+void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim, T scale, T* dist) {
   scale = -2.0 * Square(scale);
   int k = 0;
 #pragma omp for
@@ -76,8 +74,8 @@ inline T SquaredDistance(const T* a, const T* b, int d) {
 // contiguously) rather than copying two vnl_vectors per pair, which made this
 // 4-6 times slower with the same results.
 template <typename T>
-void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
-                      vnl_matrix<T>& U, vnl_matrix<T>& K) {
+void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& U,
+                      vnl_matrix<T>& K) {
   const int m = model.rows();
   const int n = ctrl_pts.rows();
   const int d = ctrl_pts.cols();
@@ -96,8 +94,7 @@ void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
   }
   for (int i = 0; i < n; ++i) {
     for (int j = i + 1; j < n; ++j) {
-      K(i, j) = K(j, i) =
-          internal::TpsBasis(internal::SquaredDistance(c + i * d, c + j * d, d), d);
+      K(i, j) = K(j, i) = internal::TpsBasis(internal::SquaredDistance(c + i * d, c + j * d, d), d);
     }
   }
 }
@@ -113,9 +110,8 @@ void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
    G=exp(G);
    */
 template <typename T>
-void ComputeGaussianKernel(const vnl_matrix<T>& model,
-                           const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& G,
-                           vnl_matrix<T>& K, T lambda) {
+void ComputeGaussianKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
+                           vnl_matrix<T>& G, vnl_matrix<T>& K, T lambda) {
   int m, n, d;
   m = model.rows();
   n = ctrl_pts.rows();
@@ -124,18 +120,18 @@ void ComputeGaussianKernel(const vnl_matrix<T>& model,
   // assert(lambda>0);
 
   G.set_size(m, n);
-  GaussianAffinityMatrix(model.data_block(), ctrl_pts.data_block(), m, n, d,
-                         lambda, G.data_block());
+  GaussianAffinityMatrix(model.data_block(), ctrl_pts.data_block(), m, n, d, lambda,
+                         G.data_block());
 
   if (model == ctrl_pts) {
     K = G;
   } else {
     K.set_size(n, n);
-    GaussianAffinityMatrix(ctrl_pts.data_block(), ctrl_pts.data_block(), n, n,
-                           d, lambda, K.data_block());
+    GaussianAffinityMatrix(ctrl_pts.data_block(), ctrl_pts.data_block(), n, n, d, lambda,
+                           K.data_block());
   }
 }
 
 }  // namespace gmmreg
 
-#endif // GMMREG_UTILS_RBF_UTILS_H_
+#endif  // GMMREG_UTILS_RBF_UTILS_H_

@@ -1,5 +1,9 @@
 #include "golden/golden_cases.h"
 
+#include <vnl/algo/vnl_svd.h>
+#include <vnl/vnl_det.h>
+#include <vnl/vnl_inverse.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -7,10 +11,6 @@
 #include <fstream>
 #include <limits>
 #include <sstream>
-
-#include <vnl/algo/vnl_svd.h>
-#include <vnl/vnl_det.h>
-#include <vnl/vnl_inverse.h>
 
 #include "gmmreg/gmmreg_api.h"
 #include "gmmreg/utils/io_utils.h"
@@ -100,7 +100,10 @@ Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
         double t = transformed(i, k) - c.scene(j, k);
         d2 += t * t;
       }
-      if (d2 < best) { best = d2; nearest = j; }
+      if (d2 < best) {
+        best = d2;
+        nearest = j;
+      }
       if (int(j) == c.partner[i]) sum_sq += d2;
     }
     correct += (nearest == c.partner[i]);
@@ -258,8 +261,7 @@ std::vector<std::string> SyntheticDegradations() {
 
 std::vector<Case> SyntheticCases(const std::string& data_dir) {
   const std::vector<std::pair<std::string, std::string>> shapes = {
-      {"fish", data_dir + "/fish_data/fish_X.txt"},
-      {"face", data_dir + "/face_data/face_X.txt"}};
+      {"fish", data_dir + "/fish_data/fish_X.txt"}, {"face", data_dir + "/face_data/face_X.txt"}};
   std::vector<Case> cases;
   for (const auto& shape : shapes) {
     for (const auto& kind : SyntheticDegradations()) {
@@ -288,8 +290,7 @@ std::vector<Case> RoadCases(const std::string& data_dir) {
   std::vector<Case> cases;
   for (int degrees : RoadAngles()) {
     for (const auto& kind : SyntheticDegradations()) {
-      const std::string stem =
-          data_dir + "/road_data/road_" + std::to_string(degrees) + "_" + kind;
+      const std::string stem = data_dir + "/road_data/road_" + std::to_string(degrees) + "_" + kind;
       Case c;
       c.group = "road";
       c.name = "road " + std::to_string(degrees) + " " + kind;
@@ -355,7 +356,10 @@ vnl_matrix<double> LoadDragonView(const std::string& data_dir, int degrees) {
 Mat3 FitRotation(const vnl_matrix<double>& a, const vnl_matrix<double>& b) {
   double ma[3] = {0, 0, 0}, mb[3] = {0, 0, 0};
   for (unsigned i = 0; i < a.rows(); ++i)
-    for (int k = 0; k < 3; ++k) { ma[k] += a(i, k) / a.rows(); mb[k] += b(i, k) / b.rows(); }
+    for (int k = 0; k < 3; ++k) {
+      ma[k] += a(i, k) / a.rows();
+      mb[k] += b(i, k) / b.rows();
+    }
   vnl_matrix<double> H(3, 3, 0.0);  // sum (b_i - mb)(a_i - ma)^T
   for (unsigned i = 0; i < a.rows(); ++i)
     for (int r = 0; r < 3; ++r)
@@ -382,8 +386,7 @@ DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
   WriteRigidConfig(config, dir + "view_" + std::to_string(a) + ".txt",
-                   dir + "view_" + std::to_string(b) + ".txt", transformed, single_precision,
-                   gpu);
+                   dir + "view_" + std::to_string(b) + ".txt", transformed, single_precision, gpu);
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), "rigid");
   const double ms = ElapsedMs(start);

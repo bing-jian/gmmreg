@@ -14,30 +14,24 @@ namespace gmmreg {
 /// px, py (and pz in 3D), the Gaussian terms c = exp(-|a - p_k|^2 * inv_h2)
 /// of the points with |a - p_k|^2 < r2: *s += sum c and
 /// g[d] -= 2 * sum c * (a[d] - p_k[d]). pz is not read in 2D.
-using GridRunKernel = void (*)(const double* px, const double* py,
-                               const double* pz, int begin, int end,
-                               const double* a, double r2, double inv_h2,
-                               double* s, double* g);
+using GridRunKernel = void (*)(const double* px, const double* py, const double* pz, int begin,
+                               int end, const double* a, double r2, double inv_h2, double* s,
+                               double* g);
 /// The same in single precision: coordinates, exp and per-run sums in float;
 /// the caller's sums *s and g stay double.
-using GridRunKernelFloat = void (*)(const float* px, const float* py,
-                                    const float* pz, int begin, int end,
-                                    const float* a, float r2, float inv_h2,
-                                    double* s, double* g);
+using GridRunKernelFloat = void (*)(const float* px, const float* py, const float* pz, int begin,
+                                    int end, const float* a, float r2, float inv_h2, double* s,
+                                    double* g);
 
 #if defined(GMMREG_HAVE_AVX2_KERNEL)
-void GridRunAvx2Dim2(const double* px, const double* py, const double* pz,
-                     int begin, int end, const double* a, double r2,
-                     double inv_h2, double* s, double* g);
-void GridRunAvx2Dim3(const double* px, const double* py, const double* pz,
-                     int begin, int end, const double* a, double r2,
-                     double inv_h2, double* s, double* g);
-void GridRunAvx2FloatDim2(const float* px, const float* py, const float* pz,
-                          int begin, int end, const float* a, float r2,
-                          float inv_h2, double* s, double* g);
-void GridRunAvx2FloatDim3(const float* px, const float* py, const float* pz,
-                          int begin, int end, const float* a, float r2,
-                          float inv_h2, double* s, double* g);
+void GridRunAvx2Dim2(const double* px, const double* py, const double* pz, int begin, int end,
+                     const double* a, double r2, double inv_h2, double* s, double* g);
+void GridRunAvx2Dim3(const double* px, const double* py, const double* pz, int begin, int end,
+                     const double* a, double r2, double inv_h2, double* s, double* g);
+void GridRunAvx2FloatDim2(const float* px, const float* py, const float* pz, int begin, int end,
+                          const float* a, float r2, float inv_h2, double* s, double* g);
+void GridRunAvx2FloatDim3(const float* px, const float* py, const float* pz, int begin, int end,
+                          const float* a, float r2, float inv_h2, double* s, double* g);
 // The kernels' exp, for x <= 0; for tests. Call only if SimdGridRunKernel
 // returns a kernel.
 double ExpNonPositiveAvx2(double x);
@@ -47,8 +41,7 @@ float ExpNonPositiveAvx2Float(float x);
 /// True if this build has the AVX2 kernels and the CPU has AVX2 and FMA.
 inline bool HaveSimdGridKernels() {
 #if defined(GMMREG_HAVE_AVX2_KERNEL)
-  static const bool kSupported =
-      __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+  static const bool kSupported = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
   return kSupported;
 #else
   return false;

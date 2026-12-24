@@ -11,12 +11,12 @@
 // The thresholds are this code's results with a margin: they catch changes
 // that make registration worse.
 
+#include <gtest/gtest.h>
+
 #include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
-
-#include <gtest/gtest.h>
 
 #include "gmmreg/cuda/gauss_transform_cuda.h"
 #include "golden/golden_cases.h"
@@ -83,30 +83,28 @@ TEST_P(SyntheticSinglePrecisionTest, MeetsAccuracyThresholds) {
 // Thresholds: RMS + 0.5, ID accuracy - 3 points. The means include single
 // failures: em_grbf on the face with outliers (RMS 30%), and the GRBF
 // methods on the face with a missing part (RMS 33-34%).
-INSTANTIATE_TEST_SUITE_P(
-    AllMethods, SyntheticTest,
-    ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
-                      std::make_pair("tps_l2", Limits{3.03, 0.905}),
-                      std::make_pair("tps_kc", Limits{3.10, 0.899}),
-                      std::make_pair("grbf_l2", Limits{10.10, 0.850}),
-                      std::make_pair("grbf_kc", Limits{9.69, 0.857}),
-                      std::make_pair("em_tps", Limits{5.21, 0.866}),
-                      std::make_pair("em_grbf", Limits{8.69, 0.797})),
-    ParamName);
+INSTANTIATE_TEST_SUITE_P(AllMethods, SyntheticTest,
+                         ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
+                                           std::make_pair("tps_l2", Limits{3.03, 0.905}),
+                                           std::make_pair("tps_kc", Limits{3.10, 0.899}),
+                                           std::make_pair("grbf_l2", Limits{10.10, 0.850}),
+                                           std::make_pair("grbf_kc", Limits{9.69, 0.857}),
+                                           std::make_pair("em_tps", Limits{5.21, 0.866}),
+                                           std::make_pair("em_grbf", Limits{8.69, 0.797})),
+                         ParamName);
 
 // Single precision uses the same thresholds except grbf_l2, whose mean
 // measured 11.04 / 88.1% (2026-12-21, -fno-finite-math-only build, identical
 // at 1 and 12 threads); the face with a missing part alone is at 45% RMS.
 // The others measured rigid 16.97 39.1%, tps_l2 2.09 94.9%,
 // tps_kc 2.15 94.5%, grbf_kc 8.49 89.6%.
-INSTANTIATE_TEST_SUITE_P(
-    DirectMethods, SyntheticSinglePrecisionTest,
-    ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
-                      std::make_pair("tps_l2", Limits{3.03, 0.905}),
-                      std::make_pair("tps_kc", Limits{3.10, 0.899}),
-                      std::make_pair("grbf_l2", Limits{11.54, 0.850}),
-                      std::make_pair("grbf_kc", Limits{9.69, 0.857})),
-    ParamName);
+INSTANTIATE_TEST_SUITE_P(DirectMethods, SyntheticSinglePrecisionTest,
+                         ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
+                                           std::make_pair("tps_l2", Limits{3.03, 0.905}),
+                                           std::make_pair("tps_kc", Limits{3.10, 0.899}),
+                                           std::make_pair("grbf_l2", Limits{11.54, 0.850}),
+                                           std::make_pair("grbf_kc", Limits{9.69, 0.857})),
+                         ParamName);
 
 // With gpu = 1 (the GPU, in single precision, at all levels but the last),
 // the direct methods must meet the single-precision thresholds. Skipped
@@ -125,14 +123,13 @@ TEST_P(SyntheticGpuTest, MeetsAccuracyThresholds) {
 // part, a failure on the CPU too (33% RMS), is at 40%; the other cases are
 // within 0.3 points of the CPU. The others measured rigid 16.97 39.1%,
 // tps_l2 2.14 94.9%, tps_kc 2.50 93.2%, grbf_l2 9.91 88.2%.
-INSTANTIATE_TEST_SUITE_P(
-    DirectMethods, SyntheticGpuTest,
-    ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
-                      std::make_pair("tps_l2", Limits{3.03, 0.905}),
-                      std::make_pair("tps_kc", Limits{3.10, 0.899}),
-                      std::make_pair("grbf_l2", Limits{11.54, 0.850}),
-                      std::make_pair("grbf_kc", Limits{10.35, 0.856})),
-    ParamName);
+INSTANTIATE_TEST_SUITE_P(DirectMethods, SyntheticGpuTest,
+                         ::testing::Values(std::make_pair("rigid", Limits{17.47, 0.361}),
+                                           std::make_pair("tps_l2", Limits{3.03, 0.905}),
+                                           std::make_pair("tps_kc", Limits{3.10, 0.899}),
+                                           std::make_pair("grbf_l2", Limits{11.54, 0.850}),
+                                           std::make_pair("grbf_kc", Limits{10.35, 0.856})),
+                         ParamName);
 
 // Without a GPU path, gpu = 1 falls back to the CPU and changes nothing.
 TEST(SyntheticGpuFallback, SameResultWithoutGpu) {

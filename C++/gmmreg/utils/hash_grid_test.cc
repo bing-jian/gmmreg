@@ -10,11 +10,11 @@
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
 
-#include "gmmreg/utils/kdtree_gauss_transform.h"
-#include "gmmreg/utils/gauss_transform.h"
 #include "gmmreg/utils/gauss_terms.h"
+#include "gmmreg/utils/gauss_transform.h"
 #include "gmmreg/utils/grid_kernel.h"
 #include "gmmreg/utils/hash_grid.h"
+#include "gmmreg/utils/kdtree_gauss_transform.h"
 
 namespace gmmreg {
 namespace {
@@ -33,8 +33,8 @@ vnl_matrix<double> MakeCloud(int n, int dim, unsigned seed) {
   return pts;
 }
 
-double KdCost(const vnl_matrix<double>& moving, const vnl_matrix<double>& fixed,
-              double scale, vnl_matrix<double>& grad) {
+double KdCost(const vnl_matrix<double>& moving, const vnl_matrix<double>& fixed, double scale,
+              vnl_matrix<double>& grad) {
   NanoflannTree<double> tree(fixed);
   tree.tree.buildIndex();
   return FastGaussTransform(tree, moving, scale, grad);
@@ -42,17 +42,14 @@ double KdCost(const vnl_matrix<double>& moving, const vnl_matrix<double>& fixed,
 
 // The grid must find exactly the k-d tree's pairs: cost and gradient agree
 // up to summation order.
-void ExpectMatchesKdTree(const vnl_matrix<double>& A,
-                         const vnl_matrix<double>& B, double scale) {
+void ExpectMatchesKdTree(const vnl_matrix<double>& A, const vnl_matrix<double>& B, double scale) {
   HashGrid<double> grid;
   ASSERT_TRUE(grid.Build(B, scale * kDefaultEpsilonCoefficient));
   vnl_matrix<double> g_grid(A.rows(), A.cols()), g_kd(A.rows(), A.cols());
   const double grid_cost = grid.CutoffGaussTransform(A, scale, g_grid);
   const double kd_cost = KdCost(A, B, scale, g_kd);
-  EXPECT_NEAR(grid_cost, kd_cost, 1e-12 * std::abs(kd_cost) + 1e-300)
-      << "scale=" << scale;
-  EXPECT_LE((g_grid - g_kd).absolute_value_max(),
-            1e-12 * g_kd.absolute_value_max() + 1e-300)
+  EXPECT_NEAR(grid_cost, kd_cost, 1e-12 * std::abs(kd_cost) + 1e-300) << "scale=" << scale;
+  EXPECT_LE((g_grid - g_kd).absolute_value_max(), 1e-12 * g_kd.absolute_value_max() + 1e-300)
       << "scale=" << scale;
 }
 
@@ -176,8 +173,7 @@ TEST(HashGrid, BuildRejectsBadInput) {
   EXPECT_FALSE(grid.Build(MakeCloud(10, 4, 1), 0.3));
   EXPECT_FALSE(grid.Build(MakeCloud(10, 3, 1), 0.0));
   EXPECT_FALSE(grid.Build(MakeCloud(10, 3, 1), -1.0));
-  EXPECT_FALSE(grid.Build(MakeCloud(10, 3, 1),
-                          std::numeric_limits<double>::quiet_NaN()));
+  EXPECT_FALSE(grid.Build(MakeCloud(10, 3, 1), std::numeric_limits<double>::quiet_NaN()));
   vnl_matrix<double> B = MakeCloud(10, 3, 1);
   B(2, 2) = std::numeric_limits<double>::infinity();
   EXPECT_FALSE(grid.Build(B, 0.3));
@@ -227,49 +223,47 @@ TEST(UseHashGrid, OnlyTwoOrThreeDimensions) {
 // must match FastGaussTransform on k-d trees, in 2D and 3D, at a small and a
 // large scale, and after Reset for a new scale.
 TEST(GaussTerms, MatchesKdTreeBothWays) {
-    for (int dim : {2, 3}) {
-        const vnl_matrix<double> moving = MakeCloud(400, dim, 11u + dim);
-        const vnl_matrix<double> scene = MakeCloud(300, dim, 23u + dim);
-        NanoflannTree<double> scene_tree(scene);
-        scene_tree.tree.buildIndex();
-        for (double fraction : {0.0, 2.0}) {
-            GaussTerms<double> terms(fraction);
-            for (double scale : {0.03, 0.4}) {
-                terms.Reset();
-                vnl_matrix<double> g_self(400, dim), g_cross(400, dim);
-                vnl_matrix<double> k_self(400, dim), k_cross(400, dim);
-                double self = 0, cross = 0;
-                terms.Compute(moving, scene_tree, scale, &self, g_self, &cross, g_cross);
-                const double want_self = KdCost(moving, moving, scale, k_self);
-                const double want_cross = KdCost(moving, scene, scale, k_cross);
-                SCOPED_TRACE(::testing::Message() << "dim " << dim << " fraction "
-                             << fraction << " scale " << scale);
-                EXPECT_NEAR(self, want_self, 1e-12 * want_self);
-                EXPECT_NEAR(cross, want_cross, 1e-12 * want_cross);
-                EXPECT_LT((g_self - k_self).array_inf_norm(),
-                          1e-10 * k_self.array_inf_norm());
-                EXPECT_LT((g_cross - k_cross).array_inf_norm(),
-                          1e-10 * k_cross.array_inf_norm());
-            }
-        }
+  for (int dim : {2, 3}) {
+    const vnl_matrix<double> moving = MakeCloud(400, dim, 11u + dim);
+    const vnl_matrix<double> scene = MakeCloud(300, dim, 23u + dim);
+    NanoflannTree<double> scene_tree(scene);
+    scene_tree.tree.buildIndex();
+    for (double fraction : {0.0, 2.0}) {
+      GaussTerms<double> terms(fraction);
+      for (double scale : {0.03, 0.4}) {
+        terms.Reset();
+        vnl_matrix<double> g_self(400, dim), g_cross(400, dim);
+        vnl_matrix<double> k_self(400, dim), k_cross(400, dim);
+        double self = 0, cross = 0;
+        terms.Compute(moving, scene_tree, scale, &self, g_self, &cross, g_cross);
+        const double want_self = KdCost(moving, moving, scale, k_self);
+        const double want_cross = KdCost(moving, scene, scale, k_cross);
+        SCOPED_TRACE(::testing::Message()
+                     << "dim " << dim << " fraction " << fraction << " scale " << scale);
+        EXPECT_NEAR(self, want_self, 1e-12 * want_self);
+        EXPECT_NEAR(cross, want_cross, 1e-12 * want_cross);
+        EXPECT_LT((g_self - k_self).array_inf_norm(), 1e-10 * k_self.array_inf_norm());
+        EXPECT_LT((g_cross - k_cross).array_inf_norm(), 1e-10 * k_cross.array_inf_norm());
+      }
     }
+  }
 }
 
 // The moving points change between calls at one scale: the self term must
 // follow them, while the scene grid is kept.
 TEST(GaussTerms, FollowsMovingPointsAtOneScale) {
-    const vnl_matrix<double> scene = MakeCloud(300, 3, 5u);
-    NanoflannTree<double> scene_tree(scene);
-    scene_tree.tree.buildIndex();
-    GaussTerms<double> terms(0.0);
-    vnl_matrix<double> moving = MakeCloud(200, 3, 7u);
-    vnl_matrix<double> g1(200, 3), g2(200, 3), k(200, 3);
-    double self = 0, cross = 0;
-    terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
-    moving *= 0.5;
-    terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
-    EXPECT_NEAR(self, KdCost(moving, moving, 0.2, k), 1e-12 * self);
-    EXPECT_NEAR(cross, KdCost(moving, scene, 0.2, k), 1e-12 * cross);
+  const vnl_matrix<double> scene = MakeCloud(300, 3, 5u);
+  NanoflannTree<double> scene_tree(scene);
+  scene_tree.tree.buildIndex();
+  GaussTerms<double> terms(0.0);
+  vnl_matrix<double> moving = MakeCloud(200, 3, 7u);
+  vnl_matrix<double> g1(200, 3), g2(200, 3), k(200, 3);
+  double self = 0, cross = 0;
+  terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
+  moving *= 0.5;
+  terms.Compute(moving, scene_tree, 0.2, &self, g1, &cross, g2);
+  EXPECT_NEAR(self, KdCost(moving, moving, 0.2, k), 1e-12 * self);
+  EXPECT_NEAR(cross, KdCost(moving, scene, 0.2, k), 1e-12 * cross);
 }
 
 // ── AVX2 kernel ─────────────────────────────────────────────────────────────
@@ -279,20 +273,20 @@ TEST(GaussTerms, FollowsMovingPointsAtOneScale) {
 // non-negative far below it, where the kernel computes terms it discards.
 TEST(GridKernel, ExpMatchesStdExp) {
 #if defined(GMMREG_HAVE_AVX2_KERNEL)
-    if (!SimdGridRunKernel(3)) GTEST_SKIP() << "CPU lacks AVX2 or FMA";
-    double worst = 0;
-    for (int i = 0; i <= 200000; ++i) {
-        const double x = -20.0 * i / 200000.0;
-        worst = std::max(worst, std::fabs(ExpNonPositiveAvx2(x) / std::exp(x) - 1));
-    }
-    EXPECT_LT(worst, 2e-15);
-    for (double x : {-87.0, -100.0, -1e4, -1e300}) {
-        const double e = ExpNonPositiveAvx2(x);
-        EXPECT_GE(e, 0.0) << x;
-        EXPECT_LT(e, 2e-38) << x;
-    }
+  if (!SimdGridRunKernel(3)) GTEST_SKIP() << "CPU lacks AVX2 or FMA";
+  double worst = 0;
+  for (int i = 0; i <= 200000; ++i) {
+    const double x = -20.0 * i / 200000.0;
+    worst = std::max(worst, std::fabs(ExpNonPositiveAvx2(x) / std::exp(x) - 1));
+  }
+  EXPECT_LT(worst, 2e-15);
+  for (double x : {-87.0, -100.0, -1e4, -1e300}) {
+    const double e = ExpNonPositiveAvx2(x);
+    EXPECT_GE(e, 0.0) << x;
+    EXPECT_LT(e, 2e-38) << x;
+  }
 #else
-    GTEST_SKIP() << "built without the AVX2 kernel";
+  GTEST_SKIP() << "built without the AVX2 kernel";
 #endif
 }
 
@@ -300,43 +294,41 @@ TEST(GridKernel, ExpMatchesStdExp) {
 // to summation order and exp rounding, in 2D and 3D, at scales from a few
 // pairs per query to most pairs.
 TEST(GridKernel, SimdMatchesScalar) {
-    for (int dim : {2, 3}) {
-        const vnl_matrix<double> moving = MakeCloud(700, dim, 31u + dim);
-        const vnl_matrix<double> fixed = MakeCloud(900, dim, 37u + dim);
-        for (double scale : {0.01, 0.05, 0.2, 1.0}) {
-            HashGrid<double> simd, scalar;
-            scalar.set_use_simd(false);
-            ASSERT_TRUE(simd.Build(fixed, scale * kDefaultEpsilonCoefficient));
-            ASSERT_TRUE(scalar.Build(fixed, scale * kDefaultEpsilonCoefficient));
-            vnl_matrix<double> g_simd(700, dim), g_scalar(700, dim);
-            const double e_simd = simd.CutoffGaussTransform(moving, scale, g_simd);
-            const double e_scalar = scalar.CutoffGaussTransform(moving, scale, g_scalar);
-            SCOPED_TRACE(::testing::Message() << "dim " << dim << " scale " << scale);
-            EXPECT_NEAR(e_simd, e_scalar, 1e-13 * e_scalar);
-            EXPECT_LT((g_simd - g_scalar).array_inf_norm(),
-                      1e-12 * g_scalar.array_inf_norm());
-        }
+  for (int dim : {2, 3}) {
+    const vnl_matrix<double> moving = MakeCloud(700, dim, 31u + dim);
+    const vnl_matrix<double> fixed = MakeCloud(900, dim, 37u + dim);
+    for (double scale : {0.01, 0.05, 0.2, 1.0}) {
+      HashGrid<double> simd, scalar;
+      scalar.set_use_simd(false);
+      ASSERT_TRUE(simd.Build(fixed, scale * kDefaultEpsilonCoefficient));
+      ASSERT_TRUE(scalar.Build(fixed, scale * kDefaultEpsilonCoefficient));
+      vnl_matrix<double> g_simd(700, dim), g_scalar(700, dim);
+      const double e_simd = simd.CutoffGaussTransform(moving, scale, g_simd);
+      const double e_scalar = scalar.CutoffGaussTransform(moving, scale, g_scalar);
+      SCOPED_TRACE(::testing::Message() << "dim " << dim << " scale " << scale);
+      EXPECT_NEAR(e_simd, e_scalar, 1e-13 * e_scalar);
+      EXPECT_LT((g_simd - g_scalar).array_inf_norm(), 1e-12 * g_scalar.array_inf_norm());
     }
+  }
 }
 
 // The single-precision kernel's exp, against std::exp at the same float x.
 TEST(GridKernel, FloatExpMatchesStdExp) {
 #if defined(GMMREG_HAVE_AVX2_KERNEL)
-    if (!HaveSimdGridKernels()) GTEST_SKIP() << "CPU lacks AVX2 or FMA";
-    double worst = 0;
-    for (int i = 0; i <= 200000; ++i) {
-        const float x = float(-20.0 * i / 200000.0);
-        worst = std::max(worst,
-                         std::fabs(ExpNonPositiveAvx2Float(x) / std::exp(double(x)) - 1));
-    }
-    EXPECT_LT(worst, 2e-7);
-    for (float x : {-87.0f, -100.0f, -1e4f, -1e30f}) {
-        const float e = ExpNonPositiveAvx2Float(x);
-        EXPECT_GE(e, 0.0f) << x;
-        EXPECT_LT(e, 2e-38f) << x;
-    }
+  if (!HaveSimdGridKernels()) GTEST_SKIP() << "CPU lacks AVX2 or FMA";
+  double worst = 0;
+  for (int i = 0; i <= 200000; ++i) {
+    const float x = float(-20.0 * i / 200000.0);
+    worst = std::max(worst, std::fabs(ExpNonPositiveAvx2Float(x) / std::exp(double(x)) - 1));
+  }
+  EXPECT_LT(worst, 2e-7);
+  for (float x : {-87.0f, -100.0f, -1e4f, -1e30f}) {
+    const float e = ExpNonPositiveAvx2Float(x);
+    EXPECT_GE(e, 0.0f) << x;
+    EXPECT_LT(e, 2e-38f) << x;
+  }
 #else
-    GTEST_SKIP() << "built without the AVX2 kernel";
+  GTEST_SKIP() << "built without the AVX2 kernel";
 #endif
 }
 
@@ -347,84 +339,83 @@ TEST(GridKernel, FloatExpMatchesStdExp) {
 // must differ from the double one, which shows the float kernel ran, and
 // must not depend on the thread count.
 TEST(GridKernel, SinglePrecisionMatchesDouble) {
-    if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
-    for (int dim : {2, 3}) {
-        for (double offset : {0.0, 1000.0}) {
-            vnl_matrix<double> moving = MakeCloud(700, dim, 41u + dim);
-            vnl_matrix<double> fixed = MakeCloud(900, dim, 43u + dim);
-            moving += offset;
-            fixed += offset;
-            for (double scale : {0.01, 0.05, 0.2, 1.0}) {
-                HashGrid<double> single, dbl;
-                single.set_single_precision(true);
-                ASSERT_TRUE(single.Build(fixed, scale * kDefaultEpsilonCoefficient));
-                ASSERT_TRUE(dbl.Build(fixed, scale * kDefaultEpsilonCoefficient));
-                vnl_matrix<double> g_single(700, dim), g_dbl(700, dim), g_one(700, dim);
-                const double e_single = single.CutoffGaussTransform(moving, scale, g_single);
-                const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g_dbl);
-                SCOPED_TRACE(::testing::Message() << "dim " << dim << " offset " << offset
-                             << " scale " << scale);
-                EXPECT_NEAR(e_single, e_dbl, 1e-6 * e_dbl);
-                EXPECT_LT((g_single - g_dbl).array_inf_norm(),
-                          1e-5 * g_dbl.array_inf_norm());
-                EXPECT_NE(e_single, e_dbl);
+  if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
+  for (int dim : {2, 3}) {
+    for (double offset : {0.0, 1000.0}) {
+      vnl_matrix<double> moving = MakeCloud(700, dim, 41u + dim);
+      vnl_matrix<double> fixed = MakeCloud(900, dim, 43u + dim);
+      moving += offset;
+      fixed += offset;
+      for (double scale : {0.01, 0.05, 0.2, 1.0}) {
+        HashGrid<double> single, dbl;
+        single.set_single_precision(true);
+        ASSERT_TRUE(single.Build(fixed, scale * kDefaultEpsilonCoefficient));
+        ASSERT_TRUE(dbl.Build(fixed, scale * kDefaultEpsilonCoefficient));
+        vnl_matrix<double> g_single(700, dim), g_dbl(700, dim), g_one(700, dim);
+        const double e_single = single.CutoffGaussTransform(moving, scale, g_single);
+        const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g_dbl);
+        SCOPED_TRACE(::testing::Message()
+                     << "dim " << dim << " offset " << offset << " scale " << scale);
+        EXPECT_NEAR(e_single, e_dbl, 1e-6 * e_dbl);
+        EXPECT_LT((g_single - g_dbl).array_inf_norm(), 1e-5 * g_dbl.array_inf_norm());
+        EXPECT_NE(e_single, e_dbl);
 #ifdef _OPENMP
-                const int saved = omp_get_max_threads();
-                omp_set_num_threads(1);
-                const double e_one = single.CutoffGaussTransform(moving, scale, g_one);
-                omp_set_num_threads(saved);
-                EXPECT_EQ(e_one, e_single);
-                EXPECT_EQ((g_one - g_single).absolute_value_max(), 0.0);
+        const int saved = omp_get_max_threads();
+        omp_set_num_threads(1);
+        const double e_one = single.CutoffGaussTransform(moving, scale, g_one);
+        omp_set_num_threads(saved);
+        EXPECT_EQ(e_one, e_single);
+        EXPECT_EQ((g_one - g_single).absolute_value_max(), 0.0);
 #endif
-            }
-        }
+      }
     }
+  }
 }
 
 // The flag takes effect at Build and survives it; off again, the grid gives
 // the double result exactly.
 TEST(GridKernel, SinglePrecisionTakesEffectAtBuild) {
-    if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
-    const vnl_matrix<double> moving = MakeCloud(300, 3, 51u);
-    const vnl_matrix<double> fixed = MakeCloud(300, 3, 53u);
-    const double scale = 0.2, cutoff = scale * kDefaultEpsilonCoefficient;
-    vnl_matrix<double> g(300, 3);
-    HashGrid<double> dbl;
-    ASSERT_TRUE(dbl.Build(fixed, cutoff));
-    const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g);
+  if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
+  const vnl_matrix<double> moving = MakeCloud(300, 3, 51u);
+  const vnl_matrix<double> fixed = MakeCloud(300, 3, 53u);
+  const double scale = 0.2, cutoff = scale * kDefaultEpsilonCoefficient;
+  vnl_matrix<double> g(300, 3);
+  HashGrid<double> dbl;
+  ASSERT_TRUE(dbl.Build(fixed, cutoff));
+  const double e_dbl = dbl.CutoffGaussTransform(moving, scale, g);
 
-    HashGrid<double> grid;
-    ASSERT_TRUE(grid.Build(fixed, cutoff));
-    grid.set_single_precision(true);  // not yet built with it
-    EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_dbl);
-    ASSERT_TRUE(grid.Build(fixed, cutoff));
-    const double e_single = grid.CutoffGaussTransform(moving, scale, g);
-    EXPECT_NE(e_single, e_dbl);
-    ASSERT_TRUE(grid.Build(fixed, cutoff));  // the flag survives Build
-    EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_single);
-    grid.set_single_precision(false);
-    ASSERT_TRUE(grid.Build(fixed, cutoff));
-    EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_dbl);
+  HashGrid<double> grid;
+  ASSERT_TRUE(grid.Build(fixed, cutoff));
+  grid.set_single_precision(true);  // not yet built with it
+  EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_dbl);
+  ASSERT_TRUE(grid.Build(fixed, cutoff));
+  const double e_single = grid.CutoffGaussTransform(moving, scale, g);
+  EXPECT_NE(e_single, e_dbl);
+  ASSERT_TRUE(grid.Build(fixed, cutoff));  // the flag survives Build
+  EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_single);
+  grid.set_single_precision(false);
+  ASSERT_TRUE(grid.Build(fixed, cutoff));
+  EXPECT_EQ(grid.CutoffGaussTransform(moving, scale, g), e_dbl);
 }
 
 // GaussTerms passes the flag to both of its grids.
 TEST(GaussTerms, SinglePrecisionMatchesKdTree) {
-    if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
-    const vnl_matrix<double> moving = MakeCloud(400, 3, 61u);
-    const vnl_matrix<double> scene = MakeCloud(300, 3, 63u);
-    NanoflannTree<double> scene_tree(scene);
-    scene_tree.tree.buildIndex();
-    GaussTerms<double> terms(0.0), dbl_terms(0.0);
-    terms.set_single_precision(true);
-    const double scale = 0.4;
-    vnl_matrix<double> g_self(400, 3), g_cross(400, 3), k(400, 3);
-    double self = 0, cross = 0, dbl_self = 0, dbl_cross = 0;
-    terms.Compute(moving, scene_tree, scale, &self, g_self, &cross, g_cross);
-    dbl_terms.Compute(moving, scene_tree, scale, &dbl_self, g_self, &dbl_cross, g_cross);
-    EXPECT_NEAR(self, KdCost(moving, moving, scale, k), 1e-6 * self);
-    EXPECT_NEAR(cross, KdCost(moving, scene, scale, k), 1e-6 * cross);
-    EXPECT_NE(self, dbl_self);
-    EXPECT_NE(cross, dbl_cross);
+  if (!HaveSimdGridKernels()) GTEST_SKIP() << "no AVX2 kernel here";
+  const vnl_matrix<double> moving = MakeCloud(400, 3, 61u);
+  const vnl_matrix<double> scene = MakeCloud(300, 3, 63u);
+  NanoflannTree<double> scene_tree(scene);
+  scene_tree.tree.buildIndex();
+  GaussTerms<double> terms(0.0), dbl_terms(0.0);
+  terms.set_single_precision(true);
+  const double scale = 0.4;
+  vnl_matrix<double> g_self(400, 3), g_cross(400, 3), k(400, 3);
+  double self = 0, cross = 0, dbl_self = 0, dbl_cross = 0;
+  terms.Compute(moving, scene_tree, scale, &self, g_self, &cross, g_cross);
+  dbl_terms.Compute(moving, scene_tree, scale, &dbl_self, g_self, &dbl_cross, g_cross);
+  EXPECT_NEAR(self, KdCost(moving, moving, scale, k), 1e-6 * self);
+  EXPECT_NEAR(cross, KdCost(moving, scene, scale, k), 1e-6 * cross);
+  EXPECT_NE(self, dbl_self);
+  EXPECT_NE(cross, dbl_cross);
 }
 
 }  // namespace

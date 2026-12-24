@@ -5,12 +5,12 @@
 #include <utility>
 #include <vector>
 
-#include "gmmreg/registration_base.h"
 #include "gmmreg/grbf_cost_function.h"
+#include "gmmreg/registration_base.h"
 
 namespace gmmreg {
 
-class GrbfRegistration: public RegistrationBase {
+class GrbfRegistration : public RegistrationBase {
  public:
   // Set initial GRBF params directly (no file needed).
   // grbf: n x d matrix of zero-displacement weights.
@@ -22,8 +22,7 @@ class GrbfRegistration: public RegistrationBase {
 
  protected:
   // `func` is the cost function (L2 or KC) this registration minimizes.
-  explicit GrbfRegistration(std::unique_ptr<GrbfCostFunction> func)
-      : func_(std::move(func)) {
+  explicit GrbfRegistration(std::unique_ptr<GrbfCostFunction> func) : func_(std::move(func)) {
     section_ = "GMMREG_OPT";
   }
 
@@ -51,20 +50,18 @@ class GrbfRegistration: public RegistrationBase {
   void PerformTransform(const vnl_vector<double>&) override;
   double BendingEnergy() override;
   void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
-      vnl_matrix<double>& grad_all) override;
+                       vnl_matrix<double>& grad_all) override;
   void PrepareOwnOptions(const std::string& config_file) override;
 };
 
-class GrbfL2Registration: public GrbfRegistration {
+class GrbfL2Registration : public GrbfRegistration {
  public:
-  GrbfL2Registration()
-      : GrbfRegistration(std::make_unique<GrbfL2CostFunction>()) {}
+  GrbfL2Registration() : GrbfRegistration(std::make_unique<GrbfL2CostFunction>()) {}
 };
 
-class GrbfKcRegistration: public GrbfRegistration {
+class GrbfKcRegistration : public GrbfRegistration {
  public:
-  GrbfKcRegistration()
-      : GrbfRegistration(std::make_unique<GrbfKcCostFunction>()) {}
+  GrbfKcRegistration() : GrbfRegistration(std::make_unique<GrbfKcCostFunction>()) {}
 };
 
 }  // namespace gmmreg

@@ -1,22 +1,23 @@
+#include "gmmreg/rigid_registration.h"
+
+#include <gtest/gtest.h>
+#include <vnl/vnl_matrix.h>
+
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
 
-#include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
-
 #include "gmmreg/gmmreg_api.h"
-#include "gmmreg/rigid_registration.h"
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/json_utils.h"
 
 // ── Registration constants (easy to adjust) ───────────────────────────────────
 
-constexpr int    kNormalize    = 1;
-constexpr double kSigma        = 1.0;
-constexpr int    kMaxFuncEvals = 100;
+constexpr int kNormalize = 1;
+constexpr double kSigma = 1.0;
+constexpr int kMaxFuncEvals = 100;
 constexpr double kRmseThreshold = 0.5;  // original-coordinate units
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -27,8 +28,7 @@ constexpr double kPi = 3.14159265358979323846;
 
 // Apply 2D rigid: out[i] = pts[i] * R.T + [tx, ty].
 // Matches RigidRegistration::PerformTransform with params=[tx, ty, theta].
-void ApplyRigidTransform(const vnl_matrix<double>& pts,
-                         double tx, double ty, double theta,
+void ApplyRigidTransform(const vnl_matrix<double>& pts, double tx, double ty, double theta,
                          vnl_matrix<double>* out) {
   double c = std::cos(theta), s = std::sin(theta);
   int m = pts.rows();
@@ -40,8 +40,7 @@ void ApplyRigidTransform(const vnl_matrix<double>& pts,
 }
 
 // Per-point RMSE between a flat row-major matrix and a vnl_matrix reference.
-double ComputeRMSE(const std::vector<double>& flat,
-                   const vnl_matrix<double>& ref) {
+double ComputeRMSE(const std::vector<double>& flat, const vnl_matrix<double>& ref) {
   int m = ref.rows(), d = ref.cols();
   double sum = 0.0;
   for (int i = 0; i < m; ++i)
@@ -70,17 +69,16 @@ struct RigidParams {
   const char* name;
 };
 
-class RigidRegistrationTest
-    : public ::testing::TestWithParam<RigidParams> {
+class RigidRegistrationTest : public ::testing::TestWithParam<RigidParams> {
  protected:
   void SetUp() override {
     const RigidParams& p = GetParam();
-    prefix_       = std::string("rigid_") + p.name;
-    model_file_      = prefix_ + "_model.txt";
-    config_file_     = prefix_ + ".ini";
-    transformed_file_= prefix_ + "_transformed.txt";
-    output_file_     = prefix_ + "_output.json";
-    final_file_      = prefix_ + "_final.txt";
+    prefix_ = std::string("rigid_") + p.name;
+    model_file_ = prefix_ + "_model.txt";
+    config_file_ = prefix_ + ".ini";
+    transformed_file_ = prefix_ + "_transformed.txt";
+    output_file_ = prefix_ + "_output.json";
+    final_file_ = prefix_ + "_final.txt";
 
     ASSERT_GT(gmmreg::LoadMatrixFromTxt("cmu_road_data.txt", scene_), 0)
         << "cmu_road_data.txt not found in working directory";
@@ -104,9 +102,9 @@ class RigidRegistrationTest
       << "output_json = ./" << output_file_ << "\n"
       << "final_rigid = ./" << final_file_ << "\n"
       << "\n[GMMREG_OPT]\n"
-      << "normalize = "          << kNormalize    << "\n"
+      << "normalize = " << kNormalize << "\n"
       << "level = 1\n"
-      << "sigma = "              << kSigma        << "\n"
+      << "sigma = " << kSigma << "\n"
       << "max_function_evals = " << kMaxFuncEvals << "\n";
   }
 
@@ -130,34 +128,27 @@ TEST_P(RigidRegistrationTest, RecoverRigidTransform) {
       << "transformed_model element count mismatch";
 
   double rmse = ComputeRMSE(flat, scene_);
-  EXPECT_LT(rmse, kRmseThreshold)
-      << "RMSE = " << rmse << " for transform '" << GetParam().name << "'";
+  EXPECT_LT(rmse, kRmseThreshold) << "RMSE = " << rmse << " for transform '" << GetParam().name
+                                  << "'";
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    CleanData2D,
-    RigidRegistrationTest,
-    ::testing::Values(
-        RigidParams{ 0.5,  0.0,         0.0,       "translation_x"  },
-        RigidParams{ 0.0,  0.5,         0.0,       "translation_y"  },
-        RigidParams{ 0.0,  0.0,  kPi / 12.0,       "rotation_15deg" },
-        RigidParams{ 0.3,  0.2,  kPi / 12.0,       "combined_small" }
-    ),
-    [](const ::testing::TestParamInfo<RigidParams>& info) {
-      return std::string(info.param.name);
-    }
-);
+INSTANTIATE_TEST_SUITE_P(CleanData2D, RigidRegistrationTest,
+                         ::testing::Values(RigidParams{0.5, 0.0, 0.0, "translation_x"},
+                                           RigidParams{0.0, 0.5, 0.0, "translation_y"},
+                                           RigidParams{0.0, 0.0, kPi / 12.0, "rotation_15deg"},
+                                           RigidParams{0.3, 0.2, kPi / 12.0, "combined_small"}),
+                         [](const ::testing::TestParamInfo<RigidParams>& info) {
+                           return std::string(info.param.name);
+                         });
 
 // ── No-config tests: use RunWithData directly ─────────────────────────────────
 
-class RigidRegistrationNoConfigTest
-    : public ::testing::TestWithParam<RigidParams> {
+class RigidRegistrationNoConfigTest : public ::testing::TestWithParam<RigidParams> {
  protected:
   void SetUp() override {
     ASSERT_GT(gmmreg::LoadMatrixFromTxt("cmu_road_data.txt", scene_), 0)
         << "cmu_road_data.txt not found in working directory";
-    ApplyRigidTransform(scene_, GetParam().tx, GetParam().ty,
-                        GetParam().theta, &model_);
+    ApplyRigidTransform(scene_, GetParam().tx, GetParam().ty, GetParam().theta, &model_);
   }
   vnl_matrix<double> scene_, model_;
 };
@@ -166,19 +157,18 @@ TEST_P(RigidRegistrationNoConfigTest, RecoverRigidTransform) {
   gmmreg::RigidRegistration reg;
 
   gmmreg::RegistrationInput input;
-  input.model          = model_;
-  input.scene          = scene_;
-  input.normalize      = (kNormalize != 0);
-  input.scales         = {kSigma};
+  input.model = model_;
+  input.scene = scene_;
+  input.normalize = (kNormalize != 0);
+  input.scales = {kSigma};
   input.max_func_evals = {kMaxFuncEvals};
   // init_rigid left empty → identity start
 
-  ASSERT_EQ(reg.RunWithData(input), 0)
-      << "RunWithData failed for " << GetParam().name;
+  ASSERT_EQ(reg.RunWithData(input), 0) << "RunWithData failed for " << GetParam().name;
 
   double rmse = ComputeRMSE(reg.GetTransformedModel(), scene_);
-  EXPECT_LT(rmse, kRmseThreshold)
-      << "RMSE = " << rmse << " for transform '" << GetParam().name << "'";
+  EXPECT_LT(rmse, kRmseThreshold) << "RMSE = " << rmse << " for transform '" << GetParam().name
+                                  << "'";
 }
 
 // Verify the Prepare + SetInitParams + RunRegistration split:
@@ -188,10 +178,10 @@ TEST_P(RigidRegistrationNoConfigTest, RecoverWithExplicitInitParams) {
   gmmreg::RigidRegistration reg;
 
   gmmreg::RegistrationInput input;
-  input.model          = model_;
-  input.scene          = scene_;
-  input.normalize      = (kNormalize != 0);
-  input.scales         = {kSigma};
+  input.model = model_;
+  input.scene = scene_;
+  input.normalize = (kNormalize != 0);
+  input.scales = {kSigma};
   input.max_func_evals = {kMaxFuncEvals};
   ASSERT_EQ(reg.Prepare(input), 0);
 
@@ -205,23 +195,17 @@ TEST_P(RigidRegistrationNoConfigTest, RecoverWithExplicitInitParams) {
   ASSERT_EQ(reg.RunRegistration(), 0);
 
   double rmse = ComputeRMSE(reg.GetTransformedModel(), scene_);
-  EXPECT_LT(rmse, kRmseThreshold)
-      << "RMSE = " << rmse << " for transform '" << p.name << "'";
+  EXPECT_LT(rmse, kRmseThreshold) << "RMSE = " << rmse << " for transform '" << p.name << "'";
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    CleanData2D,
-    RigidRegistrationNoConfigTest,
-    ::testing::Values(
-        RigidParams{ 0.5,  0.0,         0.0,       "translation_x"  },
-        RigidParams{ 0.0,  0.5,         0.0,       "translation_y"  },
-        RigidParams{ 0.0,  0.0,  kPi / 12.0,       "rotation_15deg" },
-        RigidParams{ 0.3,  0.2,  kPi / 12.0,       "combined_small" }
-    ),
-    [](const ::testing::TestParamInfo<RigidParams>& info) {
-      return std::string(info.param.name);
-    }
-);
+INSTANTIATE_TEST_SUITE_P(CleanData2D, RigidRegistrationNoConfigTest,
+                         ::testing::Values(RigidParams{0.5, 0.0, 0.0, "translation_x"},
+                                           RigidParams{0.0, 0.5, 0.0, "translation_y"},
+                                           RigidParams{0.0, 0.0, kPi / 12.0, "rotation_15deg"},
+                                           RigidParams{0.3, 0.2, kPi / 12.0, "combined_small"}),
+                         [](const ::testing::TestParamInfo<RigidParams>& info) {
+                           return std::string(info.param.name);
+                         });
 
 // ── Transform matrix in original coordinates ──────────────────────────────────
 
@@ -241,10 +225,10 @@ TEST(RigidRegistrationMatrix, DenormalizedMatrixForPartialOffsetModel) {
 
   gmmreg::RigidRegistration reg;
   gmmreg::RegistrationInput input;
-  input.model          = model;
-  input.scene          = scene;
-  input.normalize      = true;
-  input.scales         = {0.5, 0.1};
+  input.model = model;
+  input.scene = scene;
+  input.normalize = true;
+  input.scales = {0.5, 0.1};
   input.max_func_evals = {100, 100};
   ASSERT_EQ(reg.RunWithData(input), 0);
 

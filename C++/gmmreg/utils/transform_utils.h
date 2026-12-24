@@ -14,8 +14,7 @@ vnl_matrix<double> RelativeTransform(const vnl_matrix<double>& T_src,
 
 // Geodesic rotation error in degrees between two 4×4 rigid transforms.
 // Returns arccos((trace(R_ref^T * R_est) - 1) / 2) in degrees.
-double RotationErrorDeg(const vnl_matrix<double>& T_est,
-                        const vnl_matrix<double>& T_ref);
+double RotationErrorDeg(const vnl_matrix<double>& T_est, const vnl_matrix<double>& T_ref);
 
 // Rotation magnitude (geodesic distance from identity) of a 4×4 rigid
 // transform in degrees.

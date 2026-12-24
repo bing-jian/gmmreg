@@ -22,7 +22,7 @@ typedef std::chrono::high_resolution_clock::time_point TimeVar;
 #define time_now() std::chrono::high_resolution_clock::now()
 
 
-int Base::Run(const char* f_config) {
+int RegistrationBase::Run(const char* f_config) {
   if (Initialize(f_config) < 0) {
     std::cerr << "Error: cannot read the inputs named in " << f_config << std::endl;
     return -1;
@@ -38,7 +38,7 @@ int Base::Run(const char* f_config) {
   return 0;
 }
 
-int Base::Initialize(const char* f_config) {
+int RegistrationBase::Initialize(const char* f_config) {
   if (PrepareInput(f_config) < 0) {
     return -1;
   }
@@ -53,7 +53,7 @@ int Base::Initialize(const char* f_config) {
   return 0;
 }
 
-int Base::SetModelAndScene(const vnl_matrix<double>& model,
+int RegistrationBase::SetModelAndScene(const vnl_matrix<double>& model,
                            const vnl_matrix<double>& scene) {
   if (model.cols() != scene.cols()) return -1;
   model_ = model;
@@ -65,14 +65,14 @@ int Base::SetModelAndScene(const vnl_matrix<double>& model,
   return 0;
 }
 
-void Base::BuildTrees() {
+void RegistrationBase::BuildTrees() {
 #ifdef USE_KDTREE
   scene_tree_.reset(new NanoflannTree<double>(scene_));
   scene_tree_->tree.buildIndex();
 #endif
 }
 
-int Base::Prepare(const RegistrationInput& input) {
+int RegistrationBase::Prepare(const RegistrationInput& input) {
   if (input.scales.empty() ||
       input.scales.size() != input.max_func_evals.size()) return -1;
   if (SetModelAndScene(input.model, input.scene) < 0) return -1;
@@ -102,7 +102,7 @@ int Base::Prepare(const RegistrationInput& input) {
   return 0;
 }
 
-int Base::RunRegistration() {
+int RegistrationBase::RunRegistration() {
   vnl_vector<double> params;
   StartRegistration(params);
   if (b_normalize_) {
@@ -111,17 +111,17 @@ int Base::RunRegistration() {
   return 0;
 }
 
-void Base::ApplyInitParams(const RegistrationInput& /*input*/) {
+void RegistrationBase::ApplyInitParams(const RegistrationInput& /*input*/) {
   SetInitParams("");  // identity / zero default
 }
 
-int Base::RunWithData(const RegistrationInput& input) {
+int RegistrationBase::RunWithData(const RegistrationInput& input) {
   if (Prepare(input) < 0) return -1;
   ApplyInitParams(input);
   return RunRegistration();
 }
 
-int Base::PrepareInput(const char* f_config) {
+int RegistrationBase::PrepareInput(const char* f_config) {
   const std::string f_model =
       gmmreg::GetConfigString(common_section_, "model", nullptr, f_config);
   vnl_matrix<double> model;
@@ -139,7 +139,7 @@ int Base::PrepareInput(const char* f_config) {
   return SetModelAndScene(model, scene);
 }
 
-int Base::SetCtrlPts(const char* filename) {
+int RegistrationBase::SetCtrlPts(const char* filename) {
   if (strlen(filename) == 0) {
     std::cout << "The control point set is not specified, "
                  "the model points are used as control points." << std::endl;
@@ -156,7 +156,7 @@ int Base::SetCtrlPts(const char* filename) {
   }
 }
 
-void Base::DenormalizeAll() {
+void RegistrationBase::DenormalizeAll() {
   if (b_normalize_) {
     Denormalize(transformed_model_, scene_centroid_, scene_scale_);
     Denormalize(model_, scene_centroid_, scene_scale_);
@@ -164,7 +164,7 @@ void Base::DenormalizeAll() {
   }
 }
 
-void Base::SaveElapsedTime(const char* f_config) {
+void RegistrationBase::SaveElapsedTime(const char* f_config) {
   vnl_vector<double> elapsed_time;
   elapsed_time.set_size(1);
   elapsed_time[0] = elapsed_time_in_ms_;
@@ -174,7 +174,7 @@ void Base::SaveElapsedTime(const char* f_config) {
   SaveVectorToAsciiFile(f_elapsed_time.c_str(), elapsed_time);
 }
 
-void Base::SaveTransformed(const char* filename,
+void RegistrationBase::SaveTransformed(const char* filename,
     const vnl_vector<double>& params, const char* f_config) {
   std::ofstream outfile(filename, std::ios_base::out);
   PerformTransform(params);
@@ -230,7 +230,7 @@ void Base::SaveTransformed(const char* filename,
             << filename << std::endl;
 }
 
-void Base::PrepareCommonOptions(const char* f_config) {
+void RegistrationBase::PrepareCommonOptions(const char* f_config) {
   b_normalize_ = gmmreg::GetConfigInt(section_, "normalize", 1, f_config);
   if (b_normalize_) {
     NormalizeModelAndScene();
@@ -239,7 +239,7 @@ void Base::PrepareCommonOptions(const char* f_config) {
   BuildTrees();
 }
 
-void Base::NormalizeModelAndScene() {
+void RegistrationBase::NormalizeModelAndScene() {
   Normalize(model_, model_centroid_, model_scale_);
   Normalize(scene_, scene_centroid_, scene_scale_);
   if (SharedScaleNormalization()) {
@@ -249,7 +249,7 @@ void Base::NormalizeModelAndScene() {
   }
 }
 
-void Base::SaveJsonOutput(const char* f_config,
+void RegistrationBase::SaveJsonOutput(const char* f_config,
                           const vnl_vector<double>& params) {
   const std::string f_json =
       gmmreg::GetConfigString(common_section_, "output_json", nullptr, f_config);
@@ -257,7 +257,7 @@ void Base::SaveJsonOutput(const char* f_config,
                    elapsed_time_in_ms_, initialization_time_in_ms_);
 }
 
-void Base::MultiScaleOptions(const char* f_config) {
+void RegistrationBase::MultiScaleOptions(const char* f_config) {
   level_ = gmmreg::GetConfigInt(section_, "level", 1, f_config);
   single_precision_ =
       gmmreg::GetConfigInt(section_, "single_precision", 0, f_config);

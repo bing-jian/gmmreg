@@ -8,9 +8,9 @@
 
 namespace gmmreg {
 
-class GmmregFactory {
+class RegistrationFactory {
  public:
-    static std::unique_ptr<Base> CreateInstance(const std::string& name);
+    static std::unique_ptr<RegistrationBase> CreateInstance(const std::string& name);
 };
 
 }  // namespace gmmreg

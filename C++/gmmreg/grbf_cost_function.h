@@ -7,17 +7,17 @@
 
 namespace gmmreg {
 
-class GaussianRadialBasisFunc : public vnl_cost_function {
+class GrbfCostFunction : public vnl_cost_function {
  public:
-  GaussianRadialBasisFunc(): vnl_cost_function(), m_(0), n_(0), d_(0) {}
-  virtual ~GaussianRadialBasisFunc() {}
+  GrbfCostFunction(): vnl_cost_function(), m_(0), n_(0), d_(0) {}
+  virtual ~GrbfCostFunction() {}
 
   virtual double Eval(const double f1, const double f2,
       vnl_matrix<double>& g1, vnl_matrix<double>& g2) = 0;
   double f(const vnl_vector<double>& x);
   void gradf(const vnl_vector<double>& x, vnl_vector<double>& g);
 
-  inline void SetBase(Base* base) {
+  inline void SetBase(RegistrationBase* base) {
     this->base_ = base;
     this->m_ = base->m_;
     this->n_ = base->n_;
@@ -56,7 +56,7 @@ class GaussianRadialBasisFunc : public vnl_cost_function {
   void PrepareParamGradient();
 
  protected:
-  Base* base_;
+  RegistrationBase* base_;
   vnl_matrix<double> gradient_;
 
  private:
@@ -66,12 +66,12 @@ class GaussianRadialBasisFunc : public vnl_cost_function {
   vnl_matrix<double> gradient1_, gradient2_, grad_all_;
 };
 
-class GaussianRadialBasisFunc_L2 : public GaussianRadialBasisFunc {
+class GrbfL2CostFunction : public GrbfCostFunction {
   double Eval(const double f1, const double f2,
       vnl_matrix<double>& g1, vnl_matrix<double>& g2);
 };
 
-class GaussianRadialBasisFunc_KC : public GaussianRadialBasisFunc {
+class GrbfKcCostFunction : public GrbfCostFunction {
   double Eval(const double f1, const double f2,
       vnl_matrix<double>& g1, vnl_matrix<double>& g2);
 };

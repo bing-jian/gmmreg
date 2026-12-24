@@ -43,12 +43,12 @@ struct RegistrationInput {
   vnl_matrix<double> init_affine;  // TpsRegistration: (d+1) x d
   vnl_matrix<double> init_tps;     // TpsRegistration: (n-d-1) x d
   vnl_matrix<double> init_grbf;    // GrbfRegistration: n x d
-  vnl_matrix<double> init_params;  // CoherentPointDrift: n x d
+  vnl_matrix<double> init_params;  // EmRegistration: n x d
 };
 
-class Base {
+class RegistrationBase {
  public:
-  Base() {
+  RegistrationBase() {
     strcpy(common_section_, "FILES");
   }
 
@@ -88,7 +88,7 @@ class Base {
   virtual void ComputeGradient(const double lambda,
       const vnl_matrix<double>& gradient, vnl_matrix<double>& grad_all) = 0;
 
-  virtual ~Base() {}
+  virtual ~RegistrationBase() {}
 
  protected:
   /* m: # of points in model */
@@ -144,9 +144,9 @@ class Base {
 
   void SaveElapsedTime(const char* f_config);
 
-  friend class RigidFunc;
-  friend class ThinPlateSplineFunc;
-  friend class GaussianRadialBasisFunc;
+  friend class RigidCostFunction;
+  friend class TpsCostFunction;
+  friend class GrbfCostFunction;
 
  private:
   double model_scale_, scene_scale_;

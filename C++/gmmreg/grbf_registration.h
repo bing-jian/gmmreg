@@ -8,7 +8,7 @@
 
 namespace gmmreg {
 
-class GrbfRegistration: public Base {
+class GrbfRegistration: public RegistrationBase {
  public:
   GrbfRegistration() {
     strcpy(section_, "GMMREG_OPT");
@@ -26,7 +26,7 @@ class GrbfRegistration: public Base {
   }
 
  protected:
-  GaussianRadialBasisFunc *func_;
+  GrbfCostFunction *func_;
 
  private:
   vnl_matrix<double> param_grbf_;
@@ -54,17 +54,17 @@ class GrbfRegistration: public Base {
   void PrepareOwnOptions(const char* f_config) override;
 };
 
-class GrbfRegistration_L2: public GrbfRegistration {
+class GrbfL2Registration: public GrbfRegistration {
  public:
-  GrbfRegistration_L2(): GrbfRegistration() {
-    func_ = new GaussianRadialBasisFunc_L2;
+  GrbfL2Registration(): GrbfRegistration() {
+    func_ = new GrbfL2CostFunction;
   }
 };
 
-class GrbfRegistration_KC: public GrbfRegistration {
+class GrbfKcRegistration: public GrbfRegistration {
  public:
-  GrbfRegistration_KC(): GrbfRegistration() {
-    func_ = new GaussianRadialBasisFunc_KC;
+  GrbfKcRegistration(): GrbfRegistration() {
+    func_ = new GrbfKcCostFunction;
   }
 };
 

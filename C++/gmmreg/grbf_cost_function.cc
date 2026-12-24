@@ -8,7 +8,7 @@
 
 namespace gmmreg {
 
-double GaussianRadialBasisFunc_L2::Eval(const double f1, const double f2,
+double GrbfL2CostFunction::Eval(const double f1, const double f2,
     vnl_matrix<double>& g1, vnl_matrix<double>& g2) {
   /* L2 version */
   double f = f1 - 2*f2;
@@ -16,7 +16,7 @@ double GaussianRadialBasisFunc_L2::Eval(const double f1, const double f2,
   return f;
 }
 
-double GaussianRadialBasisFunc_KC::Eval(const double f1, const double f2,
+double GrbfKcCostFunction::Eval(const double f1, const double f2,
     vnl_matrix<double>& g1, vnl_matrix<double>& g2) {
   /* -KC^2 version */
   double f21 = f2/f1;
@@ -25,7 +25,7 @@ double GaussianRadialBasisFunc_KC::Eval(const double f1, const double f2,
   return f;
 }
 
-double GaussianRadialBasisFunc::f(const vnl_vector<double>& x) {
+double GrbfCostFunction::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
 #ifdef USE_KDTREE
   double energy1, energy2;
@@ -43,7 +43,7 @@ double GaussianRadialBasisFunc::f(const vnl_vector<double>& x) {
   return energy;
 }
 
-void GaussianRadialBasisFunc::gradf(const vnl_vector<double>& x,
+void GrbfCostFunction::gradf(const vnl_vector<double>& x,
     vnl_vector<double>& g) {
   base_->ComputeGradient(lambda_, gradient_, grad_all_);
   int rows_x = grad_all_.rows();
@@ -55,7 +55,7 @@ void GaussianRadialBasisFunc::gradf(const vnl_vector<double>& x,
   }
 }
 
-void GaussianRadialBasisFunc::PrepareParamGradient() {
+void GrbfCostFunction::PrepareParamGradient() {
   gradient_.set_size(m_, d_);
   grad_all_.set_size(n_, d_);
 }

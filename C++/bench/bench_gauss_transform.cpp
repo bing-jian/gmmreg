@@ -129,7 +129,7 @@ T FusedKdGaussTransform(const NanoflannTree<T>& tree, const vnl_matrix<T>& movin
   long pairs = 0;
 #pragma omp parallel for reduction(+ : pairs)
   for (int j = 0; j < m; ++j) {
-    GaussAccumulator<T, typename MyKdTree<T>::IndexType> acc{
+    GaussAccumulator<T, typename KdTree<T>::IndexType> acc{
         cutoff * cutoff, T(1) / (scale * scale), &A[j * 3], B};
     pairs += tree.tree.radiusSearchCustomCallback(&A[j * 3], acc, params);
     for (int d = 0; d < 3; ++d) grad[j * 3 + d] = acc.g[d];

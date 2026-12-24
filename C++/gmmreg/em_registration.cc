@@ -10,8 +10,8 @@
 
 namespace gmmreg {
 
-int CoherentPointDrift::PrepareInput(const char* f_config) {
-  if (Base::PrepareInput(f_config) < 0) return -1;
+int EmRegistration::PrepareInput(const char* f_config) {
+  if (RegistrationBase::PrepareInput(f_config) < 0) return -1;
   const std::string f_ctrl_pts =
       gmmreg::GetConfigString(common_section_, "ctrl_pts", nullptr, f_config);
   if (SetCtrlPts(f_ctrl_pts.c_str()) < 0) {
@@ -21,7 +21,7 @@ int CoherentPointDrift::PrepareInput(const char* f_config) {
   return 0;
 }
 
-void CoherentPointDriftGrbf::PrepareBasisKernel() {
+void EmGrbfRegistration::PrepareBasisKernel() {
   ComputeGaussianKernel(model_, ctrl_pts_, basis_, kernel_, beta_);
   Gtranspose = basis_.transpose();
   dPG.set_size(m_, n_);
@@ -30,7 +30,7 @@ void CoherentPointDriftGrbf::PrepareBasisKernel() {
   //invG = qr.inverse()*Gtranspose;
 }
 
-double CoherentPointDriftGrbf::UpdateParam() {
+double EmGrbfRegistration::UpdateParam() {
   double bending = vnl_trace(param_all_.transpose() * kernel_ * param_all_);
   for (int i = 0; i < m_; ++i) {
     dPG.set_row(i, p1_[i] * basis_.get_row(i));
@@ -42,7 +42,7 @@ double CoherentPointDriftGrbf::UpdateParam() {
   return bending;
 }
 
-void CoherentPointDriftTps::PrepareBasisKernel() {
+void EmTpsRegistration::PrepareBasisKernel() {
   vnl_matrix<double> K, U;
   ComputeTPSKernel(model_, ctrl_pts_, U, K);
 
@@ -87,7 +87,7 @@ void CoherentPointDriftTps::PrepareBasisKernel() {
   invG = qr2.inverse() * GtQ2Q2t;
 }
 
-double CoherentPointDriftTps::UpdateParam() {
+double EmTpsRegistration::UpdateParam() {
   tps_ = param_all_.extract(n_ - d_ -1, d_, d_ + 1,0);
   //std::cout << "before: tps " << tps.array_two_norm() << std::endl;
   double bending = vnl_trace(tps_.transpose() * kernel_ * tps_);
@@ -105,7 +105,7 @@ double CoherentPointDriftTps::UpdateParam() {
   return bending;
 }
 
-void CoherentPointDrift::StartRegistration(vnl_vector<double>& params) {
+void EmRegistration::StartRegistration(vnl_vector<double>& params) {
   int EMiter, iter = 0;
   double Eu, E_old;
   double E = 1;
@@ -141,7 +141,7 @@ void CoherentPointDrift::StartRegistration(vnl_vector<double>& params) {
   }
 }
 
-void CoherentPointDrift::ApplyInitParams(const RegistrationInput& input) {
+void EmRegistration::ApplyInitParams(const RegistrationInput& input) {
   if (input.init_params.rows() > 0) {
     SetInitParams(input.init_params);  // public matrix overload
   } else {
@@ -149,7 +149,7 @@ void CoherentPointDrift::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int CoherentPointDrift::SetInitParams(const char* f_config) {
+int EmRegistration::SetInitParams(const char* f_config) {
   const std::string f_init_params =
       gmmreg::GetConfigString(common_section_, "init_params", nullptr, f_config);
   if (f_init_params.empty()) {
@@ -167,16 +167,16 @@ int CoherentPointDrift::SetInitParams(const char* f_config) {
   }
 }
 
-void CoherentPointDrift::PerformTransform(const vnl_vector<double> &x) {
+void EmRegistration::PerformTransform(const vnl_vector<double> &x) {
   transformed_model_ = model_ + basis_ * param_all_;
   //transformed_model = basis*param_all;
 }
 
-double CoherentPointDrift::BendingEnergy() {
+double EmRegistration::BendingEnergy() {
   return vnl_trace(param_all_.transpose() * kernel_ * param_all_);
 }
 
-void CoherentPointDrift::SaveResults(const char* f_config,
+void EmRegistration::SaveResults(const char* f_config,
     const vnl_vector<double>& params) {
   const std::string f_transformed =
       gmmreg::GetConfigString(common_section_, "transformed_model", nullptr, f_config);
@@ -187,7 +187,7 @@ void CoherentPointDrift::SaveResults(const char* f_config,
   SaveMatrixToAsciiFile(f_final_params.c_str(), param_all_);
 }
 
-void CoherentPointDrift::PrepareOwnOptions(const char* f_config) {
+void EmRegistration::PrepareOwnOptions(const char* f_config) {
   char s_EMtol[60] = {0}, s_anneal[60] = {0}, s_beta[60] = {0};
   char s_lambda[60] = {0}, s_outliers[60] = {0}, s_sigma[60] = {0};
   char s_tol[60] = {0}, s_viz[60] = {0};

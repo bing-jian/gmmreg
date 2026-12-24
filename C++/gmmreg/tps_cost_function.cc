@@ -8,7 +8,7 @@
 
 namespace gmmreg {
 
-double ThinPlateSplineFunc_L2::Eval(const double f1, const double f2,
+double TpsL2CostFunction::Eval(const double f1, const double f2,
     const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) {
   /* L2 version */
   double f = f1 - 2*f2;
@@ -16,7 +16,7 @@ double ThinPlateSplineFunc_L2::Eval(const double f1, const double f2,
   return f;
 }
 
-double ThinPlateSplineFunc_KC::Eval(const double f1, const double f2,
+double TpsKcCostFunction::Eval(const double f1, const double f2,
     const vnl_matrix<double>& g1, const vnl_matrix<double>& g2) {
   /* -KC^2 version */
   double f21 = f2/f1;
@@ -25,7 +25,7 @@ double ThinPlateSplineFunc_KC::Eval(const double f1, const double f2,
   return f;
 }
 
-double ThinPlateSplineFunc::f(const vnl_vector<double>& x) {
+double TpsCostFunction::f(const vnl_vector<double>& x) {
   base_->PerformTransform(x);
 
 #ifdef USE_KDTREE
@@ -45,7 +45,7 @@ double ThinPlateSplineFunc::f(const vnl_vector<double>& x) {
   return energy;
 }
 
-void ThinPlateSplineFunc::gradf(const vnl_vector<double>& x,
+void TpsCostFunction::gradf(const vnl_vector<double>& x,
     vnl_vector<double>& g) {
   base_->ComputeGradient(lambda_, gradient_, grad_all_);
   int rows_x = grad_all_.rows();
@@ -61,7 +61,7 @@ void ThinPlateSplineFunc::gradf(const vnl_vector<double>& x,
   }
 }
 
-void ThinPlateSplineFunc::PrepareParamGradient() {
+void TpsCostFunction::PrepareParamGradient() {
   gradient_.set_size(m_, d_);
   grad_all_.set_size(n_, d_);
 }

@@ -67,8 +67,10 @@ TEST_P(DragonRigidTest, RecoversTurntableRotation) {
 //   24 deg: 15/15 succeed, all within 1.1 deg (mean 0.37);
 //   48 deg: 10/15, successes within 1.4 deg (mean 0.45);
 //   72 deg: 7/15, successes within 1 deg except one at 11.3 (mean 2.08).
+// With the quaternion gradient fixed (2026-12-24), 336 -> 48 also succeeds
+// (179.1 -> 0.2 deg), so 72 deg is 8/15 (mean 1.85); the rest is unchanged.
 // 96 deg succeeds on none of the 15, so it isn't tested. Thresholds allow one
-// fewer success at 48 and 72 deg.
+// fewer success at 48 deg and two fewer at 72 deg.
 INSTANTIATE_TEST_SUITE_P(Separations, DragonRigidTest,
                          ::testing::Values(Tier{24, 15, 2.0}, Tier{48, 9, 2.5},
                                            Tier{72, 6, gmmreg::golden::DragonSuccessDegrees()}),

@@ -4,7 +4,14 @@ Depth frames of the Stanford lounge RGB-D sequence with the true camera poses. R
 
 ## Source and terms
 
-Derived from the lounge sequence of the [Stanford 3D scene data](http://qianyi.info/scenedata.html) (Q.-Y. Zhou and V. Koltun, *Dense Scene Reconstruction with Points of Interest*, SIGGRAPH 2013). The repository keeps it in `data/lounge`: `lounge_trajectory.log` is committed, and the depth images come from `LoungeRGBDImages.zip`.
+Derived from the lounge sequence of the [Stanford 3D scene data](http://qianyi.info/scenedata.html) (Q.-Y. Zhou and V. Koltun, *Dense Scene Reconstruction with Points of Interest*, SIGGRAPH 2013). The repository keeps it in `data/lounge`: `lounge_trajectory.log` is committed, and the depth images come from `LoungeRGBDImages.zip` (1,836,869,113 bytes, with the 3000 color and 3000 depth images), which Open3D mirrors. From the repository root:
+
+```bash
+wget -P data/lounge https://github.com/isl-org/open3d_downloads/releases/download/20220301-data/LoungeRGBDImages.zip
+unzip data/lounge/LoungeRGBDImages.zip 'depth/*' -d data/lounge   # only the depth images are used
+```
+
+The authors' [Google Drive folder](https://drive.google.com/drive/folders/0B6qjzcYetERgNGdPQUVMTFZXV3M?resourcekey=0-QtQDUkZg4CtVeBu-FsuwPw&usp=sharing), linked from the scene data page, has the images packaged differently, as `lounge_png.zip` (1.68 GB; not compared with the mirror's zip), plus `lounge_trajectory.log` and `lounge.ply`.
 
 ## Files
 

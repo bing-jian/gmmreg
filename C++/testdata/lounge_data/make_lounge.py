@@ -6,7 +6,7 @@ The source is the lounge dataset of Choi, Zhou and Koltun
 16-bit, millimetres) and lounge_trajectory.log, the camera pose of each frame
 (4x4, camera to world). The repository keeps it in data/lounge; only the
 trajectory is committed there, the depth images come from
-LoungeRGBDImages.zip.
+LoungeRGBDImages.zip (download: see README.md).
 
 Each depth frame becomes a point cloud (x y z in metres, camera frame, with
 the dataset's intrinsics fx = fy = 525, cx = 319.5, cy = 239.5), downsampled

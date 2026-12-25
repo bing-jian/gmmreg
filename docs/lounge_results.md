@@ -4,27 +4,36 @@ Pairwise rigid registration on depth frames of the [Stanford lounge dataset](htt
 
 ## Rerun with the current code (2026-12-24)
 
-Same frames (0.065 m voxel grid, reproducing the original preparation to within 0.001 mm), same settings (`expts/lounge.ini`: no normalization, σ = 0.1 then 0.05 m, 20 function evaluations each), same error measure. Measured with `bench_golden`'s `lounge` groups on an AMD Ryzen 5 5600X (12 threads), for v1.0-vnl (before this year's speedups) and master (33070b8 plus this change, which doesn't touch the registration). Times are the registration's own, without file I/O; the original record's are presumably the same (`elapsed_time_in_ms`).
+Same frames (0.065 m voxel grid, reproducing the original preparation to within 0.001 mm), same settings (`expts/lounge.ini`: no normalization, σ = 0.1 then 0.05 m, 20 function evaluations each), same error measure. Measured with `bench_golden`'s `lounge` groups on an AMD Ryzen 5 5600X (12 threads), for v1.0-vnl (before this year's speedups) and v1.3-vnl. Times are the registration's own, without file I/O; the original record's are presumably the same (`elapsed_time_in_ms`).
 
 **295 pairs (frames 1-300):**
 
-| | Original record (i7-6850K) | v1.0-vnl, 12 threads | master, 12 threads | master, 1 thread |
+| | Original record (i7-6850K) | v1.0-vnl, 12 threads | v1.3-vnl, 12 threads | v1.3-vnl, 1 thread |
 | --- | --- | --- | --- | --- |
 | Rotation error, avg / median / max (°) | 0.96 / 0.60 / 9.08 | 0.97 / 0.61 / 9.07 | 0.96 / 0.61 / 9.07 | same as 12 threads |
 | Time per pair, avg / median (ms) | 120.1 / 116.6 | 27.7 / 26.6 | **20.9 / 19.5** | 91.4 / 97.7 |
 
 **2995 pairs (all 3000 frames):**
 
-| | Original record (i7-6850K) | v1.0-vnl, 12 threads | master, 12 threads | master, 1 thread |
+| | Original record (i7-6850K) | v1.0-vnl, 12 threads | v1.3-vnl, 12 threads | v1.3-vnl, 1 thread |
 | --- | --- | --- | --- | --- |
 | Rotation error, avg / median / max (°) | 0.65 / 0.41 / 19.49 | 0.65 / 0.41 / 19.51 | 0.65 / 0.41 / 19.51 | same as 12 threads |
 | Time per pair, avg / median (ms) | 76.2 / 60.1 | 14.7 / 9.4 | **10.2 / 5.7** | 45.1 / 25.8 |
 | Median frames per second | ~16 | ~106 | **~176** | ~39 |
 
 - **Accuracy is the same as in the original record**, to the second decimal: the algorithm and settings haven't changed, and neither has the answer. 95 of the 2995 pairs are off by more than 2°, 30 by more than 5°, and 4 by more than 16.22° (the paper's success criterion); the worst, 19.5°, is a pair whose camera turned 19°. The original record's note still applies: downsampling every frame to about 5000 points, instead of a fixed voxel size, avoids most of these.
-- **Time per pair: 6× (295 pairs) and 10.6× (2995 pairs) faster in the median than the original record**, but that compares different machines. On the same machine, master is 1.4× (295 pairs) and 1.7× (2995 pairs) faster than v1.0-vnl in the median; the rest is the newer CPU and the code before v1.0-vnl. v1.1-vnl and v1.2-vnl time the same as master (median 19.2 and 5.7 ms): the gain came with v1.1's hash grid Gauss transform.
-- Even on one thread, master's median (25.8 ms on 2995 pairs) is under half the original record's.
-- Errors per pair are the same in v1.0-vnl and master except for small differences from the order of summation (111 of 2995 pairs differ by more than 0.05°, at most 1.6°).
+- **Time per pair: 6× (295 pairs) and 10.6× (2995 pairs) faster in the median than the original record**, but that compares different machines. On the same machine, v1.3-vnl is 1.4× (295 pairs) and 1.7× (2995 pairs) faster than v1.0-vnl in the median; the rest is the newer CPU and the code before v1.0-vnl. v1.1-vnl and v1.2-vnl time the same as v1.3-vnl (median 19.2 and 5.7 ms): the gain came with v1.1's hash grid Gauss transform.
+- Even on one thread, v1.3-vnl's median (25.8 ms on 2995 pairs) is under half the original record's.
+- Errors per pair are the same in v1.0-vnl and v1.3-vnl except for small differences from the order of summation (111 of 2995 pairs differ by more than 0.05°, at most 1.6°).
+
+**With the opt-ins** (v1.3-vnl, 12 threads, with an RTX 2080 Ti for `gpu = 1`; see [GPU and single precision](performance.md#gpu-and-single-precision)):
+
+| Median time per pair (ms) | default | `single_precision = 1` | `gpu = 1` |
+| --- | --- | --- | --- |
+| 295 pairs | 19.6 | **16.3** | 16.9 |
+| 2995 pairs | 5.6 | **4.4** | 5.1 |
+
+The frames are small (800–5,000 points), so the GPU gains little over the CPU and single precision is the faster opt-in. Rotation errors are the same in all three modes (median 0.41°, average 0.65–0.66° on 2995 pairs).
 
 ## Original record
 

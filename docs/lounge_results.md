@@ -26,6 +26,15 @@ Same frames (0.065 m voxel grid, reproducing the original preparation to within 
 - Even on one thread, v1.3-vnl's median (25.8 ms on 2995 pairs) is under half the original record's.
 - Errors per pair are the same in v1.0-vnl and v1.3-vnl except for small differences from the order of summation (111 of 2995 pairs differ by more than 0.05°, at most 1.6°).
 
+**With the opt-ins** (v1.3-vnl, 12 threads, with an RTX 2080 Ti for `gpu = 1`; see [GPU and single precision](performance.md#gpu-and-single-precision)):
+
+| Median time per pair (ms) | default | `single_precision = 1` | `gpu = 1` |
+| --- | --- | --- | --- |
+| 295 pairs | 19.6 | **16.3** | 16.9 |
+| 2995 pairs | 5.6 | **4.4** | 5.1 |
+
+The frames are small (800–5,000 points), so the GPU gains little over the CPU and single precision is the faster opt-in. Rotation errors are the same in all three modes (median 0.41°, average 0.65–0.66° on 2995 pairs).
+
 ## Original record
 
 * Example:  Registering 2nd frame (source, in red) and 12th frame (target, in green), the transformed source is in blue. 

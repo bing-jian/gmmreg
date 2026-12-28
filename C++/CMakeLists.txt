@@ -217,6 +217,8 @@ foreach(name config_format tps_l2 tps_kc grbf_l2 grbf_kc em_tps em_grbf)
 endforeach()
 gmmreg_add_test(long_path_test tests/long_path_test.cc LIBS gmmreg_api
                 TESTDATA)
+gmmreg_add_test(multilevel_test tests/multilevel_test.cc LIBS gmmreg_api
+                TESTDATA)
 gmmreg_add_test(rigid_registration_test tests/rigid_registration_test.cc
                 LIBS gmmreg_api TESTDATA)
 

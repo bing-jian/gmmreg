@@ -44,8 +44,10 @@ void GrbfRegistration::StartRegistration(vnl_vector<double>& params) {
     minimizer.set_max_function_evals(n_max_func_evals);
     // For more options, please see
     // https://public.kitware.com/vxl/doc/release/core/vnl/html/vnl__nonlinear__minimizer_8h_source.html
-    minimizer.minimize(params);
-    if (minimizer.get_failure_code() < 0) {
+    // vnl_lbfgs sets no code when it converges, so the code stays at its
+    // initial value, ERROR_FAILURE: only the return value tells the two apart.
+    const bool converged = minimizer.minimize(params);
+    if (!converged && minimizer.get_failure_code() < 0) {
       break;
     }
   }

@@ -112,6 +112,8 @@ The transformed fish is written to `C++/testdata/transformed_model.txt`. The exe
 
 [`docs/building.md`](docs/building.md) covers building without Docker, the registration methods, and the configuration files.
 
+To run registrations from a web page instead, with your own point sets or the examples, build as above, run `python3 webapp/server.py` and open http://localhost:8765; see [`webapp/README.md`](webapp/README.md).
+
 ## Reproducing the experiments
 
 * **Stanford dragon stand** (3D rigid; Section 6.1 and Table 2 of the [PAMI'11 paper](gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` registers every pair of scans 24°, 48°, 72° and 96° apart. The current results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md#reproducing-the-dragon-experiment).

@@ -23,6 +23,8 @@ jobs:
               cmake --build build --parallel \$(nproc) &&
               ctest --test-dir build --output-on-failure"
 
+      - name: Web GUI server tests
+        run: python3 -m unittest discover -v -s webapp/tests
 
   format:
     name: Check formatting

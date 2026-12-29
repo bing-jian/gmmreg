@@ -38,29 +38,51 @@ The error (TRE) is the distance from each moved scan 1 landmark to its partner i
 
 ## Results
 
-Measured 2026-12-28 on the 10 test cases, run once with the settings in `eval_lung.py`: 100 control points spread over the model, and settings chosen on the validation cases only. The `tps_l2` row used lambda 0.001 and 0.0003 with the affine part free, before #73; the script has since moved to lambda 0.001 with the affine part fixed at the second level, which has not been run on the test cases. The KC methods have not either.
+Measured 2026-12-28 on the 10 test cases, with settings chosen on the validation cases only: 100 control points spread over the model, and the values in `eval_lung.py`.
 
-| Method | Mean TRE (mm) | 25% | 50% | 75% | Worst case (mean) | Time per case |
-| --- | --- | --- | --- | --- | --- | --- |
-| Before registration | 16.25 | 10.14 | 15.94 | 21.76 | 19.80 | |
-| `em_grbf` | 2.67 | 1.38 | 2.07 | 3.21 | 4.51 | 12.6 s |
-| `em_tps` | 3.17 | 1.58 | 2.45 | 3.86 | 5.00 | 10.6 s |
-| `tps_l2` | 5.86 | 1.69 | 2.90 | 5.83 | 16.06 | 2.8 s |
-| `grbf_l2` | 7.03 | 2.92 | 5.23 | 9.68 | 11.25 | 3.2 s |
-| *Published, on the same clouds:* | | | | | | |
-| CPD | 3.13 | 1.51 | 2.28 | 3.58 | | about 14 s |
-| CPD with artery and vein labels | 2.59 | 1.36 | 2.01 | 3.16 | | |
-| PointPWC-Net, supervised | 2.85 | 1.52 | 2.33 | 3.54 | | 0.2 s |
-| PointPWC-Net, synthetic training | 2.73 | 1.52 | 2.28 | 3.45 | | 0.2 s |
+| Method | Points | Mean TRE (mm) | 25% | 50% | 75% | Worst case (mean) | Time per case |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Before registration | | 16.25 | 10.14 | 15.94 | 21.76 | 19.80 | |
+| `tps_l2` | thinned | 2.45 | 1.23 | 1.85 | 2.88 | 3.45 | 0.8 s |
+| `tps_kc` | thinned | 2.51 | 1.24 | 1.90 | 2.95 | 3.65 | 0.7 s |
+| `em_grbf` | thinned | 2.83 | 1.47 | 2.19 | 3.42 | 4.67 | 2.0 s |
+| `grbf_kc` | thinned | 3.45 | 1.74 | 2.70 | 4.30 | 5.34 | 0.7 s |
+| `grbf_l2` | thinned | 3.47 | 1.75 | 2.73 | 4.36 | 5.25 | 0.7 s |
+| `em_tps` | thinned | 3.72 | 1.83 | 2.88 | 4.55 | 6.35 | 1.3 s |
+| `em_grbf` | all | 2.67 | 1.38 | 2.07 | 3.21 | 4.51 | 16.7 s |
+| `em_tps` | all | 3.17 | 1.58 | 2.45 | 3.86 | 5.00 | 14.1 s |
+| *Published, on the same clouds:* | | | | | | | |
+| CPD | all | 3.13 | 1.51 | 2.28 | 3.58 | | about 14 s |
+| CPD with artery and vein labels | all | 2.59 | 1.36 | 2.01 | 3.16 | | |
+| PointPWC-Net, supervised | all | 2.85 | 1.52 | 2.33 | 3.54 | | 0.2 s |
+| PointPWC-Net, synthetic training | all | 2.73 | 1.52 | 2.28 | 3.45 | | 0.2 s |
 
-gmmreg's times are the median of its own setup and registration time, one case at a time on 12 CPU threads. The published CPD ran on a GPU, so the times are not like for like. Image-based methods, which use the CT scans, reach 1.45 mm.
+- **Times** are medians of gmmreg's own setup and registration time plus the thinning, one case at a time on 6 threads of a Ryzen 5 5600X. The published CPD ran on a GPU, so the times are not like for like. With as many threads as logical cores, other running programs can slow gmmreg several times over.
+- **This is the second run on the test cases.** The first, before #73 and without thinning, gave 5.86 mm for `tps_l2` and 7.03 mm for `grbf_l2`, and the EM rows for all points. The thinning was then developed on the validation cases.
+- Image-based registration, which aligns the CT scans themselves instead of points taken from them, does better: the paper reports 1.45 mm for corrField and 1.53 mm for deeds on these cases. With 10 patients, differences of a tenth of a millimetre mean little.
 
-- `em_grbf` is the same kind of method as CPD. Its mean is below that of the published CPD without labels and close to PointPWC-Net's, without training. With 10 patients, differences of a tenth of a millimetre mean little.
-- `tps_l2` fits most cases about as well but fails on two (108 and 111, 16 mm each), which dominates its mean.
+### Why the clouds are thinned
 
-### Choosing the settings
+The L2 and KC costs compare point densities, and the two scans sample the large central vessels very differently: scan 1 has dense clumps there that scan 2 lacks. On all points, `tps_l2` can lower its cost by spreading those clumps, which stretches the whole model through the affine part, which the bending energy leaves free. In one case the model grew sevenfold.
 
-On the validation cases (14.02 mm before registration), the chosen settings give a mean and median of 2.88 and 2.25 mm for `em_grbf` (4 settings tried), 3.13 and 2.53 mm for `em_tps` (2), 8.57 and 3.05 mm for `tps_l2` (14) and 5.38 and 3.82 mm for `grbf_l2` (11). The paper reports 4.21 and 2.46 mm there for CPD, and attributes the mean to one case that failed.
+`eval_lung.py` therefore keeps only points more than 3 mm apart (`--spacing`, 0 to keep all): it visits the points in random order, keeps each one that is left and drops its neighbors. About 2400 of the 8192 points remain in each cloud. The landmarks are not used, and all of them are scored.
 
-- **The EM methods need a small starting sigma.** On case 114, `em_grbf` went from 7.63 mm to 18.5 mm starting at sigma 0.5, and to 2.1 mm starting at 0.2. A likely reason is that a wide sigma first pulls all points towards the center.
-- **TPS-L2 and early convergence.** The version measured here skips the finer levels when a coarse level converges before its evaluation limit, and still reports success. `eval_lung.py` warns when this happens to `tps_l2`; it cannot tell for `grbf_l2`. It did not happen to `tps_l2` with the settings above. Some settings were passed over although their validation mean was lower (from 6.53 mm): they start with lambda 0.01 at sigma 0.2, which stopped at the first level on case 8, the case examined.
+On the 17 validation cases (14.02 mm mean and 12.21 mm median before registration):
+
+| Method | Points | Mean TRE (mm) | 50% | Worst case (mean) |
+| --- | --- | --- | --- | --- |
+| `tps_l2` | thinned | 2.66 | 2.06 | 3.77 |
+| `tps_l2`, affine part fixed after the first level | all | 5.10 | 3.27 | 11.15 |
+| `tps_kc` | thinned | 2.69 | 2.09 | 3.88 |
+| `tps_kc` | all | 4.92 | 2.88 | 19.56 |
+| `grbf_l2` | thinned | 3.27 | 2.59 | 4.74 |
+| `grbf_kc` | thinned | 3.29 | 2.65 | 4.90 |
+| `em_grbf` | thinned | 2.88 | 2.32 | 4.55 |
+| `em_grbf` | all | 2.88 | 2.25 | 4.49 |
+| `em_tps` | thinned | 3.30 | 2.68 | 5.42 |
+| `em_tps` | all | 3.13 | 2.53 | 4.75 |
+
+- Five random orders of the thinning gave means of 2.66 to 2.68 mm for `tps_l2` and 2.69 to 2.72 mm for `tps_kc`. With slightly different settings, spacings of 2, 3 and 4 mm differed by at most 0.07 mm.
+- The EM settings were chosen on all points and not retuned for thinned clouds.
+- **The EM methods need a small starting sigma.** On case 114, `em_grbf` went from 7.63 mm to 18.5 mm starting at sigma 0.5, and to 2.1 mm starting at 0.2.
+- The paper reports 4.21 mm mean and 2.46 mm median here for CPD, and attributes the mean to one case that failed.

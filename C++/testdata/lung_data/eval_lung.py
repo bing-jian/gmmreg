@@ -26,9 +26,11 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+from scipy.spatial import cKDTree
 from scipy.spatial.distance import cdist
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,18 +40,32 @@ SPLITS = {
     "val": [2, 8, 54, 55, 56, 94, 97, *range(114, 124)],
 }
 # Chosen on the validation cases (see README.md).
-_L2 = {"normalize": 1, "sigma": [0.1, 0.05], "max_function_evals": [100, 200]}
+_L2 = {"normalize": 1, "sigma": [0.2, 0.1, 0.05], "lambda": [1e-3, 3e-4, 1e-4],
+       "max_function_evals": [100, 100, 200]}
 _EM = {"normalize": 1, "outliers": 1, "beta": 1.25, "tol": 1e-5, "emtol": 1e-5, "max_iter": 50,
        "max_em_iter": 1}
 SETTINGS = {
     "em_grbf": {**_EM, "sigma": 0.2, "lambda": 100, "anneal": 0.95},
     "em_tps": {**_EM, "sigma": 0.15, "lambda": 10, "anneal": 0.96},
-    "tps_l2": {**_L2, "lambda": [1e-3, 1e-3], "fix_affine": [0, 1]},
-    "tps_kc": {**_L2, "lambda": [1e-3, 3e-4]},
-    "grbf_l2": {**_L2, "lambda": [1e-3, 1e-3], "beta": 1},
-    "grbf_kc": {**_L2, "lambda": [1e-3, 1e-3], "beta": 1},
+    "tps_l2": _L2,
+    "tps_kc": _L2,
+    "grbf_l2": {**_L2, "beta": 1},
+    "grbf_kc": {**_L2, "beta": 1},
 }
 OUTPUT_TOLERANCE_MM = 1e-3
+
+
+def thin(points, spacing, seed):
+    """Points more than `spacing` apart: keeps points in random order, dropping their neighbors."""
+    if spacing <= 0:
+        return points
+    near = cKDTree(points).query_ball_point(points, spacing)
+    alive, keep = np.ones(len(points), bool), []
+    for i in np.random.default_rng(seed).permutation(len(points)):
+        if alive[i]:
+            keep.append(i)
+            alive[near[i]] = False
+    return points[np.sort(keep)]
 
 
 def control_points(model, count):
@@ -130,6 +146,11 @@ def register(args, method, settings, case):
         return np.loadtxt(os.path.join(args.data_dir, f"{case:03d}_{role}.txt"))
 
     model, scene, landmarks = load("model"), load("scene"), load("landmarks")
+    # The L2 and KC costs compare point densities, and the two scans sample the
+    # large vessels very differently.
+    start = time.perf_counter()
+    model, scene = (thin(points, args.spacing, args.seed) for points in (model, scene))
+    thinning_seconds = time.perf_counter() - start
     ctrl = control_points(model, args.ctrl_pts)
     with tempfile.TemporaryDirectory(prefix="lung-") as work:
         for name, points in (("model", model), ("scene", scene), ("ctrl_pts", ctrl)):
@@ -159,6 +180,7 @@ def register(args, method, settings, case):
     before = np.linalg.norm(landmarks[:, :3] - landmarks[:, 3:], axis=1)
     after = np.linalg.norm(deform(landmarks[:, :3]) - landmarks[:, 3:], axis=1)
     seconds = (output["elapsed_time_in_ms"] + output["initialization_time_in_ms"]) / 1000
+    seconds += thinning_seconds
     # The TPS methods print a line per finished level (GRBF does not). gmmreg_demo
     # skips the finer levels if a coarse one converges before its evaluation
     # limit, and still reports success.
@@ -191,6 +213,9 @@ def main():
                         metavar="KEY=VALUE", help="change a setting; a list for one value per level")
     parser.add_argument("--ctrl_pts", type=int, default=100,
                         help="number of control points, spread over the model (default 100)")
+    parser.add_argument("--spacing", type=float, default=3,
+                        help="thin both clouds to points this far apart in mm (default 3; 0: keep all)")
+    parser.add_argument("--seed", type=int, default=0, help="random order of the thinning")
     parser.add_argument("--demo", default=os.path.join(HERE, "../../build/gmmreg_demo"))
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--jobs", type=int, default=1, help="cases to run at the same time")

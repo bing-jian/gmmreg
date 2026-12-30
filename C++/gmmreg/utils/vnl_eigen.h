@@ -6,6 +6,7 @@
 // storage without copying. Delete this header once vnl is gone.
 
 #include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
 
 #include "gmmreg/utils/eigen_types.h"
 
@@ -19,6 +20,18 @@ Eigen::Map<const PointSet<T>> AsEigen(const vnl_matrix<T>& m) {
 template <typename T>
 Eigen::Map<PointSet<T>> AsEigen(vnl_matrix<T>& m) {
   return Eigen::Map<PointSet<T>>(m.data_block(), m.rows(), m.cols());
+}
+
+// The elements of a vector as the rows of a point set with `cols` columns, as
+// the optimizers lay out their parameters.
+template <typename T>
+Eigen::Map<const PointSet<T>> AsPointSet(const vnl_vector<T>& v, int cols) {
+  return Eigen::Map<const PointSet<T>>(v.data_block(), v.size() / cols, cols);
+}
+
+template <typename T>
+Eigen::Map<PointSet<T>> AsPointSet(vnl_vector<T>& v, int cols) {
+  return Eigen::Map<PointSet<T>>(v.data_block(), v.size() / cols, cols);
 }
 
 // Resizes `out` to the shape of `m` and copies `m` into it.

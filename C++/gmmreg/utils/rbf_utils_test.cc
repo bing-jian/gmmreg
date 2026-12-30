@@ -1,6 +1,7 @@
 #include "gmmreg/utils/rbf_utils.h"
 
 #include <gtest/gtest.h>
+#include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 
@@ -255,6 +256,25 @@ TEST(ComputeTPSKernel, EigenAndVnlInterfacesAgree) {
   ComputeTPSKernel(model_e, ctrl_colmajor, Ue, Ke);
   EXPECT_TRUE(AsEigen(U) == Ue);
   EXPECT_TRUE(AsEigen(K) == Ke);
+}
+
+// vnl_qr, which gmmreg_transform uses to read final_tps back, gives the same
+// basis, signs included.
+TEST(TpsNullSpace, MatchesVnlQr) {
+  for (int d : {2, 3}) {
+    const int n = 40;
+    const vnl_matrix<double> ctrl = RandomPoints(n, d, 8);
+    const DenseMatrix<double> basis = TpsNullSpace(AsEigen(ctrl));
+    ASSERT_EQ(basis.rows(), n);
+    ASSERT_EQ(basis.cols(), n - d - 1);
+
+    vnl_matrix<double> Pn(n, d + 1);
+    Pn.set_column(0, 1);
+    Pn.update(ctrl, 0, 1);
+    const vnl_matrix<double> expected = vnl_qr<double>(Pn).Q().extract(n, n - d - 1, 0, d + 1);
+    EXPECT_LT((basis - AsEigen(expected)).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
+    EXPECT_LT((AsEigen(Pn).transpose() * basis).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
+  }
 }
 
 TEST(ComputeGaussianKernel, EigenAndVnlInterfacesAgree) {

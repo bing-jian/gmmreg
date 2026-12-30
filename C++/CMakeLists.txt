@@ -226,7 +226,8 @@ gmmreg_add_test(misc_utils_test gmmreg/utils/misc_utils_test.cc
                 LIBS gmmreg_utils)
 gmmreg_add_test(normalization_utils_test
                 gmmreg/utils/normalization_utils_test.cc LIBS vnl)
-gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc LIBS vnl)
+gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc
+                LIBS vnl_algo vnl)
 gmmreg_add_test(rotation_utils_test gmmreg/utils/rotation_utils_test.cc
                 LIBS vnl)
 gmmreg_add_test(transform_utils_test gmmreg/utils/transform_utils_test.cc

@@ -4,7 +4,10 @@
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 
+#include <Eigen/QR>
+#include <cassert>
 #include <cmath>
+#include <cstddef>
 #include <type_traits>
 
 #include "gmmreg/utils/eigen_types.h"
@@ -30,6 +33,13 @@ void ComputeTPSKernel(const Eigen::MatrixBase<DerivedM>& model,
                       const Eigen::MatrixBase<DerivedC>& ctrl_pts,
                       DenseMatrix<typename DerivedM::Scalar>& U,
                       DenseMatrix<typename DerivedM::Scalar>& K);
+
+// An orthonormal basis, n x (n - d - 1), of the TPS coefficients that carry
+// no affine part: those orthogonal to the columns of [1 ctrl_pts]. The
+// final_tps parameters are coordinates in this basis, so it must stay the one
+// gmmreg_transform uses (the trailing columns of a Householder QR's Q).
+template <typename Derived>
+DenseMatrix<typename Derived::Scalar> TpsNullSpace(const Eigen::MatrixBase<Derived>& ctrl_pts);
 
 template <typename DerivedM, typename DerivedC>
 void ComputeGaussianKernel(const Eigen::MatrixBase<DerivedM>& model,
@@ -82,20 +92,27 @@ inline T SquaredDistance(const T* a, const T* b, int d) {
   return r2;
 }
 
-// Fills U (m x n) and K (n x n), already sized, for the points x and the
-// control points c, both stored row by row. U and K may be vnl or Eigen
-// matrices.
-template <typename T, typename Matrix>
-void FillTpsKernel(const T* x, int m, const T* c, int n, int d, Matrix& U, Matrix& K) {
-  for (int i = 0; i < m; ++i) {
-    for (int j = 0; j < n; ++j) {
-      U(i, j) = TpsBasis(SquaredDistance(x + i * d, c + j * d, d), d);
+// out[i * nb + j] = TpsBasis(|a_i - b_j|^2), for na points a and nb points b
+// stored row by row.
+template <typename T>
+void FillTpsKernel(const T* a, int na, const T* b, int nb, int d, T* out) {
+  for (int i = 0; i < na; ++i) {
+    for (int j = 0; j < nb; ++j) {
+      out[i * static_cast<size_t>(nb) + j] = TpsBasis(SquaredDistance(a + i * d, b + j * d, d), d);
     }
   }
+}
+
+// The same among the n points c. The result is symmetric, so it suits
+// row-major and column-major matrices alike.
+template <typename T>
+void FillSymmetricTpsKernel(const T* c, int n, int d, T* out) {
+  const size_t stride = n;
   for (int i = 0; i < n; ++i) {
-    K(i, i) = T(0);
+    out[i * stride + i] = T(0);
     for (int j = i + 1; j < n; ++j) {
-      K(i, j) = K(j, i) = TpsBasis(SquaredDistance(c + i * d, c + j * d, d), d);
+      out[i * stride + j] = out[j * stride + i] =
+          TpsBasis(SquaredDistance(c + i * d, c + j * d, d), d);
     }
   }
 }
@@ -117,7 +134,8 @@ void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
   // asssert(model.cols()==d==(2|3));
   K.set_size(n, n);
   U.set_size(m, n);
-  internal::FillTpsKernel(model.data_block(), m, ctrl_pts.data_block(), n, d, U, K);
+  internal::FillTpsKernel(model.data_block(), m, ctrl_pts.data_block(), n, d, U.data_block());
+  internal::FillSymmetricTpsKernel(ctrl_pts.data_block(), n, d, K.data_block());
 }
 
 template <typename DerivedM, typename DerivedC>
@@ -131,7 +149,25 @@ void ComputeTPSKernel(const Eigen::MatrixBase<DerivedM>& model,
   const ContiguousRows<DerivedC> c(ctrl_pts);
   U.resize(x.rows(), c.rows());
   K.resize(c.rows(), c.rows());
-  internal::FillTpsKernel(x.data(), x.rows(), c.data(), c.rows(), c.cols(), U, K);
+  // U is column-major: its transpose, row by row.
+  internal::FillTpsKernel(c.data(), c.rows(), x.data(), x.rows(), c.cols(), U.data());
+  internal::FillSymmetricTpsKernel(c.data(), c.rows(), c.cols(), K.data());
+}
+
+template <typename Derived>
+DenseMatrix<typename Derived::Scalar> TpsNullSpace(const Eigen::MatrixBase<Derived>& ctrl_pts) {
+  using Matrix = DenseMatrix<typename Derived::Scalar>;
+  const Eigen::Index n = ctrl_pts.rows(), d = ctrl_pts.cols();
+  assert(n > d + 1);
+  Matrix Pn(n, d + 1);
+  Pn.col(0).setOnes();
+  Pn.rightCols(d) = ctrl_pts;
+  const Eigen::HouseholderQR<Matrix> qr(Pn);
+  // The last n - d - 1 columns of the full n x n Q.
+  Matrix null_space = Matrix::Zero(n, n - d - 1);
+  null_space.bottomRows(n - d - 1).setIdentity();
+  null_space.applyOnTheLeft(qr.householderQ());
+  return null_space;
 }
 
 /*

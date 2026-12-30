@@ -117,6 +117,27 @@ else()
   add_library(gmmreg_gpu STATIC gmmreg/cuda/gauss_transform_cuda_stub.cc)
 endif()
 
+# The L-BFGS and L-BFGS-B optimizers, in C (third_party/lbfgs/README.md).
+# Compiled as strict C11, without -ffast-math, as VXL compiles them.
+add_library(gmmreg_lbfgs STATIC
+    third_party/lbfgs/daxpy.c
+    third_party/lbfgs/dcopy.c
+    third_party/lbfgs/ddot.c
+    third_party/lbfgs/dscal.c
+    third_party/lbfgs/f2c_strings.c
+    third_party/lbfgs/lbfgs.c
+    third_party/lbfgs/lbfgsb.c
+)
+target_compile_definitions(gmmreg_lbfgs PRIVATE GMMREG_LBFGS_SRC)
+set_target_properties(gmmreg_lbfgs PROPERTIES
+    C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(gmmreg_lbfgs PRIVATE -w)  # f2c output, kept as is
+endif()
+if(UNIX)
+  target_link_libraries(gmmreg_lbfgs m)
+endif()
+
 # The registration library. Its name and its C entry point gmmreg_api() are
 # part of the external interface.
 add_library(gmmreg_api ${API_LIBRARY_TYPE}
@@ -124,6 +145,7 @@ add_library(gmmreg_api ${API_LIBRARY_TYPE}
     gmmreg/gmmreg_api.cc
     gmmreg/grbf_cost_function.cc
     gmmreg/grbf_registration.cc
+    gmmreg/optimizer.cc
     gmmreg/registration_base.cc
     gmmreg/registration_factory.cc
     gmmreg/rigid_cost_function.cc
@@ -132,7 +154,7 @@ add_library(gmmreg_api ${API_LIBRARY_TYPE}
     gmmreg/tps_registration.cc
 )
 target_link_libraries(gmmreg_api
-    gmmreg_utils gmmreg_grid_kernel gmmreg_gpu vnl_algo vnl vcl)
+    gmmreg_utils gmmreg_grid_kernel gmmreg_gpu gmmreg_lbfgs vnl vcl)
 if(UNIX)
   target_link_libraries(gmmreg_api m)
 endif()
@@ -234,6 +256,8 @@ gmmreg_add_test(transform_utils_test gmmreg/utils/transform_utils_test.cc
                 LIBS gmmreg_utils vnl)
 gmmreg_add_test(gauss_transform_cuda_test
                 gmmreg/cuda/gauss_transform_cuda_test.cc LIBS gmmreg_gpu vnl)
+gmmreg_add_test(optimizer_test gmmreg/optimizer_test.cc
+                LIBS gmmreg_api vnl_algo vnl)
 gmmreg_add_test(rigid_cost_function_test gmmreg/rigid_cost_function_test.cc
                 LIBS gmmreg_api)
 

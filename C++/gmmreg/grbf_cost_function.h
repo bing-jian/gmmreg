@@ -1,21 +1,23 @@
 #ifndef GMMREG_GRBF_COST_FUNCTION_H_
 #define GMMREG_GRBF_COST_FUNCTION_H_
 
-#include <vnl/vnl_cost_function.h>
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
 
+#include "gmmreg/optimizer.h"
 #include "gmmreg/registration_base.h"
 #include "gmmreg/utils/gauss_terms.h"
 
 namespace gmmreg {
 
-class GrbfCostFunction : public vnl_cost_function {
+class GrbfCostFunction : public CostFunction {
  public:
   GrbfCostFunction() = default;
 
   virtual double Eval(const double f1, const double f2, vnl_matrix<double>& g1,
                       vnl_matrix<double>& g2) = 0;
-  double f(const vnl_vector<double>& x);
-  void gradf(const vnl_vector<double>& x, vnl_vector<double>& g);
+  double f(const vnl_vector<double>& x) override;
+  void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) override;
 
   inline void SetBase(RegistrationBase* base) {
     this->base_ = base;

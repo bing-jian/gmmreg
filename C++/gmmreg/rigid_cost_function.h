@@ -1,17 +1,19 @@
 #ifndef GMMREG_RIGID_COST_FUNCTION_H_
 #define GMMREG_RIGID_COST_FUNCTION_H_
 
-#include <vnl/vnl_cost_function.h>
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
 
 #include <memory>
 
 #include "gmmreg/cuda/gauss_transform_cuda.h"
+#include "gmmreg/optimizer.h"
 #include "gmmreg/registration_base.h"
 #include "gmmreg/utils/hash_grid.h"
 
 namespace gmmreg {
 
-class RigidCostFunction : public vnl_cost_function {
+class RigidCostFunction : public CostFunction {
  public:
   RigidCostFunction() = default;
 

@@ -1,14 +1,16 @@
 #ifndef GMMREG_TPS_COST_FUNCTION_H_
 #define GMMREG_TPS_COST_FUNCTION_H_
 
-#include <vnl/vnl_cost_function.h>
+#include <vnl/vnl_matrix.h>
+#include <vnl/vnl_vector.h>
 
+#include "gmmreg/optimizer.h"
 #include "gmmreg/registration_base.h"
 #include "gmmreg/utils/gauss_terms.h"
 
 namespace gmmreg {
 
-class TpsCostFunction : public vnl_cost_function {
+class TpsCostFunction : public CostFunction {
  public:
   TpsCostFunction() = default;
 
@@ -49,7 +51,6 @@ class TpsCostFunction : public vnl_cost_function {
     } else {
       set_number_of_unknowns(n_ * d_);  // dim = n*d;
     }
-    // gmmreg->dim = get_number_of_unknowns(); //dim;
   }
   inline bool GetFixAffine() const { return this->fix_affine_; }
 

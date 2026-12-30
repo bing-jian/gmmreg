@@ -1,10 +1,7 @@
 #include "gmmreg/grbf_registration.h"
 
-#include <assert.h>
 #include <vnl/algo/vnl_lbfgs.h>
-#include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
-#include <vnl/vnl_trace.h>
 
 #include <fstream>
 #include <iostream>
@@ -12,6 +9,7 @@
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/misc_utils.h"
 #include "gmmreg/utils/rbf_utils.h"
+#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 
@@ -61,48 +59,48 @@ void GrbfRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int GrbfRegistration::SetInitParams(const std::string& config_file) {
-  const std::string init_grbf_file =
-      gmmreg::GetConfigString(common_section_, "init_grbf", "", config_file);
-  SetInitGrbf(init_grbf_file.c_str());
-  param_all_.set_size(n_, d_);
+int GrbfRegistration::SetInitParams(const vnl_matrix<double>& grbf) {
+  if (grbf.rows() != n_ || grbf.cols() != d_) {
+    std::cerr << "The initial GRBF parameters must be " << n_ << " x " << d_ << "." << std::endl;
+    return -1;
+  }
+  params_ = AsEigen(grbf);
   return 0;
 }
 
-int GrbfRegistration::SetInitGrbf(const char* filename) {
-  if (strlen(filename) == 0) {
-    assert(n_ > 0);
-    assert(d_ > 0);
-    param_grbf_.set_size(n_, d_);
-    param_grbf_.fill(0);
-    return 0;
-  } else {
-    std::ifstream infile(filename, std::ios_base::in);
-    param_grbf_.read_ascii(infile);
-    assert(param_grbf_.cols() == d_);
-    assert(param_grbf_.rows() == n_);
-    return 1;
+int GrbfRegistration::SetInitParams(const std::string& config_file) {
+  vnl_matrix<double> grbf(n_, d_, 0.0);  // the default: no displacement
+  const std::string init_grbf_file =
+      gmmreg::GetConfigString(common_section_, "init_grbf", "", config_file);
+  if (!init_grbf_file.empty() && LoadMatrixFromTxt(init_grbf_file.c_str(), grbf) < 0) {
+    return -1;
   }
+  return SetInitParams(grbf);
 }
 
 void GrbfRegistration::PrepareBasisKernel() {
-  ComputeGaussianKernel(model_, ctrl_pts_, basis_, kernel_, beta_);
+  ComputeGaussianKernel(AsEigen(model_), AsEigen(ctrl_pts_), G_, K_, beta_);
 }
 
 void GrbfRegistration::PerformTransform(const vnl_vector<double>& x) {
-  SetGrbf(x);
-  transformed_model_ = model_ + basis_ * param_grbf_;
+  params_ = AsPointSet(x, d_);
+  auto moved = AsEigen(transformed_model_);
+  moved = AsEigen(model_);
+  moved.noalias() += G_ * params_;
 }
 
 double GrbfRegistration::BendingEnergy() {
-  return vnl_trace(param_grbf_.transpose() * kernel_ * param_grbf_);
+  // trace(W' K W), for the weights W.
+  const PointSet<double> K_weights = K_ * params_;
+  return params_.cwiseProduct(K_weights).sum();
 }
 
 void GrbfRegistration::ComputeGradient(double lambda, const vnl_matrix<double>& gradient,
                                        vnl_matrix<double>& grad_all) {
-  grad_all = basis_.transpose() * gradient;
+  auto grad = AsEigen(grad_all);
+  grad.noalias() = G_.transpose() * AsEigen(gradient);
   if (lambda > 0) {
-    grad_all += 2 * lambda * kernel_ * param_grbf_;
+    grad.noalias() += (2 * lambda) * (K_ * params_);
   }
 }
 
@@ -115,7 +113,9 @@ void GrbfRegistration::SaveResults(const std::string& config_file,
   const std::string transformed_file =
       gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
   SaveTransformed(transformed_file.c_str(), params, config_file);
-  SaveMatrixToAsciiFile(final_grbf_file.c_str(), param_grbf_);
+  vnl_matrix<double> grbf;
+  CopyToVnl(params_, grbf);
+  SaveMatrixToAsciiFile(final_grbf_file.c_str(), grbf);
 }
 
 void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
@@ -128,25 +128,10 @@ void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
   }
 }
 
+// The optimizer's vector holds the rows of params_ one after another.
 void GrbfRegistration::SetParam(vnl_vector<double>& x0) {
-  int k = 0;
   x0.set_size(func_->get_number_of_unknowns());
-  x0.fill(0);
-  for (unsigned int i = 0; i < param_grbf_.rows(); ++i) {
-    for (int j = 0; j < d_; ++j, ++k) {
-      x0[k] = param_grbf_(i, j);
-    }
-  }
-}
-
-void GrbfRegistration::SetGrbf(const vnl_vector<double>& x) {
-  /* reshape x, assuming x is row major; */
-  int rows_x = x.size() / d_;
-  for (int i = 0, k = 0; i < rows_x; ++i) {
-    for (int j = 0; j < d_; ++j, ++k) {
-      param_grbf_(i, j) = x[k];
-    }
-  }
+  AsPointSet(x0, d_) = params_;
 }
 
 }  // namespace gmmreg

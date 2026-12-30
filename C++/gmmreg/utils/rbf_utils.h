@@ -216,16 +216,14 @@ void ComputeGaussianKernel(const Eigen::MatrixBase<DerivedM>& model,
   const ContiguousRows<DerivedC> y(ctrl_pts);
   const int m = x.rows(), n = y.rows(), d = y.cols();
 
-  PointSet<T> rows(m, n);  // GaussianAffinityMatrix writes row by row
-  GaussianAffinityMatrix(x.data(), y.data(), m, n, d, beta, rows.data());
-  G = rows;
-
+  // G is column-major: its transpose, row by row. K is symmetric.
+  G.resize(m, n);
+  GaussianAffinityMatrix(y.data(), x.data(), n, m, d, beta, G.data());
   if (m == n && x.cols() == d && model == ctrl_pts) {
     K = G;
   } else {
-    rows.resize(n, n);
-    GaussianAffinityMatrix(y.data(), y.data(), n, n, d, beta, rows.data());
-    K = rows;
+    K.resize(n, n);
+    GaussianAffinityMatrix(y.data(), y.data(), n, n, d, beta, K.data());
   }
 }
 

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 330" aria-label="Pipeline: config, load, normalize, then either the direct methods or the EM methods, then denormalize and write the outputs." width="1240" height="330" font-family="Helvetica, Arial, sans-serif" color="#eef1ff"><rect width="100%" height="100%" fill="#0b1433"/>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#eef1ff"></path></marker></defs>
+<g fill="none" stroke="#eef1ff" stroke-width="1.5">
+<rect x="10" y="135" width="150" height="64" rx="6"></rect>
+<rect x="200" y="135" width="160" height="64" rx="6"></rect>
+<rect x="400" y="135" width="160" height="64" rx="6"></rect>
+<rect x="620" y="20" width="330" height="130" rx="6" stroke="#4fc1c6" stroke-width="2"></rect>
+<rect x="620" y="185" width="330" height="130" rx="6" stroke="#f7e463" stroke-width="2"></rect>
+<rect x="990" y="135" width="110" height="64" rx="6"></rect>
+<rect x="1130" y="120" width="104" height="94" rx="6"></rect>
+</g>
+<g stroke="#eef1ff" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+<line x1="160" y1="167" x2="198" y2="167"></line>
+<line x1="360" y1="167" x2="398" y2="167"></line>
+<path d="M560 160 C590 160 590 85 618 85"></path>
+<path d="M560 174 C590 174 590 250 618 250"></path>
+<path d="M950 85 C975 85 970 160 988 160"></path>
+<path d="M950 250 C975 250 970 174 988 174"></path>
+<line x1="1100" y1="167" x2="1128" y2="167"></line>
+</g>
+<g fill="#eef1ff" font-size="14" text-anchor="middle" font-family="Helvetica, Arial, sans-serif">
+<text x="85" y="162" font-weight="600">config</text><text x="85" y="182" fill="#aab3dc">.ini or .toml</text>
+<text x="280" y="162" font-weight="600">load points</text><text x="280" y="182" fill="#aab3dc">model, scene, ctrl pts</text>
+<text x="480" y="162" font-weight="600">normalize</text><text x="480" y="182" fill="#aab3dc">centre, unit scale</text>
+<text x="785" y="48" font-weight="600" font-size="16">Direct: minimize a GMM distance</text>
+<text x="785" y="76" fill="#4fc1c6">rigid · tps_l2 · tps_kc · grbf_l2 · grbf_kc</text>
+<text x="785" y="104" fill="#aab3dc">L2 or kernel correlation cost</text>
+<text x="785" y="126" fill="#aab3dc">L-BFGS at each σ level, coarse to fine</text>
+<text x="785" y="213" font-weight="600" font-size="16">EM: soft correspondences</text>
+<text x="785" y="241" fill="#f7e463">em_tps · em_grbf</text>
+<text x="785" y="269" fill="#aab3dc">E-step: who matches whom, P</text>
+<text x="785" y="291" fill="#aab3dc">M-step: linear solve; σ annealed</text>
+<text x="1045" y="162" font-weight="600">denormalize</text><text x="1045" y="182" fill="#aab3dc">scene's frame</text>
+<text x="1182" y="148" font-weight="600">outputs</text><text x="1182" y="170" fill="#aab3dc" font-size="12.5">transformed</text><text x="1182" y="186" fill="#aab3dc" font-size="12.5">model, params,</text><text x="1182" y="202" fill="#aab3dc" font-size="12.5">output.json</text>
+</g>
+</svg>

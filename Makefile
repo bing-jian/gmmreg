@@ -2,7 +2,7 @@ IMAGE_BUILDER ?= ghcr.io/bing-jian/gmmreg-builder:latest
 IMAGE_TESTER  ?= ghcr.io/bing-jian/gmmreg-tester:latest
 DATA_DIR      ?= $(PWD)/data
 
-.PHONY: build-builder compile test shell-builder build-tester build run-dragon run-lounge shell clean
+.PHONY: build-builder compile test shell-builder build-tester build run-dragon run-lounge shell gui clean
 
 # Build the C++ build environment image (installs VXL and toolchain).
 build-builder:
@@ -58,6 +58,10 @@ shell: build-tester
 		-v $(PWD)/C++/build:/workspace/C++/build \
 		-v $(DATA_DIR):/workspace/data \
 		$(IMAGE_TESTER) bash
+
+# Serve the web GUI on http://localhost:8765 (needs gmmreg_demo; see webapp/README.md).
+gui:
+	python3 webapp/server.py
 
 clean:
 	docker rmi $(IMAGE_BUILDER) $(IMAGE_TESTER)

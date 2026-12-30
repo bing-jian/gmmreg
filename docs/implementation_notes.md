@@ -32,7 +32,7 @@ Stale prepared files masked bug 1 for a while: `prepare_data.py` skips existing 
 
 The L2 cost and its gradient are Gauss transforms: Gaussian sums over all model–scene pairs. The repo computes them three ways: the exact O(mn) sum, a k-d tree (nanoflann) that keeps pairs within the 3.03σ cutoff, and a uniform hash grid that keeps the same pairs. Rigid registration picks the hash grid or the k-d tree per σ level (#33). Before that it picked the exact sum or the k-d tree (#24).
 
-Time per cost-and-gradient evaluation, full-resolution dragon (41,841 × 34,836 points), 12 CPU cores, from `C++/bench_gauss_transform.cpp`:
+Time per cost-and-gradient evaluation, full-resolution dragon (41,841 × 34,836 points), 12 CPU cores, from `C++/bench/bench_gauss_transform.cpp`:
 
 | σ | Exact sum | k-d tree | Hash grid | Pairs inside cutoff |
 | --- | --- | --- | --- | --- |
@@ -63,10 +63,9 @@ The TPS fish regression test (`TpsL2FishTest.OutputMatchesExpected`) failed occa
 
 The C++ code is moving from VXL's vnl to [Eigen](https://eigen.tuxfamily.org/), one piece at a time, with vnl kept at the edges until every caller has moved. VXL has to be built from source, which is why the code only builds in the Docker image; Eigen is header-only. CMake uses an installed Eigen 3.4 or newer if it finds one and otherwise downloads Eigen 3.4.1, checked against its SHA-256.
 
-- **Done so far.** The TPS and Gaussian kernel construction (`utils/rbf_utils`) and the exact Gauss transform (`utils/gauss_transform`) take Eigen matrices; their vnl versions now wrap the Eigen ones. Point sets use a row-major type (`PointSet`), so Eigen can view vnl storage without copying (`utils/vnl_eigen.h`, to be deleted with vnl).
-- **Same results.** The 21 registration runs of the test configs (fish full, fish partial and face, 7 methods each) give byte-identical outputs before and after.
-- **Single-threaded Eigen.** Eigen's OpenMP matrix product blocks its work differently with one thread than with several, so its results change in the last bits with `OMP_NUM_THREADS` (checked: identical hashes for 2 to 12 threads, different for 1). The build defines `EIGEN_DONT_PARALLELIZE` to keep results independent of the thread count, as in [the section below](#deterministic-gauss-transform-sums); gmmreg parallelizes its own loops instead.
-- **Speed.** Building the TPS kernels is 4–11× faster (98×25 to 10000×500 points, 2D and 3D), mainly because the vnl code allocated a vector for every pair; this is a one-time setup cost. Measured with a prototype, Eigen's single-threaded matrix products are about 1.3× faster than vnl's at the sizes TPS and GRBF use, its QR 4–13× faster, and an Eigen-expression Gauss transform no faster than the existing loop, which is kept. Eigen 3.4.1 and 5.0.1 performed the same.
+- **Done so far.** The TPS and Gaussian kernel construction (`gmmreg/utils/rbf_utils.h`) and the exact Gauss transform (`gmmreg/utils/gauss_transform.h`) also take Eigen matrices. The vnl and Eigen versions run the same loops, so they give the same bits; the registration code still calls the vnl ones. Point sets use a row-major type (`PointSet`), so Eigen can view vnl storage without copying (`gmmreg/utils/vnl_eigen.h`, to be deleted with vnl).
+- **Single-threaded Eigen.** Eigen's OpenMP matrix product blocks its work differently with one thread than with several, so its results change in the last bits with `OMP_NUM_THREADS` (checked: identical hashes for 2 to 12 threads, different for 1). The build defines `EIGEN_DONT_PARALLELIZE` to keep results independent of the thread count, as in [the section on deterministic sums](#deterministic-gauss-transform-sums); gmmreg parallelizes its own loops instead.
+- **Speed is not the reason.** The aim is to build without VXL. In a prototype, Eigen's single-threaded matrix products were about 1.3× faster than vnl's at the sizes TPS and GRBF use and its QR 4–13× faster, but an Eigen-expression Gauss transform was no faster than the existing loop, which is kept.
 - **Next.** The TPS, GRBF and CPD bases and their products, then the cost functions and the optimizer (vnl's L-BFGS to [LBFGS++](https://github.com/yixuan/LBFGSpp)). Those steps change the order of floating-point sums, so outputs will move in their last bits and need checking against the golden tolerances.
 
 ## Open issues
@@ -77,5 +76,5 @@ The C++ code is moving from VXL's vnl to [Eigen](https://eigen.tuxfamily.org/), 
 
 - Paper preprint: [`gmmreg_PAMI_preprint.pdf`](../gmmreg_PAMI_preprint.pdf), Table 2 and Section 6.1.2
 - Pull requests in this repository: #24 (exact/k-d tree switch for rigid registration), #25 (dragon ground-truth poses), #26 (rigid normalization and output matrix), #32 (nanoflann 1.14.0 and the hash grid benchmark), #33 (hash grid for rigid registration)
-- Benchmark: [`C++/bench_gauss_transform.cpp`](../C++/bench_gauss_transform.cpp)
+- Benchmark: [`C++/bench/bench_gauss_transform.cpp`](../C++/bench/bench_gauss_transform.cpp)
 - Dragon pipeline: [`expts/dragon/`](../expts/dragon/)

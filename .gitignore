@@ -210,3 +210,12 @@ data/lounge/LoungeRGBDImages.zip
 data/lounge/color/
 data/lounge/depth/
 data/lounge/lounge.ply
+
+# Generated on demand by C++/testdata/scaling_data/make_scaling.py
+C++/testdata/scaling_data/blob_*
+C++/testdata/lounge_data/all/
+
+# Downloaded and written by C++/testdata/lung_data/make_lung.py
+C++/testdata/lung_data/download/
+C++/testdata/lung_data/cases/
+C++/testdata/lung_data/preview/

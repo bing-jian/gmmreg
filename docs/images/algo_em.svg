@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" aria-label="EM loop: E-step computes match probabilities with an outlier term, M-step solves a linear system for the warp, repeated at one sigma, then sigma is annealed; the run stops when the model stops moving, after max_iter, or when the E-step has no answer." width="1200" height="400" font-family="Helvetica, Arial, sans-serif" color="#eef1ff"><rect width="100%" height="100%" fill="#0b1433"/>
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#eef1ff"></path></marker></defs>
+<rect x="20" y="20" width="800" height="270" rx="10" fill="none" stroke="#2a3870" stroke-width="2" stroke-dasharray="6 5"></rect>
+<text x="440" y="50" fill="#aab3dc" font-size="14" font-family="Helvetica, Arial, sans-serif">one σ: ≤ max_em_iter passes, until ΔE &lt; emtol</text>
+<g fill="none" stroke-width="2">
+<rect x="50" y="80" width="330" height="150" rx="6" stroke="#4fc1c6"></rect>
+<rect x="460" y="80" width="330" height="150" rx="6" stroke="#e8452c"></rect>
+<rect x="890" y="80" width="290" height="110" rx="6" stroke="#f7e463"></rect>
+<rect x="890" y="250" width="290" height="130" rx="6" stroke="#eef1ff"></rect>
+</g>
+<g stroke="#eef1ff" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+<line x1="380" y1="140" x2="458" y2="140"></line>
+<path d="M625 230 C625 275 215 275 215 233"></path>
+<line x1="820" y1="135" x2="888" y2="135"></line>
+<path d="M1035 80 C1035 0 215 0 215 78"></path>
+<line x1="1035" y1="190" x2="1035" y2="248"></line>
+</g>
+<g fill="#eef1ff" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">
+<text x="215" y="108" font-weight="600" font-size="16" fill="#4fc1c6">E-step</text>
+<text x="215" y="136">P<tspan dy="4" font-size="11">ij</tspan><tspan dy="-4"> ∝ exp(−‖T(x</tspan><tspan dy="4" font-size="11">i</tspan><tspan dy="-4">) − y</tspan><tspan dy="4" font-size="11">j</tspan><tspan dy="-4">‖² / 2σ²)</tspan></text>
+<text x="215" y="160" fill="#aab3dc">each scene column normalized,</text>
+<text x="215" y="180" fill="#aab3dc">plus an outlier term (outliers = 1)</text>
+<text x="215" y="210" fill="#aab3dc">gives p1 = row sums, PY</text>
+<text x="625" y="108" font-weight="600" font-size="16" fill="#e8452c">M-step</text>
+<text x="625" y="136">solve for the warp weights W</text>
+<text x="625" y="160" fill="#aab3dc">GRBF: (GᵀdP G + λσ²K) W = Gᵀ(PY − dP X)</text>
+<text x="625" y="180" fill="#aab3dc">TPS: QR splits affine from bending,</text>
+<text x="625" y="200" fill="#aab3dc">one precomputed inverse per run</text>
+<text x="420" y="285" fill="#aab3dc">model moves; energy re-checked</text>
+<text x="1035" y="112" font-weight="600" font-size="16" fill="#f7e463">anneal</text>
+<text x="1035" y="140">σ ← anneal · σ</text>
+<text x="1035" y="164" fill="#aab3dc">e.g. 0.97 per pass</text>
+<text x="640" y="12" fill="#aab3dc">next σ</text>
+<text x="1035" y="278" font-weight="600" font-size="16">stop when</text>
+<text x="1035" y="304" fill="#aab3dc">the model moved less than tol,</text>
+<text x="1035" y="326" fill="#aab3dc">or max_iter passes are done,</text>
+<text x="1035" y="348" fill="#aab3dc">or some scene point is out of</text>
+<text x="1035" y="368" fill="#aab3dc">reach: P has no answer</text>
+</g>
+</svg>

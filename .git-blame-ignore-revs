@@ -1,0 +1,6 @@
+# Commits that only reformat code. `git blame` skips them with
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# and GitHub's blame view reads this file automatically.
+
+# Refactor step 6: clang-format (Google style, 100 columns) (#59)
+478aab2d1a321d2176c0dc994c1634012a4373ee

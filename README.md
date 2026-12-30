@@ -17,6 +17,10 @@ A python implementation (unoptimized and mainly for proof of concept) can be fou
 
 ## Featured Applications
 
+ * [Neuron Tracking with Deep Learning and Targeted Augmentation](https://doi.org/10.1038/s41592-023-02096-3)
+
+Park et al. at EPFL segment and track neurons in the moving and deforming brain of *C. elegans* with a neural network. Instead of annotating many brain postures by hand, their "targeted augmentation" synthesizes annotations for new postures by deforming a few manual ones. In ["Automated neuron tracking inside moving and deforming C. elegans using deep learning and targeted augmentation"](https://doi.org/10.1038/s41592-023-02096-3) (Nature Methods, 2024), when neurons are tracked as 3D volumes, they use our algorithm both for the coarse alignment of whole-brain images and to match the neurons of an annotated volume to those of a new posture, before optical flow refines the deformation: *"The Jian-Vemuri method ignores the identities of the neurons and matches the constellation of point clouds."* Their open-source code, [targettrack](https://github.com/rahi-lab/targettrack), calls both [gmmreg-python](https://github.com/bing-jian/gmmreg-python) and this repository's `gmmreg_demo`.
+
  * [Garment Retexturing](https://www.researchgate.net/publication/327835781_From_2D_to_3D_Geodesic-based_Garment_Matching)
 
  <img src="images/garment_retexturing.png">
@@ -33,6 +37,14 @@ under different conditions and fast execution time. Additionally,
 Gaussian mixtures provide robust results even if
 the shapes have different features, such as different neck
 lines, hand positions and folds."*
+
+ * [Tracking Neurons in a Moving and Deforming Brain](https://doi.org/10.1371/journal.pcbi.1005517)
+
+ <img src="images/celegans_neuron_registration.png" width="720">
+
+To record whole-brain neural activity in freely moving *C. elegans*, Nguyen et al. at Princeton had to keep track of which neuron is which while the worm's head bends and deforms. In ["Automatically tracking neurons in a moving and deforming brain"](https://doi.org/10.1371/journal.pcbi.1005517) (PLOS Computational Biology, 2017), they modified our point set registration algorithm for this. Each brain volume is represented as a Gaussian mixture, one Gaussian per neuron, with the brightness and size of the neuron setting its amplitude and width, and registered to 300 reference volumes with a thin-plate spline deformation (panel A above). The matches form a feature vector for each neuron (B), and clustering these vectors (C) gives each neuron a consistent identity over time (D). The pipeline tracked 156 neurons through an 8-minute recording.
+
+<sub>Figure: Fig 4 of J. P. Nguyen, A. N. Linder, G. S. Plummer, J. W. Shaevitz and A. M. Leifer, "Automatically tracking neurons in a moving and deforming brain", PLOS Comput. Biol. 13(5): e1005517 (2017), [doi:10.1371/journal.pcbi.1005517](https://doi.org/10.1371/journal.pcbi.1005517). © 2017 Nguyen et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized.</sub>
 
  * [Block Assembly for Global Registration of Building Scans](https://3d.bk.tudelft.nl/liangliang/publications/2016/block_assembly/block_assembly.html)
 <p align="middle">
@@ -100,18 +112,22 @@ The transformed fish is written to `C++/testdata/transformed_model.txt`. The exe
 
 [`docs/building.md`](docs/building.md) covers building without Docker, the registration methods, and the configuration files.
 
+To run registrations from a web page instead, with your own point sets or the examples, build as above, run `python3 webapp/server.py` and open http://localhost:8765; see [`webapp/README.md`](webapp/README.md).
+
 ## Reproducing the experiments
 
 * **Stanford dragon stand** (3D rigid; Section 6.1 and Table 2 of the [PAMI'11 paper](gmmreg_PAMI_preprint.pdf)): `expts/dragon/run.sh` registers every pair of scans 24°, 48°, 72° and 96° apart. The current results and how they compare with the paper are in [`docs/implementation_notes.md`](docs/implementation_notes.md#reproducing-the-dragon-experiment).
-* **Stanford lounge** (3D rigid, RGB-D frames): `expts/lounge/run.sh` registers each frame with the frame 5 later. On 2995 pairs, an earlier version of the code had a median rotation error of 0.41° at about 60 ms per pair; see [`docs/lounge_results.md`](docs/lounge_results.md).
+* **Stanford lounge** (3D rigid, RGB-D frames): `expts/lounge/run.sh` registers each frame with the frame 5 later, and so do `bench_golden`'s `lounge` groups. On 2995 pairs the median rotation error is 0.41°, as in the original record, and the median time per pair 5.7 ms on 12 threads (the original record: about 60 ms, on an older CPU); see [`docs/lounge_results.md`](docs/lounge_results.md).
 
 [`expts/README.md`](expts/README.md) explains how to get the data and run both, with Docker or locally.
 
 ## Documentation
 
+* [`docs/algorithms.md`](docs/algorithms.md): illustrated guide to the algorithms: the L2 and KC costs, the rigid, TPS and GRBF transformations, coarse-to-fine optimization, the EM methods and the Gauss transform engines.
 * [`docs/building.md`](docs/building.md): building, testing, running a registration, configuration files.
 * [`expts/README.md`](expts/README.md): the dragon and lounge experiments.
 * [`docs/implementation_notes.md`](docs/implementation_notes.md): reproducing the paper's dragon results, performance of the Gauss transform, fixes and open issues.
-* [`docs/lounge_results.md`](docs/lounge_results.md): earlier results on the lounge dataset.
+* [`docs/lounge_results.md`](docs/lounge_results.md): results on the lounge dataset, then and now.
+* [`docs/performance.md`](docs/performance.md): how fast each release is on the same cases, measured together, and how to add a release.
 * [`docs/paper_review.md`](docs/paper_review.md): a review of the paper's theory, presentation and experiments.
 * [`docs/paper_reception.md`](docs/paper_reception.md): how the paper has been received since 2011.

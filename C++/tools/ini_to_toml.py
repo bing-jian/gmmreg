@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert a gmmreg INI config to TOML.
 
-Reads the INI file with the same rules as the C++ reader (utils/config.cc):
+Reads the INI file with the same rules as the C++ reader (gmmreg/utils/config.cc):
 '[SECTION]' headers, 'key = value' lines, '#' or ';' comment lines, values
 trimmed, first occurrence of a key wins. Comments and key order are kept.
 

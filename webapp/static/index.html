@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gmmreg</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="panel" novalidate autocomplete="off">
+  <h1>gmmreg</h1>
+  <p id="server-error" class="error" role="alert" hidden></p>
+
+  <section>
+    <h2>Point sets</h2>
+    <label class="stack">Example
+      <select id="example"></select>
+    </label>
+    <div class="cloud">
+      <span class="key model" aria-hidden="true"></span>
+      <div><b>Model</b> <span class="hint">moves</span><div id="model-info" class="info"></div></div>
+      <label class="button">Open…<input type="file" id="model-file" accept=".txt,.csv,.xyz,.ply"></label>
+    </div>
+    <div class="cloud">
+      <span class="key scene" aria-hidden="true"></span>
+      <div><b>Scene</b> <span class="hint">stays fixed</span><div id="scene-info" class="info"></div></div>
+      <label class="button">Open…<input type="file" id="scene-file" accept=".txt,.csv,.xyz,.ply"></label>
+    </div>
+    <button type="button" id="swap">Swap model and scene</button>
+  </section>
+
+  <section>
+    <h2>Method</h2>
+    <label class="stack">Transformation and cost
+      <select id="method">
+        <option value="rigid">Rigid, L2 (rigid)</option>
+        <optgroup label="Thin-plate spline">
+          <option value="tps_l2">TPS, L2 (tps_l2)</option>
+          <option value="tps_kc">TPS, kernel correlation (tps_kc)</option>
+          <option value="em_tps">TPS, EM (em_tps)</option>
+        </optgroup>
+        <optgroup label="Gaussian radial basis functions">
+          <option value="grbf_l2">GRBF, L2 (grbf_l2)</option>
+          <option value="grbf_kc">GRBF, kernel correlation (grbf_kc)</option>
+          <option value="em_grbf">GRBF, EM (em_grbf)</option>
+        </optgroup>
+      </select>
+    </label>
+    <div id="control-row">
+      <label class="stack">Control points
+        <select id="control">
+          <option value="model">Every model point</option>
+          <option value="grid">Regular grid over the model</option>
+          <option value="points" id="control-points-option" hidden disabled></option>
+        </select>
+      </label>
+      <label class="inline" id="grid-row">Points per axis
+        <input type="number" id="per-axis" value="5" min="2" max="15" step="1"></label>
+      <label class="button">Open control points…<input type="file" id="control-file" accept=".txt,.csv,.xyz,.ply"></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <label class="check"><input type="checkbox" id="normalize"> Normalize position and scale first</label>
+    <div id="opt-settings">
+      <p class="hint" id="sigma-hint"></p>
+      <table>
+        <thead><tr>
+          <th scope="col">Sigma</th>
+          <th scope="col" class="nonrigid">Lambda</th>
+          <th scope="col">Max evals</th>
+          <th scope="col" class="tps" title="Keep the affine part fixed at this level">Fix affine</th>
+          <th><span class="sr">Remove</span></th>
+        </tr></thead>
+        <tbody id="levels"></tbody>
+      </table>
+      <button type="button" id="add-level">Add level</button>
+      <label class="inline grbf">Beta (basis width)
+        <input type="number" id="beta" value="1" min="0" step="any"></label>
+    </div>
+    <div id="em-settings">
+      <label class="check"><input type="checkbox" id="em-outliers" checked> Allow for outliers</label>
+      <label class="inline">Initial sigma <input type="number" id="em-sigma" value="0.5" step="any"></label>
+      <label class="inline em-grbf">Beta (basis width) <input type="number" id="em-beta" value="1" step="any"></label>
+      <label class="inline">Lambda <input type="number" id="em-lambda" value="1" step="any"></label>
+      <label class="inline">Annealing rate <input type="number" id="em-anneal" value="0.97" step="any"></label>
+      <label class="inline">Max iterations <input type="number" id="em-max_iter" value="80" step="1"></label>
+      <label class="inline">EM steps per iteration <input type="number" id="em-max_em_iter" value="8" step="1"></label>
+    </div>
+  </section>
+
+  <div id="actions">
+    <p id="message" role="status"></p>
+    <button type="submit" id="run" class="primary">Register</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
+  </div>
+</form>
+
+<main>
+  <div id="view">
+    <canvas id="canvas" tabindex="0" aria-label="Point sets. Arrow keys turn or move the view, plus and minus zoom."></canvas>
+    <div id="layers">
+      <label class="check"><input type="checkbox" id="show-model" autocomplete="off" checked><span class="key model"></span>Model</label>
+      <label class="check"><input type="checkbox" id="show-scene" autocomplete="off" checked><span class="key scene"></span>Scene</label>
+      <label class="check" id="show-control-row"><input type="checkbox" id="show-control" autocomplete="off"><span class="key control"></span>Control points</label>
+    </div>
+    <div id="view-buttons">
+      <button type="button" id="reset-view">Reset view</button>
+      <button type="button" id="save-image">Save image</button>
+    </div>
+    <p id="view-help"></p>
+  </div>
+  <div id="result" hidden>
+    <div id="playback">
+      <button type="button" id="play">Play</button>
+      <label for="progress">Before</label>
+      <input type="range" id="progress" min="0" max="1" step="0.001" value="1">
+      <span>After</span>
+    </div>
+    <dl id="stats"></dl>
+    <div id="downloads">
+      <button type="button" id="save-points">Save registered model</button>
+      <a class="button" id="archive" download>Save config and all files</a>
+    </div>
+    <details><summary>Program output</summary><pre id="log"></pre></details>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

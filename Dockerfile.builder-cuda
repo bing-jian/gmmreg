@@ -1,0 +1,19 @@
+# gmmreg-builder plus the CUDA compiler and runtime, for the optional GPU path
+# (cmake -DGMMREG_USE_CUDA=ON). Running the GPU tests needs the NVIDIA
+# Container Toolkit on the host and `docker run --gpus all`; without a GPU the
+# CUDA build still compiles and its GPU tests skip.
+#
+#   docker build -f Dockerfile.builder-cuda -t gmmreg-builder-cuda .
+ARG BASE=ghcr.io/bing-jian/gmmreg-builder:latest
+FROM ${BASE}
+
+ARG CUDA_VERSION=12-8
+RUN apt-get update && apt-get install -y wget ca-certificates && \
+    wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb && \
+    dpkg -i cuda-keyring_1.1-1_all.deb && rm cuda-keyring_1.1-1_all.deb && \
+    apt-get update && apt-get install -y --no-install-recommends \
+        cuda-nvcc-${CUDA_VERSION} cuda-cudart-dev-${CUDA_VERSION} && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV PATH=/usr/local/cuda/bin:${PATH}
+ENV CUDACXX=/usr/local/cuda/bin/nvcc

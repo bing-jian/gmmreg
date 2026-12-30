@@ -3,9 +3,11 @@ function [config] = initialize_config(model, scene, motion)
 config.model = model;
 config.scene = scene;
 config.motion = motion;
-% estimate the scale from the covariance matrix
+% estimate the scale from the covariance matrix: det(C)^(1/(2d)) is the
+% geometric mean of the standard deviations along the principal axes, so it
+% scales linearly with the data. cov(.,1) subtracts the mean and divides by n.
 [n,d] = size(model);
-config.scale = power(det(model'*model/n), 1/(2^d));
+config.scale = power(det(cov(model, 1)), 1/(2*d));
 config.display = 0;
 config.init_param = [ ];
 config.max_iter = 100;

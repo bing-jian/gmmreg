@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 200" aria-label="Which engine runs: the GPU when gpu is on and this is not the last level; otherwise the hash grid when the data are 2-D or 3-D and more than 1 percent of pairs fall within the cutoff; otherwise the k-d tree." width="980" height="200" font-family="Helvetica, Arial, sans-serif" color="#eef1ff"><rect width="100%" height="100%" fill="#0b1433"/>
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#eef1ff"></path></marker></defs>
+<g fill="none" stroke-width="1.6">
+<rect x="10" y="70" width="250" height="60" rx="6" stroke="#eef1ff"></rect>
+<rect x="340" y="10" width="200" height="52" rx="6" stroke="#f7e463"></rect>
+<rect x="340" y="110" width="330" height="70" rx="6" stroke="#eef1ff"></rect>
+<rect x="760" y="70" width="200" height="50" rx="6" stroke="#e8452c"></rect>
+<rect x="760" y="140" width="200" height="50" rx="6" stroke="#4fc1c6"></rect>
+</g>
+<g stroke="#eef1ff" stroke-width="1.6" fill="none" marker-end="url(#ar3)">
+<path d="M260 88 C300 88 300 36 338 36"></path>
+<path d="M260 112 C300 112 300 145 338 145"></path>
+<path d="M670 132 C715 132 715 95 758 95"></path>
+<path d="M670 158 C715 158 715 165 758 165"></path>
+</g>
+<g fill="#eef1ff" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">
+<text x="135" y="96" font-weight="600">gpu = 1 and not</text>
+<text x="135" y="116" font-weight="600">the last level?</text>
+<text x="440" y="34" font-weight="600" fill="#f7e463">GPU</text>
+<text x="440" y="52" fill="#aab3dc" font-size="12.5">single precision</text>
+<text x="505" y="140" font-weight="600">2-D or 3-D, and over 1% of</text>
+<text x="505" y="160" font-weight="600">pairs within the cutoff r?</text>
+<text x="860" y="100" font-weight="600" fill="#e8452c">hash grid</text>
+<text x="860" y="170" font-weight="600" fill="#4fc1c6">k-d tree</text>
+</g>
+<g fill="#aab3dc" font-family="Helvetica, Arial, sans-serif" font-size="12.5">
+<text x="298" y="56">yes</text><text x="298" y="140">no</text><text x="712" y="106">yes</text><text x="712" y="180">no</text>
+</g>
+</svg>

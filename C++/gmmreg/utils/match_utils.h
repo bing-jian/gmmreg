@@ -1,70 +1,64 @@
 #ifndef GMMREG_UTILS_MATCH_UTILS_H_
 #define GMMREG_UTILS_MATCH_UTILS_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <vector>
+
+#include "gmmreg/utils/eigen_types.h"
 
 namespace gmmreg {
 
 template <typename T>
-void ComputeSquaredDistanceMatrix(const vnl_matrix<T>& A, const vnl_matrix<T>& B, vnl_matrix<T>& D);
+void ComputeSquaredDistanceMatrix(const PointSet<T>& A, const PointSet<T>& B, PointSet<T>& D);
 
 template <typename T>
-int SelectPoints(const vnl_matrix<T>& pts, const std::vector<int>& index, vnl_matrix<T>& selected);
+int SelectPoints(const PointSet<T>& pts, const std::vector<int>& index, PointSet<T>& selected);
 
 template <typename T>
-void PickIndices(const vnl_matrix<T>& dist, std::vector<int>& row_index,
-                 std::vector<int>& col_index, const T& threshold);
+void PickIndices(const PointSet<T>& dist, std::vector<int>& row_index, std::vector<int>& col_index,
+                 const T& threshold);
 
 template <typename T>
-void FindNearestPairs(const vnl_matrix<T>& dist, vnl_matrix<int>& pairs, const T& threshold);
+void FindNearestPairs(const PointSet<T>& dist, PointSet<int>& pairs, const T& threshold);
 
 template <typename T>
-int FindWorkingPairs(const vnl_matrix<T>& M, const vnl_matrix<T>& S,
-                     const vnl_matrix<T>& transformed_model, const T& threshold,
-                     vnl_matrix<T>& working_model, vnl_matrix<T>& working_scene);
+int FindWorkingPairs(const PointSet<T>& M, const PointSet<T>& S,
+                     const PointSet<T>& transformed_model, const T& threshold,
+                     PointSet<T>& working_model, PointSet<T>& working_scene);
 
 template <typename T>
-void ComputeSquaredDistanceMatrix(const vnl_matrix<T>& A, const vnl_matrix<T>& B,
-                                  vnl_matrix<T>& D) {
+void ComputeSquaredDistanceMatrix(const PointSet<T>& A, const PointSet<T>& B, PointSet<T>& D) {
   int m = A.rows();
   int n = B.rows();
   // asssert(A.cols()==B.cols());
-  D.set_size(m, n);
-  vnl_vector<T> diff;
+  D.resize(m, n);
 
 #pragma omp for
   for (int i = 0; i < m; ++i) {
     for (int j = 0; j < n; ++j) {
-      diff = A.get_row(i) - B.get_row(j);
-      D(i, j) = diff.squared_magnitude();
+      D(i, j) = (A.row(i) - B.row(j)).squaredNorm();
     }
   }
 }
 
 template <typename T>
-int SelectPoints(const vnl_matrix<T>& pts, const std::vector<int>& index, vnl_matrix<T>& selected) {
+int SelectPoints(const PointSet<T>& pts, const std::vector<int>& index, PointSet<T>& selected) {
   int n = index.size();
   int d = pts.cols();
-  selected.set_size(n, d);
+  selected.resize(n, d);
   for (int i = 0; i < n; ++i) {
-    selected.update(pts.extract(1, d, index[i]), i);
+    selected.row(i) = pts.row(index[i]);
   }
   return n;
 }
 
 template <typename T>
-void FindNearestPairs(const vnl_matrix<T>& dist, vnl_matrix<int>& pairs, const T& threshold) {
+void FindNearestPairs(const PointSet<T>& dist, PointSet<int>& pairs, const T& threshold) {
   int m = dist.rows();
   int n = dist.cols();
-  vnl_vector<int> col_selected;
-  col_selected.set_size(n);
-  col_selected.fill(0);
+  std::vector<int> col_selected(n, 0);
   std::vector<int> row_index, col_index;
   for (int i = 0; i < m; ++i) {
-    T min_dist = dist.get_row(i).min_value();
+    T min_dist = dist.row(i).minCoeff();
     if (min_dist < threshold) {
       for (int j = 0; j < n; ++j) {
         if (dist(i, j) == min_dist && col_selected[j] == 0) {
@@ -75,7 +69,7 @@ void FindNearestPairs(const vnl_matrix<T>& dist, vnl_matrix<int>& pairs, const T
       }
     }
   }
-  pairs.set_size(2, row_index.size());
+  pairs.resize(2, row_index.size());
   for (int i = 0; i < pairs.cols(); ++i) {
     pairs(0, i) = row_index[i];
     pairs(1, i) = col_index[i];
@@ -83,22 +77,17 @@ void FindNearestPairs(const vnl_matrix<T>& dist, vnl_matrix<int>& pairs, const T
 }
 
 template <typename T>
-void PickIndices(const vnl_matrix<T>& dist, std::vector<int>& row_index,
-                 std::vector<int>& col_index, const T& threshold) {
+void PickIndices(const PointSet<T>& dist, std::vector<int>& row_index, std::vector<int>& col_index,
+                 const T& threshold) {
   int m = dist.rows();
   int n = dist.cols();
-  vnl_vector<int> row_flag, col_flag;
-  col_flag.set_size(n);
-  col_flag.fill(0);
-  row_flag.set_size(n);
-  row_flag.fill(0);
+  std::vector<int> col_flag(n, 0);
   for (int i = 0; i < m; ++i) {
-    T min_dist = dist.get_row(i).min_value();
+    T min_dist = dist.row(i).minCoeff();
     if (min_dist < threshold) {
       for (int j = 0; j < n; ++j) {
         if (dist(i, j) == min_dist && col_flag[j] == 0) {
           row_index.push_back(i);
-          row_flag[i] = 1;
           col_index.push_back(j);
           col_flag[j] = 1;
         }
@@ -108,10 +97,10 @@ void PickIndices(const vnl_matrix<T>& dist, std::vector<int>& row_index,
 }
 
 template <typename T>
-int FindWorkingPairs(const vnl_matrix<T>& M, const vnl_matrix<T>& S,
-                     const vnl_matrix<T>& transformed_model, const T& threshold,
-                     vnl_matrix<T>& working_model, vnl_matrix<T>& working_scene) {
-  vnl_matrix<T> dist;
+int FindWorkingPairs(const PointSet<T>& M, const PointSet<T>& S,
+                     const PointSet<T>& transformed_model, const T& threshold,
+                     PointSet<T>& working_model, PointSet<T>& working_scene) {
+  PointSet<T> dist;
   ComputeSquaredDistanceMatrix<T>(transformed_model, S, dist);
   std::vector<int> row_index, col_index;
   PickIndices<T>(dist, row_index, col_index, threshold);

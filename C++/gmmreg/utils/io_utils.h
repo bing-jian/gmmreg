@@ -9,6 +9,8 @@
 #include <iostream>
 #include <string>
 
+#include "gmmreg/utils/vnl_eigen.h"
+
 namespace gmmreg {
 
 // Read entire contents of a file into a string.
@@ -56,6 +58,27 @@ void SaveVectorToAsciiFile(const char* filename, const vnl_vector<T>& x) {
     std::ofstream outfile(filename, std::ios_base::out);
     outfile << x;
   }
+}
+
+// The same for Eigen types, through vnl, which reads and writes the files.
+template <typename T>
+int LoadMatrixFromTxt(const char* filename, PointSet<T>& matrix) {
+  vnl_matrix<T> m;
+  const int rows = LoadMatrixFromTxt(filename, m);
+  if (rows >= 0) matrix = AsEigen(m);
+  return rows;
+}
+
+template <typename T>
+void SaveMatrixToAsciiFile(const char* filename, const PointSet<T>& x) {
+  vnl_matrix<T> m;
+  CopyToVnl(x, m);
+  SaveMatrixToAsciiFile(filename, m);
+}
+
+template <typename T>
+void SaveVectorToAsciiFile(const char* filename, const Vector<T>& x) {
+  SaveVectorToAsciiFile(filename, vnl_vector<T>(x.data(), x.size()));
 }
 
 }  // namespace gmmreg

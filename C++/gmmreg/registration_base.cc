@@ -31,7 +31,7 @@ int RegistrationBase::Run(const std::string& config_file) {
     std::cerr << "Error: cannot read the inputs named in " << config_file << std::endl;
     return -1;
   }
-  vnl_vector<double> params;
+  Vector<double> params;
   const Clock::time_point start = Clock::now();
   StartRegistration(params);
   elapsed_time_in_ms_ = MillisecondsSince(start);
@@ -55,15 +55,15 @@ int RegistrationBase::Initialize(const std::string& config_file) {
   return 0;
 }
 
-int RegistrationBase::SetModelAndScene(const vnl_matrix<double>& model,
-                                       const vnl_matrix<double>& scene) {
+int RegistrationBase::SetModelAndScene(const PointSet<double>& model,
+                                       const PointSet<double>& scene) {
   if (model.cols() != scene.cols()) return -1;
   model_ = model;
   scene_ = scene;
   m_ = model_.rows();
   d_ = model_.cols();
   s_ = scene_.rows();
-  transformed_model_.set_size(m_, d_);
+  transformed_model_.resize(m_, d_);
   return 0;
 }
 
@@ -102,7 +102,7 @@ int RegistrationBase::Prepare(const RegistrationInput& input) {
 }
 
 int RegistrationBase::RunRegistration() {
-  vnl_vector<double> params;
+  Vector<double> params;
   StartRegistration(params);
   if (normalize_) {
     DenormalizeAll();
@@ -122,13 +122,13 @@ int RegistrationBase::RunWithData(const RegistrationInput& input) {
 
 int RegistrationBase::PrepareInput(const std::string& config_file) {
   const std::string model_file = gmmreg::GetConfigString(common_section_, "model", "", config_file);
-  vnl_matrix<double> model;
+  PointSet<double> model;
   if (LoadMatrixFromTxt(model_file.c_str(), model) < 0) {
     return -1;
   }
 
   const std::string scene_file = gmmreg::GetConfigString(common_section_, "scene", "", config_file);
-  vnl_matrix<double> scene;
+  PointSet<double> scene;
   if (LoadMatrixFromTxt(scene_file.c_str(), scene) < 0) {
     return -1;
   }
@@ -163,21 +163,18 @@ void RegistrationBase::DenormalizeAll() {
 }
 
 void RegistrationBase::SaveElapsedTime(const std::string& config_file) {
-  vnl_vector<double> elapsed_time;
-  elapsed_time.set_size(1);
-  elapsed_time[0] = elapsed_time_in_ms_;
+  const Vector<double> elapsed_time = Vector<double>::Constant(1, elapsed_time_in_ms_);
   const std::string elapsed_time_file =
       gmmreg::GetConfigString(this->common_section_, "elapsed_time_in_ms", "", config_file);
 
   SaveVectorToAsciiFile(elapsed_time_file.c_str(), elapsed_time);
 }
 
-void RegistrationBase::SaveTransformed(const char* filename, const vnl_vector<double>& params,
+void RegistrationBase::SaveTransformed(const char* filename, const Vector<double>& params,
                                        const std::string& config_file) {
-  std::ofstream outfile(filename, std::ios_base::out);
   PerformTransform(params);
   DenormalizeAll();
-  transformed_model_.print(outfile);
+  SaveMatrixToAsciiFile(filename, transformed_model_);
 
   const std::string correspondence_section = "CORRESPONDENCE";
   int num = gmmreg::GetConfigInt(correspondence_section, "num_of_thresholds", 0, config_file);
@@ -195,9 +192,8 @@ void RegistrationBase::SaveTransformed(const char* filename, const vnl_vector<do
     } else {
       interval = (max_threshold - min_threshold) / (num - 1);
     }
-    // vnl_matrix<double> working_M, working_S;
-    vnl_matrix<double> dist;
-    vnl_matrix<int> pairs;
+    PointSet<double> dist;
+    PointSet<int> pairs;
     ComputeSquaredDistanceMatrix(transformed_model_, scene_, dist);
     for (int i = 0; i < num; ++i) {
       double threshold = min_threshold + i * interval;
@@ -243,7 +239,7 @@ void RegistrationBase::NormalizeModelAndScene() {
 }
 
 void RegistrationBase::SaveJsonOutput(const std::string& config_file,
-                                      const vnl_vector<double>& params) {
+                                      const Vector<double>& params) {
   const std::string json_file =
       gmmreg::GetConfigString(common_section_, "output_json", "", config_file);
   SaveOutputToJson(json_file.c_str(), params, transformed_model_, elapsed_time_in_ms_,

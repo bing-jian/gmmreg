@@ -8,25 +8,29 @@
 #include <vnl/vnl_cost_function.h>
 #include <vnl/vnl_vector.h>
 
+#include <algorithm>
 #include <vector>
 
 namespace {
 
-using Vector = vnl_vector<double>;
+using Vector = gmmreg::Vector<double>;
+using VnlVector = vnl_vector<double>;
 
 // The extended Rosenbrock function, with its minimum 0 at (1, ..., 1).
-double Rosenbrock(const Vector& x) {
+template <typename V>
+double Rosenbrock(const V& x) {
   double sum = 0;
-  for (unsigned i = 0; i + 1 < x.size(); ++i) {
+  for (int i = 0; i + 1 < int(x.size()); ++i) {
     const double a = x[i + 1] - x[i] * x[i], b = 1 - x[i];
     sum += 100 * a * a + b * b;
   }
   return sum;
 }
 
-void RosenbrockGradient(const Vector& x, Vector* g) {
-  g->fill(0);
-  for (unsigned i = 0; i + 1 < x.size(); ++i) {
+template <typename V>
+void RosenbrockGradient(const V& x, V* g) {
+  for (int i = 0; i < int(x.size()); ++i) (*g)[i] = 0;
+  for (int i = 0; i + 1 < int(x.size()); ++i) {
     const double a = x[i + 1] - x[i] * x[i];
     (*g)[i] += -400 * a * x[i] - 2 * (1 - x[i]);
     (*g)[i + 1] += 200 * a;
@@ -57,30 +61,35 @@ class VnlFunction : public vnl_cost_function {
  public:
   explicit VnlFunction(int n, double gradient_sign = 1)
       : vnl_cost_function(n), sign_(gradient_sign) {}
-  double f(const Vector& x) override {
+  double f(const VnlVector& x) override {
     trace.push_back(x);
     return Rosenbrock(x);
   }
-  void gradf(const Vector& x, Vector& g) override {
+  void gradf(const VnlVector& x, VnlVector& g) override {
     RosenbrockGradient(x, &g);
     g *= sign_;
   }
-  std::vector<Vector> trace;
+  std::vector<VnlVector> trace;
 
  private:
   double sign_;
 };
 
-Vector Start(int n) {
-  Vector x(n);
+template <typename V = Vector>
+V Start(int n) {
+  V x(n);
   for (int i = 0; i < n; ++i) x[i] = i % 2 == 0 ? -1.2 : 1.0 + 0.01 * i;
   return x;
 }
 
-void ExpectSameTrace(const std::vector<Vector>& actual, const std::vector<Vector>& expected) {
+bool Same(const Vector& a, const VnlVector& b) {
+  return a.size() == int(b.size()) && std::equal(b.begin(), b.end(), a.data());
+}
+
+void ExpectSameTrace(const std::vector<Vector>& actual, const std::vector<VnlVector>& expected) {
   ASSERT_EQ(actual.size(), expected.size());
   for (size_t k = 0; k < actual.size(); ++k) {
-    ASSERT_TRUE(actual[k] == expected[k]) << "evaluation " << k;
+    ASSERT_TRUE(Same(actual[k], expected[k])) << "evaluation " << k;
   }
 }
 
@@ -96,12 +105,13 @@ TEST_P(LbfgsTest, MatchesVnl) {
     vnl_lbfgs expected(vnl_func);
     minimizer.set_max_function_evals(max_evals);
     expected.set_max_function_evals(max_evals);
-    Vector x = Start(n), y = Start(n);
+    Vector x = Start(n);
+    VnlVector y = Start<VnlVector>(n);
     const bool converged = minimizer.Minimize(&x);
     EXPECT_EQ(converged, expected.minimize(y));
     EXPECT_EQ(converged, max_evals == 2000);
     EXPECT_EQ(minimizer.reached_max_evals(), !converged);
-    EXPECT_TRUE(x == y);
+    EXPECT_TRUE(Same(x, y));
     EXPECT_EQ(minimizer.num_evaluations(), expected.get_num_evaluations());
     EXPECT_EQ(minimizer.num_iterations(), expected.get_num_iterations());
     ExpectSameTrace(func.trace, vnl_func.trace);
@@ -114,12 +124,13 @@ TEST_P(LbfgsTest, FailedLineSearchMatchesVnl) {
   VnlFunction vnl_func(n, -1);
   gmmreg::LbfgsMinimizer minimizer(&func);
   vnl_lbfgs expected(vnl_func);
-  Vector x = Start(n), y = Start(n);
+  Vector x = Start(n);
+  VnlVector y = Start<VnlVector>(n);
   EXPECT_FALSE(minimizer.Minimize(&x));
   EXPECT_FALSE(expected.minimize(y));
   EXPECT_FALSE(minimizer.reached_max_evals());
   EXPECT_LT(expected.get_failure_code(), 0);
-  EXPECT_TRUE(x == y);
+  EXPECT_TRUE(Same(x, y));
   ExpectSameTrace(func.trace, vnl_func.trace);
 }
 
@@ -133,7 +144,7 @@ TEST_P(LbfgsTest, LbfgsbMatchesVnl) {
       gmmreg::LbfgsbMinimizer minimizer(&func);
       vnl_lbfgsb expected(vnl_func);
       vnl_vector<long> type(n, 0);
-      Vector lower_bound(n, 0.0), upper_bound(n, 0.0);
+      VnlVector lower_bound(n, 0.0), upper_bound(n, 0.0);
       for (int i = 0; i < n; i += 2) {
         minimizer.SetBounds(i, -1.5, upper);
         type[i] = 2;
@@ -145,10 +156,11 @@ TEST_P(LbfgsTest, LbfgsbMatchesVnl) {
       expected.set_upper_bound(upper_bound);
       minimizer.set_max_function_evals(max_evals);
       expected.set_max_function_evals(max_evals);
-      Vector x = Start(n), y = Start(n);
+      Vector x = Start(n);
+      VnlVector y = Start<VnlVector>(n);
       EXPECT_EQ(minimizer.Minimize(&x), expected.minimize(y));
       EXPECT_EQ(minimizer.failed(), expected.get_failure_code() < 0);
-      EXPECT_TRUE(x == y);
+      EXPECT_TRUE(Same(x, y));
       EXPECT_EQ(minimizer.num_evaluations(), expected.get_num_evaluations());
       EXPECT_EQ(minimizer.num_iterations(), expected.get_num_iterations());
       ExpectSameTrace(func.trace, vnl_func.trace);

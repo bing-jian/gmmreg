@@ -14,17 +14,17 @@ class EmRegistration : public RegistrationBase {
   // params: n x d matrix (zero = identity displacement). Returns -1, changing
   // nothing, if it has another shape.
   // Call after Prepare() so that n_ and d_ are known.
-  int SetInitParams(const vnl_matrix<double>& params);
+  int SetInitParams(const PointSet<double>& params);
 
  private:
-  void StartRegistration(vnl_vector<double>&) override;
+  void StartRegistration(Vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
   int SetInitParams(const std::string& config_file) override;
-  void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
+  void SaveResults(const std::string& config_file, const Vector<double>&) override;
   int PrepareInput(const std::string& config_file) override;
-  void PerformTransform(const vnl_vector<double>&) override;
-  void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
-                       vnl_matrix<double>& grad_all) override {};
+  void PerformTransform(const Vector<double>&) override;
+  void ComputeGradient(const double lambda, const PointSet<double>& gradient,
+                       PointSet<double>& grad_all) override {};
   void PrepareOwnOptions(const std::string& config_file) override;
   virtual double UpdateParam() = 0;
 
@@ -39,8 +39,8 @@ class EmRegistration : public RegistrationBase {
   double em_tol_, tol_, beta_, anneal_;
   int max_iter_, max_em_iter_, outliers_;
   // From the E step (ComputePStats): p1_[i] = sum_j P(i, j), py_ = P * scene.
-  vnl_vector<double> p1_;
-  vnl_matrix<double> py_;
+  Vector<double> p1_;
+  PointSet<double> py_;
   double eps_;
 };
 

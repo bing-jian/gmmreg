@@ -5,7 +5,7 @@
 
 namespace gmmreg {
 
-double RigidCostFunction::Eval(const double& f, vnl_matrix<double>* g) {
+double RigidCostFunction::Eval(const double& f, PointSet<double>* g) {
   // L2 version and KC version are equivalent in the rigid case.
   *g = -*g;
   return -f;
@@ -14,20 +14,20 @@ double RigidCostFunction::Eval(const double& f, vnl_matrix<double>* g) {
 bool RigidCostFunction::GpuGaussTransform(double* energy) {
   if (!gpu_) return false;
   if (!gpu_terms_) gpu_terms_.reset(new CudaGaussTerms);
-  const vnl_matrix<double>& scene = base_->scene_;
-  const vnl_matrix<double>& moving = base_->transformed_model_;
+  const PointSet<double>& scene = base_->scene_;
+  const PointSet<double>& moving = base_->transformed_model_;
   if (gpu_scene_stale_) {
-    if (!gpu_terms_->SetScene(scene.data_block(), scene.rows(), scene.cols())) {
+    if (!gpu_terms_->SetScene(scene.data(), scene.rows(), scene.cols())) {
       return false;
     }
     gpu_scene_stale_ = false;
   }
-  return gpu_terms_->Compute(moving.data_block(), moving.rows(), scale_,
-                             scale_ * kDefaultEpsilonCoefficient, energy, gradient_.data_block(),
-                             nullptr, nullptr);
+  return gpu_terms_->Compute(moving.data(), moving.rows(), scale_,
+                             scale_ * kDefaultEpsilonCoefficient, energy, gradient_.data(), nullptr,
+                             nullptr);
 }
 
-double RigidCostFunction::f(const vnl_vector<double>& x) {
+double RigidCostFunction::f(const Vector<double>& x) {
   base_->PerformTransform(x);
   double gpu_energy = 0;
   if (GpuGaussTransform(&gpu_energy)) return Eval(gpu_energy, &gradient_);
@@ -42,7 +42,7 @@ double RigidCostFunction::f(const vnl_vector<double>& x) {
   return Eval(energy, &gradient_);
 }
 
-void RigidCostFunction::gradf(const vnl_vector<double>& x, vnl_vector<double>& g) {
+void RigidCostFunction::gradf(const Vector<double>& x, Vector<double>& g) {
   /*     case 'rigid2d'
    *         [f, grad] = rigid_costfunc(transformed_model, scene, scale);
    *         grad = grad';
@@ -55,81 +55,37 @@ void RigidCostFunction::gradf(const vnl_vector<double>& x, vnl_vector<double>& g
    *         g(3) = sum(sum(grad.*r));
    *
    */
-  int i = 0;
-  vnl_matrix<double> r;
-  vnl_matrix<double> gm;
+  const Vector<double> translation_gradient = gradient_.colwise().sum().transpose();
+  const PointSet<double> gm = gradient_.transpose() * base_->model_;
   if (d_ == 2) {  // rigid2d
-    g[0] = gradient_.get_column(0).sum();
-    g[1] = gradient_.get_column(1).sum();
-    r.set_size(2, 2);
-    double theta = x[2];
-    r[0][0] = -sin(theta);
-    r[0][1] = -cos(theta);
-    r[1][0] = cos(theta);
-    r[1][1] = -sin(theta);
-    gm = gradient_.transpose() * base_->model_;
-    g[2] = 0;
-    for (i = 0; i < 2; ++i) {
-      for (int j = 0; j < 2; ++j) {
-        g[2] += r[i][j] * gm[i][j];
-      }
-    }
+    const double theta = x[2];
+    PointSet<double> r(2, 2);
+    r << -sin(theta), -cos(theta), cos(theta), -sin(theta);
+    g.head(2) = translation_gradient;
+    g[2] = r.cwiseProduct(gm).sum();
   } else if (d_ == 3) {  // rigid3d
-                         /*
-                          *     case 'rigid3d'
-                          *        [f,grad] = rigid_costfunc(transformed_model, scene, scale);
-                          *         [r,gq] = quaternion2rotation(param(1:4));
-                          *         grad = grad';
-                          *         gm = grad*model;
-                          *         g(1) = sum(sum(gm.*gq{1}));
-                          *         g(2) = sum(sum(gm.*gq{2}));
-                          *         g(3) = sum(sum(gm.*gq{3}));
-                          *         g(4) = sum(sum(gm.*gq{4}));
-                          *         g(5) = sum(grad(1,:));
-                          *         g(6) = sum(grad(2,:));
-                          *         g(7) = sum(grad(3,:));
-                          */
-    g[4] = gradient_.get_column(0).sum();
-    g[5] = gradient_.get_column(1).sum();
-    g[6] = gradient_.get_column(2).sum();
-
-    vnl_vector<double> q;
-    q.set_size(4);
-    for (i = 0; i < 4; ++i) {
-      q[i] = x[i];
-    }
-    r.set_size(3, 3);
-    vnl_matrix<double> g1, g2, g3, g4;
-    g1.set_size(3, 3);
-    g2.set_size(3, 3);
-    g3.set_size(3, 3);
-    g4.set_size(3, 3);
+    /*
+     *     case 'rigid3d'
+     *        [f,grad] = rigid_costfunc(transformed_model, scene, scale);
+     *         [r,gq] = quaternion2rotation(param(1:4));
+     *         grad = grad';
+     *         gm = grad*model;
+     *         g(1) = sum(sum(gm.*gq{1}));
+     *         g(2) = sum(sum(gm.*gq{2}));
+     *         g(3) = sum(sum(gm.*gq{3}));
+     *         g(4) = sum(sum(gm.*gq{4}));
+     *         g(5) = sum(grad(1,:));
+     *         g(6) = sum(grad(2,:));
+     *         g(7) = sum(grad(3,:));
+     */
+    const Vector<double> q = x.head(4);
+    PointSet<double> r(3, 3), g1(3, 3), g2(3, 3), g3(3, 3), g4(3, 3);
     Quaternion2Rotation<double>(q, r, g1, g2, g3, g4);
-    gm = gradient_.transpose() * base_->model_;
-    g[0] = 0;
-    for (i = 0; i < 3; ++i) {
-      for (int j = 0; j < 3; ++j) {
-        g[0] += g1[i][j] * gm[i][j];
-      }
-    }
-    g[1] = 0;
-    for (i = 0; i < 3; ++i) {
-      for (int j = 0; j < 3; ++j) {
-        g[1] += g2[i][j] * gm[i][j];
-      }
-    }
-    g[2] = 0;
-    for (i = 0; i < 3; ++i) {
-      for (int j = 0; j < 3; ++j) {
-        g[2] += g3[i][j] * gm[i][j];
-      }
-    }
-    g[3] = 0;
-    for (i = 0; i < 3; ++i) {
-      for (int j = 0; j < 3; ++j) {
-        g[3] += g4[i][j] * gm[i][j];
-      }
-    }
+    g[0] = g1.cwiseProduct(gm).sum();
+    g[1] = g2.cwiseProduct(gm).sum();
+    g[2] = g3.cwiseProduct(gm).sum();
+    g[3] = g4.cwiseProduct(gm).sum();
+    g.tail(3) = translation_gradient;
   }
 }
 

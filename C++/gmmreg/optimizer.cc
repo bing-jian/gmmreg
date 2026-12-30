@@ -20,7 +20,7 @@ bool StartsWith(const char* text, const char* prefix) {
 
 }  // namespace
 
-bool LbfgsMinimizer::Minimize(vnl_vector<double>* x) {
+bool LbfgsMinimizer::Minimize(Vector<double>* x) {
   long n = func_->get_number_of_unknowns();
   long m = kMemory;
 
@@ -32,8 +32,8 @@ bool LbfgsMinimizer::Minimize(vnl_vector<double>* x) {
   double xtol = 1e-16;
   long iflag = 0;
 
-  vnl_vector<double> g(n), diag(n), w(n * (2 * m + 1) + 2 * m);
-  vnl_vector<double> best_x;
+  Vector<double> g(n), diag(n), w(n * (2 * m + 1) + 2 * m);
+  Vector<double> best_x;
   double best_f = 0;
   num_evaluations_ = 0;
   num_iterations_ = 0;
@@ -44,8 +44,8 @@ bool LbfgsMinimizer::Minimize(vnl_vector<double>* x) {
       best_x = *x;
       best_f = f;
     }
-    v3p_netlib_lbfgs_(&n, &m, x->data_block(), &f, g.data_block(), &diagco, diag.data_block(),
-                      iprint, &eps, &xtol, w.data_block(), &iflag, &state);
+    v3p_netlib_lbfgs_(&n, &m, x->data(), &f, g.data(), &diagco, diag.data(), iprint, &eps, &xtol,
+                      w.data(), &iflag, &state);
     ++num_evaluations_;
     ++num_iterations_;  // like vnl_lbfgs, counts evaluations
     if (iflag == 0) {
@@ -81,7 +81,7 @@ void LbfgsbMinimizer::SetBounds(int i, double lower, double upper) {
   upper_[i] = upper;
 }
 
-bool LbfgsbMinimizer::Minimize(vnl_vector<double>* x) {
+bool LbfgsbMinimizer::Minimize(Vector<double>* x) {
   ResizeBounds();
   const long n = func_->get_number_of_unknowns();
   const long m = kMemory;
@@ -90,7 +90,7 @@ bool LbfgsbMinimizer::Minimize(vnl_vector<double>* x) {
   const long iprint = -1;  // no output
 
   double f = 0;
-  vnl_vector<double> g(n);
+  Vector<double> g(n);
   std::vector<double> wa(2 * m * n + 11 * m * m + 5 * n + 8 * m);
   std::vector<long> iwa(3 * n);
   char task[61] = "START                                                       ";
@@ -98,16 +98,16 @@ bool LbfgsbMinimizer::Minimize(vnl_vector<double>* x) {
   long lsave[4] = {}, isave[44] = {};
   double dsave[29] = {};
 
-  vnl_vector<double> best_x(*x);
+  Vector<double> best_x(*x);
   double best_f = 0;
   num_evaluations_ = 0;
   num_iterations_ = 0;
   failed_ = false;
   bool converged = false;
   while (true) {
-    v3p_netlib_setulb_(&n, &m, x->data_block(), lower_.data(), upper_.data(), bound_type_.data(),
-                       &f, g.data_block(), &factr, &pgtol, wa.data(), iwa.data(), task, &iprint,
-                       csave, lsave, isave, dsave);
+    v3p_netlib_setulb_(&n, &m, x->data(), lower_.data(), upper_.data(), bound_type_.data(), &f,
+                       g.data(), &factr, &pgtol, wa.data(), iwa.data(), task, &iprint, csave, lsave,
+                       isave, dsave);
     if (StartsWith(task, "FG")) {
       f = func_->f(*x);
       func_->gradf(*x, g);

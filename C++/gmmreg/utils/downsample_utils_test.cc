@@ -1,7 +1,6 @@
 #include "gmmreg/utils/downsample_utils.h"
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include <cmath>
 #include <memory>
@@ -10,7 +9,7 @@ namespace gmmreg {
 namespace {
 
 template <typename T>
-std::unique_ptr<NanoflannTree<T>> MakeTree(const vnl_matrix<T>& pts) {
+std::unique_ptr<NanoflannTree<T>> MakeTree(const PointSet<T>& pts) {
   auto tree = std::make_unique<NanoflannTree<T>>(pts);
   tree->tree.buildIndex();
   return tree;
@@ -18,43 +17,43 @@ std::unique_ptr<NanoflannTree<T>> MakeTree(const vnl_matrix<T>& pts) {
 
 // Output row count must not exceed input row count
 TEST(CreateSparseNodes, OutputNotLargerThanInput) {
-  vnl_matrix<double> pts(10, 2);
+  PointSet<double> pts(10, 2);
   for (int i = 0; i < 10; ++i) {
     pts(i, 0) = i * 1.0;
     pts(i, 1) = 0.0;
   }
   auto result = CreateSparseNodes(*MakeTree(pts), 0.5);
-  EXPECT_LE(result.rows(), 10u);
-  EXPECT_EQ(result.cols(), 2u);
+  EXPECT_LE(result.rows(), 10);
+  EXPECT_EQ(result.cols(), 2);
 }
 
 // Radius larger than the whole point set → exactly one output point
 TEST(CreateSparseNodes, LargeRadiusGivesOnePoint) {
-  vnl_matrix<double> pts(5, 2);
+  PointSet<double> pts(5, 2);
   for (int i = 0; i < 5; ++i) {
     pts(i, 0) = i * 1.0;
     pts(i, 1) = 0.0;
   }
   // max spread is 4; radius 10 covers all points from any seed
   auto result = CreateSparseNodes(*MakeTree(pts), 10.0);
-  EXPECT_EQ(result.rows(), 1u);
+  EXPECT_EQ(result.rows(), 1);
 }
 
 // Radius smaller than minimum inter-point spacing → all points kept
 TEST(CreateSparseNodes, SmallRadiusKeepsAllPoints) {
-  vnl_matrix<double> pts(5, 2);
+  PointSet<double> pts(5, 2);
   for (int i = 0; i < 5; ++i) {
     pts(i, 0) = i * 10.0;
     pts(i, 1) = 0.0;
   }
   // spacing = 10; radius 0.1 cannot remove any neighbour
   auto result = CreateSparseNodes(*MakeTree(pts), 0.1);
-  EXPECT_EQ(result.rows(), 5u);
+  EXPECT_EQ(result.rows(), 5);
 }
 
 // Every row of the output must appear verbatim in the input
 TEST(CreateSparseNodes, OutputIsSubsetOfInput) {
-  vnl_matrix<double> pts(6, 2);
+  PointSet<double> pts(6, 2);
   for (int i = 0; i < 6; ++i) {
     pts(i, 0) = i * 2.0;
     pts(i, 1) = 0.0;
@@ -72,7 +71,7 @@ TEST(CreateSparseNodes, OutputIsSubsetOfInput) {
 
 // No two output points may be closer than dist_radius to each other
 TEST(CreateSparseNodes, OutputPointsMutuallyBeyondRadius) {
-  vnl_matrix<double> pts(15, 2);
+  PointSet<double> pts(15, 2);
   for (int i = 0; i < 15; ++i) {
     pts(i, 0) = i * 1.0;
     pts(i, 1) = 0.0;

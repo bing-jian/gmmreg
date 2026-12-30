@@ -3,7 +3,6 @@
 #include <gtest/gtest.h>
 #include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
 
 #include <cmath>
 #include <cstdlib>
@@ -61,9 +60,9 @@ TEST(GaussianAffinityMatrix, SwapTransposesResult) {
 
 // U is m×n and K is n×n
 TEST(ComputeTPSKernel, OutputSizes) {
-  vnl_matrix<double> model(4, 2), ctrl(3, 2);
-  model.fill(0);
-  ctrl.fill(0);
+  PointSet<double> model(4, 2), ctrl(3, 2);
+  model.setZero();
+  ctrl.setZero();
   // Scatter points so they are distinct and r > eps
   for (int i = 0; i < 4; ++i) {
     model(i, 0) = i * 1.0;
@@ -73,38 +72,38 @@ TEST(ComputeTPSKernel, OutputSizes) {
     ctrl(i, 0) = i * 1.5;
     ctrl(i, 1) = 1.0;
   }
-  vnl_matrix<double> U, K;
+  DenseMatrix<double> U, K;
   ComputeTPSKernel(model, ctrl, U, K);
-  EXPECT_EQ(U.rows(), 4u);
-  EXPECT_EQ(U.cols(), 3u);
-  EXPECT_EQ(K.rows(), 3u);
-  EXPECT_EQ(K.cols(), 3u);
+  EXPECT_EQ(U.rows(), 4);
+  EXPECT_EQ(U.cols(), 3);
+  EXPECT_EQ(K.rows(), 3);
+  EXPECT_EQ(K.cols(), 3);
 }
 
 // Diagonal of K is 0 (same point: r = 0, skipped by eps guard)
 TEST(ComputeTPSKernel, KDiagonalZero2D) {
-  vnl_matrix<double> pts(3, 2);
+  PointSet<double> pts(3, 2);
   pts(0, 0) = 0.0;
   pts(0, 1) = 0.0;
   pts(1, 0) = 1.0;
   pts(1, 1) = 0.0;
   pts(2, 0) = 0.0;
   pts(2, 1) = 1.0;
-  vnl_matrix<double> U, K;
+  DenseMatrix<double> U, K;
   ComputeTPSKernel(pts, pts, U, K);
   for (int i = 0; i < 3; ++i) EXPECT_NEAR(K(i, i), 0.0, 1e-10) << "K(" << i << "," << i << ") != 0";
 }
 
 // K must be symmetric
 TEST(ComputeTPSKernel, KSymmetric2D) {
-  vnl_matrix<double> pts(3, 2);
+  PointSet<double> pts(3, 2);
   pts(0, 0) = 0.0;
   pts(0, 1) = 0.0;
   pts(1, 0) = 1.0;
   pts(1, 1) = 0.0;
   pts(2, 0) = 0.0;
   pts(2, 1) = 1.0;
-  vnl_matrix<double> U, K;
+  DenseMatrix<double> U, K;
   ComputeTPSKernel(pts, pts, U, K);
   for (int i = 0; i < 3; ++i)
     for (int j = 0; j < 3; ++j) EXPECT_NEAR(K(i, j), K(j, i), 1e-10);
@@ -114,14 +113,14 @@ TEST(ComputeTPSKernel, KSymmetric2D) {
 
 // When model == ctrl_pts the function sets K = G
 TEST(ComputeGaussianKernel, GEqualsKWhenModelIsCtrlPts) {
-  vnl_matrix<double> pts(3, 2);
+  PointSet<double> pts(3, 2);
   pts(0, 0) = 0.0;
   pts(0, 1) = 0.0;
   pts(1, 0) = 1.0;
   pts(1, 1) = 0.0;
   pts(2, 0) = 0.5;
   pts(2, 1) = 0.5;
-  vnl_matrix<double> G, K;
+  DenseMatrix<double> G, K;
   ComputeGaussianKernel(pts, pts, G, K, 1.0);
   for (int i = 0; i < 3; ++i)
     for (int j = 0; j < 3; ++j) EXPECT_NEAR(G(i, j), K(i, j), 1e-10);
@@ -129,21 +128,21 @@ TEST(ComputeGaussianKernel, GEqualsKWhenModelIsCtrlPts) {
 
 // Diagonal of G is 1.0 when model == ctrl_pts (distance 0 → exp(0) = 1)
 TEST(ComputeGaussianKernel, DiagonalIsOneWhenModelIsCtrlPts) {
-  vnl_matrix<double> pts(3, 2);
+  PointSet<double> pts(3, 2);
   pts(0, 0) = 0.0;
   pts(0, 1) = 0.0;
   pts(1, 0) = 1.0;
   pts(1, 1) = 0.0;
   pts(2, 0) = 0.5;
   pts(2, 1) = 0.5;
-  vnl_matrix<double> G, K;
+  DenseMatrix<double> G, K;
   ComputeGaussianKernel(pts, pts, G, K, 1.0);
   for (int i = 0; i < 3; ++i) EXPECT_NEAR(G(i, i), 1.0, 1e-10) << "G(" << i << "," << i << ") != 1";
 }
 
 // K is symmetric (ctrl_pts self-affinity)
 TEST(ComputeGaussianKernel, KSymmetric) {
-  vnl_matrix<double> model(4, 2), ctrl(3, 2);
+  PointSet<double> model(4, 2), ctrl(3, 2);
   model(0, 0) = 0.1;
   model(0, 1) = 0.2;
   model(1, 0) = 0.5;
@@ -158,146 +157,120 @@ TEST(ComputeGaussianKernel, KSymmetric) {
   ctrl(1, 1) = 0.1;
   ctrl(2, 0) = 0.3;
   ctrl(2, 1) = 0.8;
-  vnl_matrix<double> G, K;
+  DenseMatrix<double> G, K;
   ComputeGaussianKernel(model, ctrl, G, K, 1.0);
   for (int i = 0; i < 3; ++i)
     for (int j = 0; j < 3; ++j) EXPECT_NEAR(K(i, j), K(j, i), 1e-10);
 }
 
-// ── ComputeTPSKernel matches the earlier implementation ──────────────────────
+// ── ComputeTPSKernel matches its definition ──────────────────────────────────
 
 namespace {
 
-vnl_matrix<double> RandomPoints(int rows, int cols, unsigned seed) {
+PointSet<double> RandomPoints(int rows, int cols, unsigned seed) {
   std::srand(seed);
-  vnl_matrix<double> m(rows, cols);
+  PointSet<double> m(rows, cols);
   for (int i = 0; i < rows; ++i)
     for (int j = 0; j < cols; ++j) m(i, j) = std::rand() / double(RAND_MAX) * 2.0 - 1.0;
   return m;
 }
 
-// The implementation before the allocation-free rewrite, kept to check that
-// the rewrite computes the same bits.
-void ReferenceTPSKernel(const vnl_matrix<double>& model, const vnl_matrix<double>& ctrl_pts,
-                        vnl_matrix<double>& U, vnl_matrix<double>& K) {
+// The definition, pair by pair.
+void ReferenceTPSKernel(const PointSet<double>& model, const PointSet<double>& ctrl_pts,
+                        DenseMatrix<double>& U, DenseMatrix<double>& K) {
   const int m = model.rows(), n = ctrl_pts.rows(), d = ctrl_pts.cols();
-  U.set_size(m, n);
-  U.fill(0);
-  K.set_size(n, n);
-  K.fill(0);
-  for (int i = 0; i < m; ++i)
-    for (int j = 0; j < n; ++j) {
-      vnl_vector<double> v = model.get_row(i) - ctrl_pts.get_row(j);
-      if (d == 2) {
-        double r = v.squared_magnitude();
-        if (r > 1e-6) U(i, j) = r * log(r) / 2;
-      } else if (d == 3) {
-        U(i, j) = -v.two_norm();
-      }
-    }
-  for (int i = 0; i < n; ++i)
-    for (int j = i + 1; j < n; ++j) {
-      vnl_vector<double> v = ctrl_pts.get_row(i) - ctrl_pts.get_row(j);
-      if (d == 2) {
-        double r = v.squared_magnitude();
-        if (r > 1e-6) K(i, j) = r * log(r) / 2;
-      } else if (d == 3) {
-        K(i, j) = -v.two_norm();
-      }
-      K(j, i) = K(i, j);
-    }
+  const auto basis = [d](double r2) {
+    if (d == 3) return -std::sqrt(r2);
+    return r2 > 1e-6 ? r2 * std::log(r2) / 2 : 0.0;
+  };
+  U.resize(m, n);
+  K.resize(n, n);
+  for (int j = 0; j < n; ++j) {
+    for (int i = 0; i < m; ++i) U(i, j) = basis((model.row(i) - ctrl_pts.row(j)).squaredNorm());
+    for (int i = 0; i < n; ++i) K(i, j) = basis((ctrl_pts.row(i) - ctrl_pts.row(j)).squaredNorm());
+  }
 }
 
 }  // namespace
 
-TEST(ComputeTPSKernel, MatchesReferenceBitForBit) {
+TEST(ComputeTPSKernel, MatchesReference) {
   for (int d : {2, 3}) {
-    vnl_matrix<double> model = RandomPoints(40, d, 1), ctrl = RandomPoints(12, d, 2);
-    vnl_matrix<double> U, K, U_ref, K_ref;
+    PointSet<double> model = RandomPoints(40, d, 1), ctrl = RandomPoints(12, d, 2);
+    DenseMatrix<double> U, K, U_ref, K_ref;
     ComputeTPSKernel(model, ctrl, U, K);
     ReferenceTPSKernel(model, ctrl, U_ref, K_ref);
-    EXPECT_TRUE(U == U_ref) << "d=" << d;
-    EXPECT_TRUE(K == K_ref) << "d=" << d;
+    EXPECT_LT((U - U_ref).cwiseAbs().maxCoeff(), 1e-14) << "d=" << d;
+    EXPECT_LT((K - K_ref).cwiseAbs().maxCoeff(), 1e-14) << "d=" << d;
     // Model points equal to the control points (r = 0 on the diagonal).
     ComputeTPSKernel(ctrl, ctrl, U, K);
     ReferenceTPSKernel(ctrl, ctrl, U_ref, K_ref);
-    EXPECT_TRUE(U == U_ref) << "d=" << d << ", model = ctrl";
-    EXPECT_TRUE(K == K_ref) << "d=" << d << ", model = ctrl";
+    EXPECT_LT((U - U_ref).cwiseAbs().maxCoeff(), 1e-14) << "d=" << d << ", model = ctrl";
+    EXPECT_LT((K - K_ref).cwiseAbs().maxCoeff(), 1e-14) << "d=" << d << ", model = ctrl";
   }
 }
 
 // Points closer than the 2D cutoff (r^2 <= 1e-6) get a zero kernel value.
 TEST(ComputeTPSKernel, NearbyPointsBelowCutoffAreZero2D) {
-  vnl_matrix<double> model(1, 2), ctrl(2, 2);
+  PointSet<double> model(1, 2), ctrl(2, 2);
   model(0, 0) = 0.0;
   model(0, 1) = 0.0;
   ctrl(0, 0) = 5e-4;
   ctrl(0, 1) = 0.0;  // r^2 = 2.5e-7
   ctrl(1, 0) = 1.0;
   ctrl(1, 1) = 0.0;  // r^2 = 1
-  vnl_matrix<double> U, K;
+  DenseMatrix<double> U, K;
   ComputeTPSKernel(model, ctrl, U, K);
   EXPECT_EQ(U(0, 0), 0.0);
   EXPECT_EQ(U(0, 1), 0.0);  // r^2 log r^2 / 2 = 0 at r^2 = 1
   EXPECT_NEAR(K(0, 1), (1 - 5e-4) * (1 - 5e-4) * std::log((1 - 5e-4) * (1 - 5e-4)) / 2, 1e-15);
 }
 
-// ── Eigen interface ──────────────────────────────────────────────────────────
+// ── Storage and shape ────────────────────────────────────────────────────────
 
-// The Eigen and vnl interfaces give the same matrices, whatever the input
-// storage order.
-TEST(ComputeTPSKernel, EigenAndVnlInterfacesAgree) {
-  vnl_matrix<double> model = RandomPoints(30, 3, 3), ctrl = RandomPoints(10, 3, 4);
-  vnl_matrix<double> U, K;
+TEST(ComputeTPSKernel, SameResultForAnyStorage) {
+  const PointSet<double> model = RandomPoints(30, 3, 3), ctrl = RandomPoints(10, 3, 4);
+  const DenseMatrix<double> ctrl_colmajor = ctrl;
+  DenseMatrix<double> U, K, U2, K2;
   ComputeTPSKernel(model, ctrl, U, K);
-  const PointSet<double> model_e = AsEigen(model);
-  const DenseMatrix<double> ctrl_colmajor = AsEigen(ctrl);
-  DenseMatrix<double> Ue, Ke;
-  ComputeTPSKernel(model_e, ctrl_colmajor, Ue, Ke);
-  EXPECT_TRUE(AsEigen(U) == Ue);
-  EXPECT_TRUE(AsEigen(K) == Ke);
+  ComputeTPSKernel(model, ctrl_colmajor, U2, K2);
+  EXPECT_TRUE(U == U2);
+  EXPECT_TRUE(K == K2);
 }
 
-// vnl_qr, which gmmreg_transform uses to read final_tps back, gives the same
-// basis, signs included.
+// The files written by versions that used vnl_qr hold coordinates in its
+// basis. Eigen's is the same, signs included, so they can still be read.
 TEST(TpsNullSpace, MatchesVnlQr) {
   for (int d : {2, 3}) {
     const int n = 40;
-    const vnl_matrix<double> ctrl = RandomPoints(n, d, 8);
-    const DenseMatrix<double> basis = TpsNullSpace(AsEigen(ctrl));
+    const PointSet<double> ctrl = RandomPoints(n, d, 8);
+    const DenseMatrix<double> basis = TpsNullSpace(ctrl);
     ASSERT_EQ(basis.rows(), n);
     ASSERT_EQ(basis.cols(), n - d - 1);
 
-    vnl_matrix<double> Pn(n, d + 1);
-    Pn.set_column(0, 1);
-    Pn.update(ctrl, 0, 1);
+    vnl_matrix<double> Pn(n, d + 1, 1.0);
+    AsEigen(Pn).rightCols(d) = ctrl;
     const vnl_matrix<double> expected = vnl_qr<double>(Pn).Q().extract(n, n - d - 1, 0, d + 1);
     EXPECT_LT((basis - AsEigen(expected)).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
     EXPECT_LT((AsEigen(Pn).transpose() * basis).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
   }
 }
 
-TEST(ComputeGaussianKernel, EigenAndVnlInterfacesAgree) {
-  vnl_matrix<double> model = RandomPoints(30, 2, 5), ctrl = RandomPoints(10, 2, 6);
-  vnl_matrix<double> G, K;
+TEST(ComputeGaussianKernel, MatchesFormulaForAnyStorage) {
+  const PointSet<double> model = RandomPoints(30, 2, 5), ctrl = RandomPoints(10, 2, 6);
+  const DenseMatrix<double> model_colmajor = model;
+  DenseMatrix<double> G, K, G2, K2;
   ComputeGaussianKernel(model, ctrl, G, K, 0.7);
-  // A column-major copy goes through ContiguousRows' copy path.
-  const DenseMatrix<double> model_colmajor = AsEigen(model);
-  DenseMatrix<double> Ge, Ke;
-  ComputeGaussianKernel(model_colmajor, AsEigen(ctrl), Ge, Ke, 0.7);
-  EXPECT_TRUE(AsEigen(G) == Ge);
-  EXPECT_TRUE(AsEigen(K) == Ke);
-  // Each entry is the affinity formula.
+  ComputeGaussianKernel(model_colmajor, ctrl, G2, K2, 0.7);
+  EXPECT_TRUE(G == G2);
+  EXPECT_TRUE(K == K2);
   for (int i = 0; i < 30; ++i)
     for (int j = 0; j < 10; ++j)
-      EXPECT_NEAR(
-          Ge(i, j),
-          std::exp(-(model.get_row(i) - ctrl.get_row(j)).squared_magnitude() / (2 * 0.7 * 0.7)),
-          1e-15);
+      EXPECT_NEAR(G(i, j), std::exp(-(model.row(i) - ctrl.row(j)).squaredNorm() / (2 * 0.7 * 0.7)),
+                  1e-15);
 }
 
-TEST(ComputeGaussianKernel, EigenKEqualsGWhenModelIsCtrlPts) {
-  const PointSet<double> pts = AsEigen(RandomPoints(8, 3, 7));
+TEST(ComputeGaussianKernel, KEqualsGWhenModelIsCtrlPts) {
+  const PointSet<double> pts = RandomPoints(8, 3, 7);
   DenseMatrix<double> G, K;
   ComputeGaussianKernel(pts, pts, G, K, 1.0);
   EXPECT_TRUE(G == K);

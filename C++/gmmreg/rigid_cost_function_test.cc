@@ -1,8 +1,6 @@
 #include "gmmreg/rigid_cost_function.h"
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
 
 #include <cmath>
 #include <memory>
@@ -12,8 +10,8 @@
 namespace {
 
 // Small 2-D point sets used across multiple tests.
-vnl_matrix<double> MakeModel2D() {
-  vnl_matrix<double> m(3, 2);
+gmmreg::PointSet<double> MakeModel2D() {
+  gmmreg::PointSet<double> m(3, 2);
   m(0, 0) = 0.0;
   m(0, 1) = 0.0;
   m(1, 0) = 1.0;
@@ -23,8 +21,8 @@ vnl_matrix<double> MakeModel2D() {
   return m;
 }
 
-vnl_matrix<double> MakeScene2D() {
-  vnl_matrix<double> s(4, 2);
+gmmreg::PointSet<double> MakeScene2D() {
+  gmmreg::PointSet<double> s(4, 2);
   s(0, 0) = 0.1;
   s(0, 1) = 0.1;
   s(1, 0) = 0.9;
@@ -55,7 +53,7 @@ class RigidCostFunction2DTest : public ::testing::Test {
 
 TEST(RigidCostFunctionEval, NegatesEnergyAndGradient) {
   gmmreg::RigidCostFunction func;
-  vnl_matrix<double> g(3, 2);
+  gmmreg::PointSet<double> g(3, 2);
   g(0, 0) = 1.0;
   g(0, 1) = 2.0;
   g(1, 0) = 3.0;
@@ -72,8 +70,8 @@ TEST(RigidCostFunctionEval, NegatesEnergyAndGradient) {
 
 TEST(RigidCostFunctionEval, ZeroEnergyZeroGradient) {
   gmmreg::RigidCostFunction func;
-  vnl_matrix<double> g(2, 2);
-  g.fill(0.0);
+  gmmreg::PointSet<double> g(2, 2);
+  g.setZero();
   EXPECT_DOUBLE_EQ(func.Eval(0.0, &g), 0.0);
   EXPECT_DOUBLE_EQ(g(0, 0), 0.0);
 }
@@ -101,9 +99,9 @@ TEST(RigidCostFunctionSetBase, TwoDimensionalGivesThreeUnknowns) {
 }
 
 TEST(RigidCostFunctionSetBase, ThreeDimensionalGivesSevenUnknowns) {
-  vnl_matrix<double> model(3, 3), scene(4, 3);
-  model.fill(0.0);
-  scene.fill(0.0);
+  gmmreg::PointSet<double> model(3, 3), scene(4, 3);
+  model.setZero();
+  scene.setZero();
 
   gmmreg::RigidRegistration reg;
   reg.SetModelAndScene(model, scene);
@@ -118,9 +116,9 @@ TEST(RigidCostFunctionSetBase, ThreeDimensionalGivesSevenUnknowns) {
 
 TEST(BaseSetModelAndScene, DimensionMismatchReturnsError) {
   gmmreg::RigidRegistration reg;
-  vnl_matrix<double> model(3, 2), scene(4, 3);  // 2-D vs 3-D
-  model.fill(0.0);
-  scene.fill(0.0);
+  gmmreg::PointSet<double> model(3, 2), scene(4, 3);  // 2-D vs 3-D
+  model.setZero();
+  scene.setZero();
   EXPECT_LT(reg.SetModelAndScene(model, scene), 0);
 }
 
@@ -136,7 +134,7 @@ TEST(BaseSetModelAndScene, SetsCorrectDimensions) {
 // ── f ─────────────────────────────────────────────────────────────────────────
 
 TEST_F(RigidCostFunction2DTest, IdentityReturnsFiniteNegative) {
-  vnl_vector<double> x(3, 0.0);
+  gmmreg::Vector<double> x = gmmreg::Vector<double>::Zero(3);
   double val = func_.f(x);
   EXPECT_TRUE(std::isfinite(val));
   // Gauss cross-term > 0; Eval negates it.
@@ -144,11 +142,11 @@ TEST_F(RigidCostFunction2DTest, IdentityReturnsFiniteNegative) {
 }
 
 TEST_F(RigidCostFunction2DTest, LargeTranslationNearZero) {
-  vnl_vector<double> x_id(3, 0.0);
+  gmmreg::Vector<double> x_id = gmmreg::Vector<double>::Zero(3);
   double val_id = func_.f(x_id);
 
   // Move model 100 units away: cross-term ≈ 0 → f ≈ 0.
-  vnl_vector<double> x_far(3, 0.0);
+  gmmreg::Vector<double> x_far = gmmreg::Vector<double>::Zero(3);
   x_far[0] = 100.0;
   double val_far = func_.f(x_far);
 
@@ -158,30 +156,30 @@ TEST_F(RigidCostFunction2DTest, LargeTranslationNearZero) {
 // ── gradf ─────────────────────────────────────────────────────────────────────
 
 TEST_F(RigidCostFunction2DTest, GradientAtIdentityIsFinite) {
-  vnl_vector<double> x(3, 0.0);
+  gmmreg::Vector<double> x = gmmreg::Vector<double>::Zero(3);
   func_.f(x);
-  vnl_vector<double> g(3, 0.0);
+  gmmreg::Vector<double> g = gmmreg::Vector<double>::Zero(3);
   func_.gradf(x, g);
   for (int i = 0; i < 3; ++i)
     EXPECT_TRUE(std::isfinite(g[i])) << "gradient[" << i << "] is not finite";
 }
 
 TEST_F(RigidCostFunction2DTest, MatchesNumericalGradient) {
-  vnl_vector<double> x(3);
+  gmmreg::Vector<double> x(3);
   x[0] = 0.1;
   x[1] = -0.1;
   x[2] = 0.05;
 
   // Analytical gradient (gradf uses gradient_ set by the preceding f call).
   func_.f(x);
-  vnl_vector<double> ag(3, 0.0);
+  gmmreg::Vector<double> ag = gmmreg::Vector<double>::Zero(3);
   func_.gradf(x, ag);
 
   // Numerical gradient via central differences.
   const double h = 1e-5;
-  vnl_vector<double> ng(3, 0.0);
+  gmmreg::Vector<double> ng = gmmreg::Vector<double>::Zero(3);
   for (int i = 0; i < 3; ++i) {
-    vnl_vector<double> xp = x, xm = x;
+    gmmreg::Vector<double> xp = x, xm = x;
     xp[i] += h;
     xm[i] -= h;
     ng[i] = (func_.f(xp) - func_.f(xm)) / (2.0 * h);
@@ -195,8 +193,8 @@ TEST_F(RigidCostFunction2DTest, MatchesNumericalGradient) {
 namespace {
 
 // Deterministic pseudo-random points in the unit square.
-vnl_matrix<double> MakeCloud2D(int n, unsigned seed) {
-  vnl_matrix<double> pts(n, 2);
+gmmreg::PointSet<double> MakeCloud2D(int n, unsigned seed) {
+  gmmreg::PointSet<double> pts(n, 2);
   unsigned s = seed;
   for (int i = 0; i < n; ++i)
     for (int d = 0; d < 2; ++d) {
@@ -212,14 +210,14 @@ vnl_matrix<double> MakeCloud2D(int n, unsigned seed) {
 // re-deciding after each SetScale. Both compute the same cutoff sum (up to
 // summation order), within the cutoff error of the exact sum.
 TEST(RigidCostFunctionGridSwitch, PicksSumPerScaleAndCostsAgree) {
-  const vnl_matrix<double> model = MakeCloud2D(200, 3);
-  const vnl_matrix<double> scene = MakeCloud2D(180, 5);
+  const gmmreg::PointSet<double> model = MakeCloud2D(200, 3);
+  const gmmreg::PointSet<double> scene = MakeCloud2D(180, 5);
   gmmreg::RigidRegistration reg;
   ASSERT_EQ(reg.SetModelAndScene(model, scene), 0);
   reg.BuildTrees();
   gmmreg::RigidCostFunction func;
   func.SetBase(&reg);
-  const vnl_vector<double> identity(3, 0.0);
+  const gmmreg::Vector<double> identity = gmmreg::Vector<double>::Zero(3);
 
   auto tree = std::make_unique<gmmreg::NanoflannTree<double>>(scene);
   tree->tree.buildIndex();
@@ -228,7 +226,8 @@ TEST(RigidCostFunctionGridSwitch, PicksSumPerScaleAndCostsAgree) {
   for (double scale : {0.5, 0.01, 0.5}) {
     EXPECT_EQ(gmmreg::UseHashGrid(model, scene, scale), scale > 0.1) << "scale=" << scale;
 
-    vnl_matrix<double> g_exact(200, 2, 0.0), g_kd(200, 2, 0.0);
+    gmmreg::PointSet<double> g_exact = gmmreg::PointSet<double>::Zero(200, 2);
+    gmmreg::PointSet<double> g_kd = gmmreg::PointSet<double>::Zero(200, 2);
     const double exact = gmmreg::GaussTransform(model, scene, scale, g_exact);
     const double kd = gmmreg::FastGaussTransform(*tree, model, scale, g_kd);
 

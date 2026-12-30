@@ -5,7 +5,6 @@
 #endif
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include "gmmreg/utils/gauss_transform.h"
 #include "gmmreg/utils/kdtree_gauss_transform.h"
@@ -14,7 +13,7 @@ namespace gmmreg {
 namespace {
 
 template <typename T>
-std::unique_ptr<NanoflannTree<T>> MakeTree(const vnl_matrix<T>& pts) {
+std::unique_ptr<NanoflannTree<T>> MakeTree(const PointSet<T>& pts) {
   auto tree = std::make_unique<NanoflannTree<T>>(pts);
   tree->tree.buildIndex();
   return tree;
@@ -23,8 +22,8 @@ std::unique_ptr<NanoflannTree<T>> MakeTree(const vnl_matrix<T>& pts) {
 // ── NanoflannTree ────────────────────────────────────────────────────────────
 
 TEST(NanoflannTree, PointCount) {
-  vnl_matrix<double> pts(5, 3);
-  pts.fill(0.0);
+  PointSet<double> pts(5, 3);
+  pts.setZero();
   auto tree = MakeTree(pts);
   EXPECT_EQ(tree->matrix_adaptor.kdtree_get_point_count(), 5u);
 }
@@ -33,18 +32,18 @@ TEST(NanoflannTree, PointCount) {
 
 // Single identical point: all neighbors found, result ≈ 1.0
 TEST(FastGaussTransform, IdenticalSinglePoint) {
-  vnl_matrix<double> A(1, 2), B(1, 2);
+  PointSet<double> A(1, 2), B(1, 2);
   A(0, 0) = 1.0;
   A(0, 1) = 2.0;
   B = A;
   auto tree = MakeTree(B);
-  vnl_matrix<double> grad(1, 2, 0.0);
+  PointSet<double> grad = PointSet<double>::Zero(1, 2);
   EXPECT_NEAR(FastGaussTransform(*tree, A, 1.0, grad), 1.0, 1e-4);
 }
 
 // Large scale captures all neighbors: FGT should closely match exact
 TEST(FastGaussTransform, MatchesExactForLargeScale) {
-  vnl_matrix<double> A(4, 2), B(4, 2);
+  PointSet<double> A(4, 2), B(4, 2);
   A(0, 0) = 0.1;
   A(0, 1) = 0.2;
   A(1, 0) = 0.5;
@@ -64,7 +63,8 @@ TEST(FastGaussTransform, MatchesExactForLargeScale) {
   double scale = 5.0;
 
   auto tree = MakeTree(B);
-  vnl_matrix<double> fast_grad(4, 2, 0.0), exact_grad(4, 2, 0.0);
+  PointSet<double> fast_grad = PointSet<double>::Zero(4, 2);
+  PointSet<double> exact_grad = PointSet<double>::Zero(4, 2);
   double fast = FastGaussTransform(*tree, A, scale, fast_grad);
   double exact = GaussTransform(A, B, scale, exact_grad);
 
@@ -77,7 +77,7 @@ TEST(FastGaussTransform, MatchesExactForLargeScale) {
 
 // Result is always in (0, 1]
 TEST(FastGaussTransform, ResultInRange) {
-  vnl_matrix<double> A(3, 2), B(3, 2);
+  PointSet<double> A(3, 2), B(3, 2);
   A(0, 0) = 0.1;
   A(0, 1) = 0.2;
   A(1, 0) = 0.5;
@@ -91,7 +91,7 @@ TEST(FastGaussTransform, ResultInRange) {
   B(2, 0) = 0.3;
   B(2, 1) = 0.8;
   auto tree = MakeTree(B);
-  vnl_matrix<double> grad(3, 2, 0.0);
+  PointSet<double> grad = PointSet<double>::Zero(3, 2);
   double result = FastGaussTransform(*tree, A, 0.5, grad);
   EXPECT_GT(result, 0.0);
   EXPECT_LE(result, 1.0);
@@ -99,7 +99,7 @@ TEST(FastGaussTransform, ResultInRange) {
 
 // Gradient matches central finite differences (large scale minimises cutoff effects)
 TEST(FastGaussTransform, GradientNumericalCheck) {
-  vnl_matrix<double> A(3, 2), B(4, 2);
+  PointSet<double> A(3, 2), B(4, 2);
   A(0, 0) = 0.1;
   A(0, 1) = 0.2;
   A(1, 0) = 0.5;
@@ -117,18 +117,18 @@ TEST(FastGaussTransform, GradientNumericalCheck) {
   double scale = 5.0;
 
   auto tree = MakeTree(B);
-  vnl_matrix<double> grad(3, 2, 0.0);
+  PointSet<double> grad = PointSet<double>::Zero(3, 2);
   FastGaussTransform(*tree, A, scale, grad);
 
   const double eps = 1e-5;
   for (int i = 0; i < 3; ++i) {
     for (int d = 0; d < 2; ++d) {
-      vnl_matrix<double> A_plus = A, A_minus = A;
+      PointSet<double> A_plus = A, A_minus = A;
       A_plus(i, d) += eps;
       A_minus(i, d) -= eps;
-      vnl_matrix<double> g(3, 2, 0.0);
+      PointSet<double> g = PointSet<double>::Zero(3, 2);
       double fp = FastGaussTransform(*tree, A_plus, scale, g);
-      g.fill(0.0);
+      g.setZero();
       double fm = FastGaussTransform(*tree, A_minus, scale, g);
       double fd = (fp - fm) / (2.0 * eps);
       EXPECT_NEAR(grad(i, d), fd, 1e-4) << "Gradient mismatch at (" << i << ", " << d << ")";
@@ -139,8 +139,8 @@ TEST(FastGaussTransform, GradientNumericalCheck) {
 // ── Pair fraction and cutoff error ──────────────────────────────────────────────────
 
 // Deterministic pseudo-random points in the unit cube (LCG; no <random> state).
-vnl_matrix<double> MakeCloud(int n, int dim, unsigned seed) {
-  vnl_matrix<double> pts(n, dim);
+PointSet<double> MakeCloud(int n, int dim, unsigned seed) {
+  PointSet<double> pts(n, dim);
   unsigned s = seed;
   for (int i = 0; i < n; ++i)
     for (int d = 0; d < dim; ++d) {
@@ -151,23 +151,23 @@ vnl_matrix<double> MakeCloud(int n, int dim, unsigned seed) {
 }
 
 TEST(EstimatePairFractionWithinCutoff, LargeScaleIsOne) {
-  vnl_matrix<double> A = MakeCloud(50, 3, 1), B = MakeCloud(40, 3, 2);
+  PointSet<double> A = MakeCloud(50, 3, 1), B = MakeCloud(40, 3, 2);
   EXPECT_DOUBLE_EQ(EstimatePairFractionWithinCutoff(A, B, 10.0), 1.0);
 }
 
 TEST(EstimatePairFractionWithinCutoff, DistantSetsIsZero) {
-  vnl_matrix<double> A = MakeCloud(50, 3, 1), B = MakeCloud(40, 3, 2);
-  B += 100.0;
+  PointSet<double> A = MakeCloud(50, 3, 1), B = MakeCloud(40, 3, 2);
+  B.array() += 100.0;
   EXPECT_DOUBLE_EQ(EstimatePairFractionWithinCutoff(A, B, 0.1), 0.0);
 }
 
 TEST(EstimatePairFractionWithinCutoff, EmptyInputIsZero) {
-  vnl_matrix<double> A(0, 3), B = MakeCloud(10, 3, 2);
+  PointSet<double> A(0, 3), B = MakeCloud(10, 3, 2);
   EXPECT_DOUBLE_EQ(EstimatePairFractionWithinCutoff(A, B, 1.0), 0.0);
 }
 
 TEST(EstimatePairFractionWithinCutoff, DecreasesWithScale) {
-  vnl_matrix<double> A = MakeCloud(300, 3, 1), B = MakeCloud(300, 3, 2);
+  PointSet<double> A = MakeCloud(300, 3, 1), B = MakeCloud(300, 3, 2);
   double prev = 1.0;
   for (double scale : {0.5, 0.2, 0.1, 0.05}) {
     double f = EstimatePairFractionWithinCutoff(A, B, scale);
@@ -180,14 +180,15 @@ TEST(EstimatePairFractionWithinCutoff, DecreasesWithScale) {
 // kd-tree drops contributes less than kDefaultEpsilon, so the averaged costs
 // differ by at most kDefaultEpsilon.
 TEST(FastGaussTransform, MatchesExactWithinEpsilon) {
-  vnl_matrix<double> A = MakeCloud(400, 3, 7), B = MakeCloud(350, 3, 11);
+  PointSet<double> A = MakeCloud(400, 3, 7), B = MakeCloud(350, 3, 11);
   auto tree = MakeTree(B);
   for (double scale : {0.5, 0.2, 0.1, 0.05, 0.02}) {
-    vnl_matrix<double> g_exact(400, 3, 0.0), g_kd(400, 3, 0.0);
+    PointSet<double> g_exact = PointSet<double>::Zero(400, 3);
+    PointSet<double> g_kd = PointSet<double>::Zero(400, 3);
     double exact = GaussTransform(A, B, scale, g_exact);
     double kd = FastGaussTransform(*tree, A, scale, g_kd);
     EXPECT_NEAR(exact, kd, kDefaultEpsilon) << "scale=" << scale;
-    EXPECT_LT((g_exact - g_kd).absolute_value_max(), 1e-2 * g_exact.absolute_value_max() + 1e-12)
+    EXPECT_LT((g_exact - g_kd).cwiseAbs().maxCoeff(), 1e-2 * g_exact.cwiseAbs().maxCoeff() + 1e-12)
         << "scale=" << scale;
   }
 }
@@ -200,24 +201,26 @@ TEST(GaussTransform, CostIndependentOfThreadCount) {
 #ifndef _OPENMP
   GTEST_SKIP() << "built without OpenMP";
 #else
-  vnl_matrix<double> A = MakeCloud(500, 3, 3), B = MakeCloud(450, 3, 5);
+  PointSet<double> A = MakeCloud(500, 3, 3), B = MakeCloud(450, 3, 5);
   auto tree = MakeTree(B);
   const int saved = omp_get_max_threads();
   for (double scale : {0.5, 0.05}) {
     omp_set_num_threads(1);
-    vnl_matrix<double> g1(500, 3, 0.0), gk1(500, 3, 0.0);
+    PointSet<double> g1 = PointSet<double>::Zero(500, 3);
+    PointSet<double> gk1 = PointSet<double>::Zero(500, 3);
     const double exact1 = GaussTransform(A, B, scale, g1);
     const double kd1 = FastGaussTransform(*tree, A, scale, gk1);
     for (int threads : {2, 3, 8}) {
       omp_set_num_threads(threads);
       for (int rep = 0; rep < 3; ++rep) {
-        vnl_matrix<double> g(500, 3, 0.0), gk(500, 3, 0.0);
+        PointSet<double> g = PointSet<double>::Zero(500, 3);
+        PointSet<double> gk = PointSet<double>::Zero(500, 3);
         EXPECT_EQ(GaussTransform(A, B, scale, g), exact1)
             << "exact, scale=" << scale << " threads=" << threads;
         EXPECT_EQ(FastGaussTransform(*tree, A, scale, gk), kd1)
             << "kd-tree, scale=" << scale << " threads=" << threads;
-        EXPECT_EQ((g - g1).absolute_value_max(), 0.0);
-        EXPECT_EQ((gk - gk1).absolute_value_max(), 0.0);
+        EXPECT_EQ((g - g1).cwiseAbs().maxCoeff(), 0.0);
+        EXPECT_EQ((gk - gk1).cwiseAbs().maxCoeff(), 0.0);
       }
     }
   }
@@ -229,7 +232,7 @@ TEST(GaussTransform, CostIndependentOfThreadCount) {
 
 // Large scale: every point finds all others, yielding m*m edges
 TEST(FastNeighborSearch, LargeScaleAllPairsFound) {
-  vnl_matrix<double> A(3, 2);
+  PointSet<double> A(3, 2);
   A(0, 0) = 0.0;
   A(0, 1) = 0.0;
   A(1, 0) = 0.1;
@@ -244,7 +247,7 @@ TEST(FastNeighborSearch, LargeScaleAllPairsFound) {
 
 // Tiny scale with distant points: only self-pairs (dist=0) are within radius
 TEST(FastNeighborSearch, SmallScaleOnlySelfEdges) {
-  vnl_matrix<double> A(2, 2);
+  PointSet<double> A(2, 2);
   A(0, 0) = 0.0;
   A(0, 1) = 0.0;
   A(1, 0) = 100.0;
@@ -259,14 +262,14 @@ TEST(FastNeighborSearch, SmallScaleOnlySelfEdges) {
 // indices refer to the other set. With a larger set (n > m), the old code
 // dropped every neighbor index >= m and returned an incomplete edge list.
 TEST(FastNeighborSearch, RejectsTreeBuiltOnOtherPoints) {
-  vnl_matrix<double> A = MakeCloud(50, 3, 1), B = MakeCloud(200, 3, 2);
+  PointSet<double> A = MakeCloud(50, 3, 1), B = MakeCloud(200, 3, 2);
   std::vector<std::pair<int, int>> edges = {{0, 0}};
   auto tree_b = MakeTree(B);
   EXPECT_FALSE(FastNeighborSearch(*tree_b, A, 0.5, &edges));
   EXPECT_TRUE(edges.empty());
 
   // A copy with identical contents is a different matrix: also refused.
-  vnl_matrix<double> A_copy = A;
+  PointSet<double> A_copy = A;
   auto tree_copy = MakeTree(A_copy);
   EXPECT_FALSE(FastNeighborSearch(*tree_copy, A, 0.5, &edges));
 }
@@ -274,7 +277,7 @@ TEST(FastNeighborSearch, RejectsTreeBuiltOnOtherPoints) {
 // Every edge index must be a valid point of the searched set, and at a large
 // scale every pair is found.
 TEST(FastNeighborSearch, AllIndicesInRange) {
-  vnl_matrix<double> A = MakeCloud(300, 3, 4);
+  PointSet<double> A = MakeCloud(300, 3, 4);
   auto tree = MakeTree(A);
   std::vector<std::pair<int, int>> edges;
   ASSERT_TRUE(FastNeighborSearch(*tree, A, 10.0, &edges));
@@ -291,7 +294,7 @@ TEST(FastNeighborSearch, AllIndicesInRange) {
 
 // Large scale: self-transform via edges should match GaussTransform(A, A)
 TEST(FastSelfGaussTransform, MatchesGaussTransformSelf) {
-  vnl_matrix<double> A(4, 2);
+  PointSet<double> A(4, 2);
   A(0, 0) = 0.1;
   A(0, 1) = 0.2;
   A(1, 0) = 0.5;
@@ -306,10 +309,10 @@ TEST(FastSelfGaussTransform, MatchesGaussTransformSelf) {
   std::vector<std::pair<int, int>> edges;
   ASSERT_TRUE(FastNeighborSearch(*tree, A, scale, &edges));
 
-  vnl_matrix<double> fast_grad(4, 2, 0.0);
+  PointSet<double> fast_grad = PointSet<double>::Zero(4, 2);
   double fast = FastSelfGaussTransform(A, edges, scale, fast_grad);
 
-  vnl_matrix<double> exact_grad(4, 2, 0.0);
+  PointSet<double> exact_grad = PointSet<double>::Zero(4, 2);
   double exact = GaussTransform(A, A, scale, exact_grad);
 
   EXPECT_NEAR(fast, exact, 1e-3);
@@ -317,7 +320,7 @@ TEST(FastSelfGaussTransform, MatchesGaussTransformSelf) {
 
 // Gradient matches central finite differences (edge list held fixed during perturbation)
 TEST(FastSelfGaussTransform, GradientNumericalCheck) {
-  vnl_matrix<double> A(4, 2);
+  PointSet<double> A(4, 2);
   A(0, 0) = 0.1;
   A(0, 1) = 0.2;
   A(1, 0) = 0.5;
@@ -332,18 +335,18 @@ TEST(FastSelfGaussTransform, GradientNumericalCheck) {
   std::vector<std::pair<int, int>> edges;
   ASSERT_TRUE(FastNeighborSearch(*tree, A, scale, &edges));
 
-  vnl_matrix<double> grad(4, 2, 0.0);
+  PointSet<double> grad = PointSet<double>::Zero(4, 2);
   FastSelfGaussTransform(A, edges, scale, grad);
 
   const double eps = 1e-5;
   for (int i = 0; i < 4; ++i) {
     for (int d = 0; d < 2; ++d) {
-      vnl_matrix<double> A_plus = A, A_minus = A;
+      PointSet<double> A_plus = A, A_minus = A;
       A_plus(i, d) += eps;
       A_minus(i, d) -= eps;
-      vnl_matrix<double> g(4, 2, 0.0);
+      PointSet<double> g = PointSet<double>::Zero(4, 2);
       double fp = FastSelfGaussTransform(A_plus, edges, scale, g);
-      g.fill(0.0);
+      g.setZero();
       double fm = FastSelfGaussTransform(A_minus, edges, scale, g);
       double fd = (fp - fm) / (2.0 * eps);
       EXPECT_NEAR(grad(i, d), fd, 1e-4) << "Gradient mismatch at (" << i << ", " << d << ")";

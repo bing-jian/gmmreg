@@ -1,9 +1,6 @@
 #ifndef GMMREG_TPS_COST_FUNCTION_H_
 #define GMMREG_TPS_COST_FUNCTION_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include "gmmreg/optimizer.h"
 #include "gmmreg/registration_base.h"
 #include "gmmreg/utils/gauss_terms.h"
@@ -14,18 +11,18 @@ class TpsCostFunction : public CostFunction {
  public:
   TpsCostFunction() = default;
 
-  virtual double Eval(const double f1, const double f2, const vnl_matrix<double>& g1,
-                      const vnl_matrix<double>& g2) = 0;
-  double f(const vnl_vector<double>& x) override;
-  void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) override;
+  virtual double Eval(const double f1, const double f2, const PointSet<double>& g1,
+                      const PointSet<double>& g2) = 0;
+  double f(const Vector<double>& x) override;
+  void gradf(const Vector<double>& x, Vector<double>& g) override;
 
   inline void SetBase(RegistrationBase* base) {
     this->base_ = base;
     this->m_ = base->m_;
     this->n_ = base->n_;
     this->d_ = base->d_;
-    gradient1_.set_size(m_, d_);
-    gradient2_.set_size(m_, d_);
+    gradient1_.resize(m_, d_);
+    gradient2_.resize(m_, d_);
   }
 
   inline void SetScale(const double scale) {
@@ -56,24 +53,24 @@ class TpsCostFunction : public CostFunction {
 
  protected:
   RegistrationBase* base_;
-  vnl_matrix<double> gradient_;
+  PointSet<double> gradient_;
 
  private:
   GaussTerms<double> gauss_terms_;
   bool fix_affine_ = false;
   double scale_, lambda_;
   int m_, n_, d_;
-  vnl_matrix<double> gradient1_, gradient2_, grad_all_;
+  PointSet<double> gradient1_, gradient2_, grad_all_;
 };
 
 class TpsL2CostFunction : public TpsCostFunction {
-  double Eval(const double f1, const double f2, const vnl_matrix<double>& g1,
-              const vnl_matrix<double>& g2) override;
+  double Eval(const double f1, const double f2, const PointSet<double>& g1,
+              const PointSet<double>& g2) override;
 };
 
 class TpsKcCostFunction : public TpsCostFunction {
-  double Eval(const double f1, const double f2, const vnl_matrix<double>& g1,
-              const vnl_matrix<double>& g2) override;
+  double Eval(const double f1, const double f2, const PointSet<double>& g1,
+              const PointSet<double>& g2) override;
 };
 
 }  // namespace gmmreg

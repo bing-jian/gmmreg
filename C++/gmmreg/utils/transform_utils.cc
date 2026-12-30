@@ -9,34 +9,32 @@
 
 namespace gmmreg {
 
-vnl_matrix<double> RelativeTransform(const vnl_matrix<double>& T_src,
-                                     const vnl_matrix<double>& T_tgt) {
-  const vnl_matrix<double> R_src = T_src.extract(3, 3, 0, 0);
-  const vnl_matrix<double> R_tgt = T_tgt.extract(3, 3, 0, 0);
-  const vnl_vector<double> t_src(T_src.get_column(3).extract(3));
-  const vnl_vector<double> t_tgt(T_tgt.get_column(3).extract(3));
+PointSet<double> RelativeTransform(const PointSet<double>& T_src, const PointSet<double>& T_tgt) {
+  const PointSet<double> R_src = T_src.topLeftCorner(3, 3);
+  const PointSet<double> R_tgt = T_tgt.topLeftCorner(3, 3);
+  const Vector<double> t_src = T_src.col(3).head(3);
+  const Vector<double> t_tgt = T_tgt.col(3).head(3);
 
-  const vnl_matrix<double> R_rel = R_tgt.transpose() * R_src;
-  const vnl_vector<double> t_rel = R_tgt.transpose() * (t_src - t_tgt);
+  const PointSet<double> R_rel = R_tgt.transpose() * R_src;
+  const Vector<double> t_rel = R_tgt.transpose() * (t_src - t_tgt);
 
-  vnl_matrix<double> T(4, 4, 0.0);
-  T.update(R_rel, 0, 0);
-  for (int i = 0; i < 3; ++i) T(i, 3) = t_rel[i];
-  T(3, 3) = 1.0;
+  PointSet<double> T = PointSet<double>::Identity(4, 4);
+  T.topLeftCorner(3, 3) = R_rel;
+  T.col(3).head(3) = t_rel;
   return T;
 }
 
-double RotationErrorDeg(const vnl_matrix<double>& T_est, const vnl_matrix<double>& T_ref) {
-  const vnl_matrix<double> R_est = T_est.extract(3, 3, 0, 0);
-  const vnl_matrix<double> R_ref = T_ref.extract(3, 3, 0, 0);
-  const vnl_matrix<double> R = R_ref.transpose() * R_est;
+double RotationErrorDeg(const PointSet<double>& T_est, const PointSet<double>& T_ref) {
+  const PointSet<double> R_est = T_est.topLeftCorner(3, 3);
+  const PointSet<double> R_ref = T_ref.topLeftCorner(3, 3);
+  const PointSet<double> R = R_ref.transpose() * R_est;
   double cos_theta = (R(0, 0) + R(1, 1) + R(2, 2) - 1.0) * 0.5;
   cos_theta = std::max(-1.0, std::min(1.0, cos_theta));
   return std::acos(cos_theta) * 180.0 / M_PI;
 }
 
-double RotationMagnitudeDeg(const vnl_matrix<double>& T) {
-  const vnl_matrix<double> R = T.extract(3, 3, 0, 0);
+double RotationMagnitudeDeg(const PointSet<double>& T) {
+  const PointSet<double> R = T.topLeftCorner(3, 3);
   double cos_theta = (R(0, 0) + R(1, 1) + R(2, 2) - 1.0) * 0.5;
   cos_theta = std::max(-1.0, std::min(1.0, cos_theta));
   return std::acos(cos_theta) * 180.0 / M_PI;

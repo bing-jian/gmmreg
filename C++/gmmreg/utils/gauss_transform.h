@@ -1,9 +1,6 @@
 #ifndef GMMREG_UTILS_GAUSS_TRANSFORM_H_
 #define GMMREG_UTILS_GAUSS_TRANSFORM_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <type_traits>
 #include <vector>
 
@@ -12,14 +9,8 @@
 
 namespace gmmreg {
 
-template <typename T>
-T GaussTransform(const vnl_matrix<T>& A, const vnl_matrix<T>& B, T scale);
-
-template <typename T>
-T GaussTransform(const vnl_matrix<T>& A, const vnl_matrix<T>& B, T scale, vnl_matrix<T>& gradient);
-
-// The same sums for Eigen point sets (one point per row). The gradient is
-// resized to A's shape.
+// The exact Gauss transform of two point sets (one point per row). The gradient
+// is resized to A's shape.
 template <typename DerivedA, typename DerivedB>
 typename DerivedA::Scalar GaussTransform(const Eigen::MatrixBase<DerivedA>& A,
                                          const Eigen::MatrixBase<DerivedB>& B,
@@ -96,19 +87,6 @@ T GaussTransform(const T* A, const T* B, int m, int n, int dim, T scale, T* grad
     grad[i] /= scale;
   }
   return cross_term / (m * n);
-}
-
-template <typename T>
-T GaussTransform(const vnl_matrix<T>& A, const vnl_matrix<T>& B, T scale) {
-  // assert A.cols() == B.cols()
-  return GaussTransform(A.data_block(), B.data_block(), A.rows(), B.rows(), A.cols(), scale);
-}
-
-template <typename T>
-T GaussTransform(const vnl_matrix<T>& A, const vnl_matrix<T>& B, T scale, vnl_matrix<T>& gradient) {
-  // assert A.cols() == B.cols()
-  return GaussTransform(A.data_block(), B.data_block(), A.rows(), B.rows(), A.cols(), scale,
-                        gradient.data_block());
 }
 
 template <typename DerivedA, typename DerivedB>

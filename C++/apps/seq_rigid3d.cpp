@@ -25,8 +25,6 @@
 //     [ --end            <int>       ] \   (default: auto-detected from dir)
 //     [ --save_transformed <0|1>     ]     (default: 0)
 
-#include <vnl/vnl_matrix.h>
-
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -372,7 +370,7 @@ int main(int argc, char* argv[]) {
     if (cfg.max_pairs >= 0 && (n_ok + n_failed) >= cfg.max_pairs) break;
     const int tgt = next_tgt(src);
 
-    vnl_matrix<double> model, scene;
+    gmmreg::PointSet<double> model, scene;
     if (gmmreg::LoadMatrixFromTxt(PcloudPath(cfg.pcloud_dir, src).c_str(), model) < 0 ||
         gmmreg::LoadMatrixFromTxt(PcloudPath(cfg.pcloud_dir, tgt).c_str(), scene) < 0) {
       std::cerr << "  WARNING: cannot load pair " << src << "/" << tgt << "\n";
@@ -401,7 +399,7 @@ int main(int argc, char* argv[]) {
 
     const std::string tag = PairTag(src, tgt);
 
-    vnl_matrix<double> matrix;
+    gmmreg::PointSet<double> matrix;
     reg.GetTransformMatrix(&matrix);
     gmmreg::SaveMatrixToAsciiFile((cfg.output_dir + "/transform_" + tag + ".txt").c_str(), matrix);
 
@@ -412,10 +410,10 @@ int main(int argc, char* argv[]) {
     summary << src << "," << tgt << "," << std::fixed << std::setprecision(3) << elapsed_ms;
 
     if (have_gt) {
-      vnl_matrix<double> gt_src, gt_tgt;
+      gmmreg::PointSet<double> gt_src, gt_tgt;
       if (gmmreg::LoadMatrixFromTxt(GtPosePath(cfg.gt_dir, src).c_str(), gt_src) > 0 &&
           gmmreg::LoadMatrixFromTxt(GtPosePath(cfg.gt_dir, tgt).c_str(), gt_tgt) > 0) {
-        const vnl_matrix<double> T_gt_rel = gmmreg::RelativeTransform(gt_src, gt_tgt);
+        const gmmreg::PointSet<double> T_gt_rel = gmmreg::RelativeTransform(gt_src, gt_tgt);
         const double rot_err = gmmreg::RotationErrorDeg(matrix, T_gt_rel);
         rot_errors.push_back(rot_err);
         gt_diffs.push_back(gmmreg::RotationMagnitudeDeg(T_gt_rel));

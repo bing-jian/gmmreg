@@ -87,5 +87,15 @@ TEST(ContiguousRows, CopiesOtherLayouts) {
   EXPECT_EQ(expr_rows.data()[7], twice.data()[7]);
 }
 
+TEST(AsPointSet, ViewsParametersAsRows) {
+  Vector<double> v(6);
+  v << 1, 2, 3, 4, 5, 6;
+  const Vector<double>& cv = v;
+  EXPECT_EQ(AsPointSet(cv, 2).rows(), 3);
+  EXPECT_EQ(AsPointSet(cv, 2)(1, 0), 3);
+  AsPointSet(v, 3)(1, 2) = 60;  // writes through
+  EXPECT_EQ(v[5], 60);
+}
+
 }  // namespace
 }  // namespace gmmreg

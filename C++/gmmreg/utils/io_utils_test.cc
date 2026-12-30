@@ -138,6 +138,34 @@ TEST(SaveVectorToAsciiFile, EmptyFilenameIsNoOp) {
   EXPECT_NO_THROW(SaveVectorToAsciiFile("", v));
 }
 
+// ── Eigen types ──────────────────────────────────────────────────────────────
+
+TEST(EigenIo, WritesAndReadsTheSameFilesAsVnl) {
+  const char* path = "/tmp/gmmreg_io_eigen.txt";
+  TempFile tf(path);
+  PointSet<double> m(3, 2);
+  m << 1.1, -2.2, 3e-7, 4.4, 5.5, 6e9;
+  SaveMatrixToAsciiFile(path, m);
+  const std::string text = ReadAll(path);
+  vnl_matrix<double> v;
+  CopyToVnl(m, v);
+  SaveMatrixToAsciiFile(path, v);
+  EXPECT_EQ(ReadAll(path), text);
+
+  PointSet<double> loaded;
+  ASSERT_EQ(LoadMatrixFromTxt(path, loaded), 3);
+  ASSERT_EQ(loaded.cols(), 2);
+  EXPECT_TRUE(loaded.isApprox(m, 1e-5));
+  EXPECT_EQ(LoadMatrixFromTxt("/tmp/gmmreg_nonexistent_xyz.txt", loaded), -1);
+  EXPECT_EQ(loaded.rows(), 3);  // unchanged
+
+  const Vector<double> x = m.col(1);
+  SaveVectorToAsciiFile(path, x);
+  const std::string vector_text = ReadAll(path);
+  SaveVectorToAsciiFile(path, vnl_vector<double>(x.data(), 3));
+  EXPECT_EQ(ReadAll(path), vector_text);
+}
+
 // ── ReadAll ───────────────────────────────────────────────────────────────────
 
 TEST(ReadAll, ReadsFileContents) {

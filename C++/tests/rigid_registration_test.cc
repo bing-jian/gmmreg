@@ -1,7 +1,6 @@
 #include "gmmreg/rigid_registration.h"
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include <cmath>
 #include <cstdio>
@@ -28,19 +27,19 @@ constexpr double kPi = 3.14159265358979323846;
 
 // Apply 2D rigid: out[i] = pts[i] * R.T + [tx, ty].
 // Matches RigidRegistration::PerformTransform with params=[tx, ty, theta].
-void ApplyRigidTransform(const vnl_matrix<double>& pts, double tx, double ty, double theta,
-                         vnl_matrix<double>* out) {
+void ApplyRigidTransform(const gmmreg::PointSet<double>& pts, double tx, double ty, double theta,
+                         gmmreg::PointSet<double>* out) {
   double c = std::cos(theta), s = std::sin(theta);
   int m = pts.rows();
-  out->set_size(m, 2);
+  out->resize(m, 2);
   for (int i = 0; i < m; ++i) {
     (*out)(i, 0) = pts(i, 0) * c - pts(i, 1) * s + tx;
     (*out)(i, 1) = pts(i, 0) * s + pts(i, 1) * c + ty;
   }
 }
 
-// Per-point RMSE between a flat row-major matrix and a vnl_matrix reference.
-double ComputeRMSE(const std::vector<double>& flat, const vnl_matrix<double>& ref) {
+// Per-point RMSE between a flat row-major matrix and a reference.
+double ComputeRMSE(const std::vector<double>& flat, const gmmreg::PointSet<double>& ref) {
   int m = ref.rows(), d = ref.cols();
   double sum = 0.0;
   for (int i = 0; i < m; ++i)
@@ -51,8 +50,8 @@ double ComputeRMSE(const std::vector<double>& flat, const vnl_matrix<double>& re
   return std::sqrt(sum / m);
 }
 
-// Per-point RMSE between two vnl_matrices of the same shape.
-double ComputeRMSE(const vnl_matrix<double>& a, const vnl_matrix<double>& b) {
+// Per-point RMSE between two matrices of the same shape.
+double ComputeRMSE(const gmmreg::PointSet<double>& a, const gmmreg::PointSet<double>& b) {
   double sum = 0.0;
   for (int i = 0; i < a.rows(); ++i)
     for (int j = 0; j < a.cols(); ++j) {
@@ -109,7 +108,7 @@ class RigidRegistrationTest : public ::testing::TestWithParam<RigidParams> {
   }
 
   std::string prefix_, model_file_, config_file_, transformed_file_, output_file_, final_file_;
-  vnl_matrix<double> scene_, model_;
+  gmmreg::PointSet<double> scene_, model_;
 };
 
 }  // namespace
@@ -150,7 +149,7 @@ class RigidRegistrationNoConfigTest : public ::testing::TestWithParam<RigidParam
         << "cmu_road_data.txt not found in working directory";
     ApplyRigidTransform(scene_, GetParam().tx, GetParam().ty, GetParam().theta, &model_);
   }
-  vnl_matrix<double> scene_, model_;
+  gmmreg::PointSet<double> scene_, model_;
 };
 
 TEST_P(RigidRegistrationNoConfigTest, RecoverRigidTransform) {
@@ -186,7 +185,7 @@ TEST_P(RigidRegistrationNoConfigTest, RecoverWithExplicitInitParams) {
   ASSERT_EQ(reg.Prepare(input), 0);
 
   // Start the optimizer from a small perturbation of the true answer.
-  vnl_vector<double> init(3);
+  gmmreg::Vector<double> init(3);
   init[0] = p.tx * 0.8;
   init[1] = p.ty * 0.8;
   init[2] = p.theta * 0.8;
@@ -215,12 +214,12 @@ INSTANTIATE_TEST_SUITE_P(CleanData2D, RigidRegistrationNoConfigTest,
 // original coordinates: it should recover the known transform and map the
 // model exactly onto GetTransformedModel().
 TEST(RigidRegistrationMatrix, DenormalizedMatrixForPartialOffsetModel) {
-  vnl_matrix<double> scene;
+  gmmreg::PointSet<double> scene;
   ASSERT_GT(gmmreg::LoadMatrixFromTxt("cmu_road_data.txt", scene), 0);
-  const vnl_matrix<double> subset = scene.extract(200, 2, 0, 0);
+  const gmmreg::PointSet<double> subset = scene.topRows(200);
 
   const double theta = 10.0 * kPi / 180.0, tx = 5.0, ty = -3.0;
-  vnl_matrix<double> model;
+  gmmreg::PointSet<double> model;
   ApplyRigidTransform(subset, tx, ty, theta, &model);
 
   gmmreg::RigidRegistration reg;
@@ -232,15 +231,15 @@ TEST(RigidRegistrationMatrix, DenormalizedMatrixForPartialOffsetModel) {
   input.max_func_evals = {100, 100};
   ASSERT_EQ(reg.RunWithData(input), 0);
 
-  vnl_matrix<double> M;
+  gmmreg::PointSet<double> M;
   reg.GetTransformMatrix(&M);
-  ASSERT_EQ(M.rows(), 3u);
-  ASSERT_EQ(M.cols(), 3u);
+  ASSERT_EQ(M.rows(), 3);
+  ASSERT_EQ(M.cols(), 3);
 
   // 1. The matrix reproduces the registered model exactly.
-  const vnl_matrix<double> R = M.extract(2, 2, 0, 0);
-  vnl_matrix<double> mapped = model * R.transpose();
-  for (unsigned i = 0; i < mapped.rows(); ++i)
+  const gmmreg::PointSet<double> R = M.topLeftCorner(2, 2);
+  gmmreg::PointSet<double> mapped = model * R.transpose();
+  for (int i = 0; i < mapped.rows(); ++i)
     for (int d = 0; d < 2; ++d) mapped(i, d) += M(d, 2);
   EXPECT_LT(ComputeRMSE(mapped, reg.GetTransformedModel()), 1e-9);
 

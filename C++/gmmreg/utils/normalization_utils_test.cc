@@ -5,6 +5,9 @@
 #include <vnl/vnl_vector.h>
 
 #include <cmath>
+#include <cstdlib>
+
+#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 namespace {
@@ -13,7 +16,7 @@ namespace {
 
 // Each column of x must have zero mean after normalization
 TEST(Normalize, ZeroCentroidAfterNormalization) {
-  vnl_matrix<double> x(4, 2);
+  PointSet<double> x(4, 2);
   x(0, 0) = 1;
   x(0, 1) = 2;
   x(1, 0) = 3;
@@ -22,7 +25,7 @@ TEST(Normalize, ZeroCentroidAfterNormalization) {
   x(2, 1) = 6;
   x(3, 0) = 7;
   x(3, 1) = 8;
-  vnl_vector<double> centroid;
+  Vector<double> centroid;
   double scale;
   Normalize(x, centroid, scale);
   for (int d = 0; d < 2; ++d) {
@@ -35,7 +38,7 @@ TEST(Normalize, ZeroCentroidAfterNormalization) {
 
 // ||x||_F / sqrt(n) == 1.0 after normalization
 TEST(Normalize, FrobeniusNormAfterNormalization) {
-  vnl_matrix<double> x(4, 2);
+  PointSet<double> x(4, 2);
   x(0, 0) = 1;
   x(0, 1) = 2;
   x(1, 0) = 3;
@@ -44,22 +47,22 @@ TEST(Normalize, FrobeniusNormAfterNormalization) {
   x(2, 1) = 6;
   x(3, 0) = 7;
   x(3, 1) = 8;
-  vnl_vector<double> centroid;
+  Vector<double> centroid;
   double scale;
   Normalize(x, centroid, scale);
-  EXPECT_NEAR(x.frobenius_norm(), std::sqrt(4.0), 1e-10);
+  EXPECT_NEAR(x.norm(), std::sqrt(4.0), 1e-10);
 }
 
 // The returned centroid equals the column-wise mean of the original x
 TEST(Normalize, ReturnsCorrectCentroid) {
-  vnl_matrix<double> x(3, 2);
+  PointSet<double> x(3, 2);
   x(0, 0) = 2;
   x(0, 1) = 4;
   x(1, 0) = 4;
   x(1, 1) = 6;
   x(2, 0) = 6;
   x(2, 1) = 8;
-  vnl_vector<double> centroid;
+  Vector<double> centroid;
   double scale;
   Normalize(x, centroid, scale);
   EXPECT_NEAR(centroid[0], 4.0, 1e-10);
@@ -68,7 +71,7 @@ TEST(Normalize, ReturnsCorrectCentroid) {
 
 // The returned scale equals Frobenius-norm of centered x / sqrt(n)
 TEST(Normalize, ReturnsCorrectScale) {
-  vnl_matrix<double> x(3, 2);
+  PointSet<double> x(3, 2);
   x(0, 0) = 0;
   x(0, 1) = 0;
   x(1, 0) = 3;
@@ -78,14 +81,14 @@ TEST(Normalize, ReturnsCorrectScale) {
   // centroid = (1, 4/3)
   // centered: (-1,-4/3), (2,-4/3), (-1,8/3)
   // ||centered||_F^2 = 1+16/9 + 4+16/9 + 1+64/9 = 6 + 96/9 = 6 + 32/3
-  vnl_matrix<double> x_ref = x;
-  vnl_vector<double> centroid_ref(2);
+  PointSet<double> x_ref = x;
+  Vector<double> centroid_ref(2);
   centroid_ref[0] = 1.0;
   centroid_ref[1] = 4.0 / 3.0;
-  for (int i = 0; i < 3; ++i) x_ref.set_row(i, x_ref.get_row(i) - centroid_ref);
-  double expected_scale = x_ref.frobenius_norm() / std::sqrt(3.0);
+  x_ref.rowwise() -= centroid_ref.transpose();
+  double expected_scale = x_ref.norm() / std::sqrt(3.0);
 
-  vnl_vector<double> centroid;
+  Vector<double> centroid;
   double scale;
   Normalize(x, centroid, scale);
   EXPECT_NEAR(scale, expected_scale, 1e-10);
@@ -93,17 +96,43 @@ TEST(Normalize, ReturnsCorrectScale) {
 
 // Calling Normalize on an empty matrix must not crash
 TEST(Normalize, EmptyMatrixNoOp) {
-  vnl_matrix<double> x(0, 2);
-  vnl_vector<double> centroid;
+  PointSet<double> x(0, 2);
+  Vector<double> centroid;
   double scale = 0.0;
   EXPECT_NO_THROW(Normalize(x, centroid, scale));
+}
+
+// The same bits as vnl, as in the earlier version: results of the non-rigid
+// methods depend on them.
+TEST(Normalize, MatchesVnlBitForBit) {
+  std::srand(5);
+  for (int n : {2, 7, 98, 1000}) {
+    for (int d : {2, 3}) {
+      PointSet<double> x(n, d);
+      for (int i = 0; i < x.size(); ++i) x.data()[i] = 3 + 10.0 * std::rand() / RAND_MAX;
+      vnl_matrix<double> v;
+      CopyToVnl(x, v);
+      vnl_vector<double> c(d);
+      for (int k = 0; k < d; ++k) c[k] = v.get_column(k).mean();
+      for (unsigned i = 0; i < v.rows(); ++i) v.set_row(i, v.get_row(i) - c);
+      const double s = v.frobenius_norm() / std::sqrt(double(n));
+      v *= 1 / s;
+
+      Vector<double> centroid;
+      double scale;
+      Normalize(x, centroid, scale);
+      EXPECT_EQ(scale, s) << n << " x " << d;
+      for (int k = 0; k < d; ++k) EXPECT_EQ(centroid[k], c[k]) << n << " x " << d;
+      EXPECT_TRUE(x == AsEigen(v)) << n << " x " << d;
+    }
+  }
 }
 
 // ── Denormalize ──────────────────────────────────────────────────────────────
 
 // Denormalize must exactly invert Normalize (round-trip)
 TEST(Denormalize, InvertsNormalize) {
-  vnl_matrix<double> x_orig(4, 2);
+  PointSet<double> x_orig(4, 2);
   x_orig(0, 0) = 1;
   x_orig(0, 1) = 2;
   x_orig(1, 0) = 3;
@@ -112,8 +141,8 @@ TEST(Denormalize, InvertsNormalize) {
   x_orig(2, 1) = 6;
   x_orig(3, 0) = 7;
   x_orig(3, 1) = 8;
-  vnl_matrix<double> x = x_orig;
-  vnl_vector<double> centroid;
+  PointSet<double> x = x_orig;
+  Vector<double> centroid;
   double scale;
   Normalize(x, centroid, scale);
   Denormalize(x, centroid, scale);
@@ -124,8 +153,8 @@ TEST(Denormalize, InvertsNormalize) {
 
 // Calling Denormalize on an empty matrix must not crash
 TEST(Denormalize, EmptyMatrixNoOp) {
-  vnl_matrix<double> x(0, 2);
-  vnl_vector<double> centroid(2, 0.0);
+  PointSet<double> x(0, 2);
+  Vector<double> centroid = Vector<double>::Zero(2);
   EXPECT_NO_THROW(Denormalize(x, centroid, 1.0));
 }
 

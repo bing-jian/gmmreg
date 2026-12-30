@@ -3,9 +3,6 @@
 
 // Code for computing the direct Gauss transform using a kd-tree.
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <algorithm>
 
 #include "gmmreg/utils/gauss_transform.h"
@@ -24,12 +21,12 @@ inline constexpr double kDefaultEpsilon = 1e-4;
 inline constexpr double kDefaultEpsilonCoefficient = 3.034854258770293;
 
 template <typename T>
-using PointCloud = vnl_matrix<T>;
+using PointCloud = PointSet<T>;
 
 // This is the "dataset to kd-tree" adaptor class:
 template <typename Derived>
 struct PointCloudAdaptor {
-  using CoordType = typename Derived::element_type;
+  using CoordType = typename Derived::Scalar;
 
   const Derived& obj;  //!< A const ref to the data set origin
 
@@ -99,8 +96,8 @@ struct NanoflannTree {
 
 template <typename T>
 T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving, T scale,
-                     vnl_matrix<T>& gradient) {
-  T* grad = gradient.data_block();
+                     PointSet<T>& gradient) {
+  T* grad = gradient.data();
 
   int m = moving.rows();
   int dim = moving.cols();
@@ -110,8 +107,8 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving, 
   for (int i = 0; i < m * dim; ++i) {
     grad[i] = 0;
   }
-  const T* A = moving.data_block();
-  const T* B = tree.matrix_adaptor.derived().data_block();
+  const T* A = moving.data();
+  const T* B = tree.matrix_adaptor.derived().data();
   int n = tree.matrix_adaptor.derived().rows();
 
   T cutoff_radius = scale * kDefaultEpsilonCoefficient;
@@ -161,15 +158,15 @@ T FastGaussTransform(const NanoflannTree<T>& tree, const PointCloud<T>& moving, 
 // FastGaussTransform cutoff radius (see UseHashGrid in hash_grid.h), by brute-force counting for up
 // to `max_samples` evenly spaced moving points. Costs O(max_samples * n).
 template <typename T>
-double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving, const vnl_matrix<T>& fixed,
+double EstimatePairFractionWithinCutoff(const PointSet<T>& moving, const PointSet<T>& fixed,
                                         T scale, int max_samples = 32) {
   const int m = moving.rows(), n = fixed.rows(), dim = moving.cols();
   if (m == 0 || n == 0) return 0.0;
   const int samples = std::min(m, max_samples);
   const T cutoff = scale * kDefaultEpsilonCoefficient;
   const T r2 = cutoff * cutoff;
-  const T* A = moving.data_block();
-  const T* B = fixed.data_block();
+  const T* A = moving.data();
+  const T* B = fixed.data();
   long count = 0;
   for (int k = 0; k < samples; ++k) {
     const int i = int((long(k) * m) / samples);
@@ -191,7 +188,7 @@ double EstimatePairFractionWithinCutoff(const vnl_matrix<T>& moving, const vnl_m
 // tree on another set would yield pairs that are out of range or wrong.
 // Returns false, with `edges` empty, if the tree was built on other points.
 template <typename T>
-[[nodiscard]] bool FastNeighborSearch(const NanoflannTree<T>& tree, const vnl_matrix<T>& moving,
+[[nodiscard]] bool FastNeighborSearch(const NanoflannTree<T>& tree, const PointSet<T>& moving,
                                       T scale, std::vector<std::pair<int, int>>* edges) {
   edges->clear();
   if (&tree.matrix_adaptor.derived() != &moving) {
@@ -201,7 +198,7 @@ template <typename T>
   edges->reserve(10 * m);
   int dim = moving.cols();
 
-  const T* A = moving.data_block();
+  const T* A = moving.data();
 
   T cutoff_radius = scale * kDefaultEpsilonCoefficient;
   T r2 = cutoff_radius * cutoff_radius;
@@ -221,9 +218,9 @@ template <typename T>
 }
 
 template <typename T>
-T FastSelfGaussTransform(const vnl_matrix<T>& pts, const std::vector<std::pair<int, int>>& edges,
-                         T scale, vnl_matrix<T>& gradient) {
-  T* grad = gradient.data_block();
+T FastSelfGaussTransform(const PointSet<T>& pts, const std::vector<std::pair<int, int>>& edges,
+                         T scale, PointSet<T>& gradient) {
+  T* grad = gradient.data();
 
   int m = pts.rows();
   int dim = pts.cols();
@@ -237,7 +234,7 @@ T FastSelfGaussTransform(const vnl_matrix<T>& pts, const std::vector<std::pair<i
   T h2 = scale * scale;
   T inv_h2 = 1.0 / h2;
 
-  const T* A = pts.data_block();
+  const T* A = pts.data();
 
   int total_edges = edges.size();
   // No omp parallel here: grad[i] and grad[j] are written by multiple edges

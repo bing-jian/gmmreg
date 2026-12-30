@@ -15,8 +15,6 @@
 // tree's traversal costs more than the exact O(mn) sum. At small scales the
 // k-d tree prunes better; see UseHashGrid.
 
-#include <vnl/vnl_matrix.h>
-
 #include <algorithm>
 #include <cmath>
 #include <type_traits>
@@ -43,7 +41,7 @@ class HashGrid {
   /// until it does not: still correct, with more candidates per query.
   /// Returns false, leaving the grid empty, if the dimension is not 2 or 3,
   /// `cutoff` is not positive and finite, or a coordinate is not finite.
-  bool Build(const vnl_matrix<T>& fixed, T cutoff) {
+  bool Build(const PointSet<T>& fixed, T cutoff) {
     const bool use_simd = use_simd_, single = single_precision_;
     *this = HashGrid();
     use_simd_ = use_simd;
@@ -52,7 +50,7 @@ class HashGrid {
     if ((dim != 2 && dim != 3) || !std::isfinite(cutoff) || cutoff <= 0) {
       return false;
     }
-    const T* B = fixed.data_block();
+    const T* B = fixed.data();
     T lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
     for (int i = 0; i < n; ++i) {
       for (int d = 0; d < dim; ++d) {
@@ -136,9 +134,9 @@ class HashGrid {
   /// kDefaultEpsilonCoefficient (it may be smaller). `gradient` must be m x dim.
   /// Per-row sums are added in index order, so the result does not depend on
   /// the number of OpenMP threads.
-  T CutoffGaussTransform(const vnl_matrix<T>& moving, T scale, vnl_matrix<T>& gradient) const {
+  T CutoffGaussTransform(const PointSet<T>& moving, T scale, PointSet<T>& gradient) const {
     if (n_ == 0) {  // empty, or Build failed
-      gradient.fill(T(0));
+      gradient.setZero();
       return 0;
     }
     // The dimension is a template parameter so the inner loops unroll.
@@ -147,12 +145,12 @@ class HashGrid {
 
  private:
   template <int dim>
-  T Sum(const vnl_matrix<T>& moving, T scale, vnl_matrix<T>& gradient) const {
+  T Sum(const PointSet<T>& moving, T scale, PointSet<T>& gradient) const {
     const int m = moving.rows();
-    T* grad = gradient.data_block();
+    T* grad = gradient.data();
     for (int i = 0; i < m * dim; ++i) grad[i] = 0;
     if (m == 0 || n_ == 0) return 0;
-    const T* A = moving.data_block();
+    const T* A = moving.data();
     const T cutoff = scale * kDefaultEpsilonCoefficient, r2 = cutoff * cutoff;
     const T inv_h2 = T(1) / (scale * scale);
     std::vector<T> row_sum(m, T(0));
@@ -252,7 +250,7 @@ class HashGrid {
 // level: the k-d tree and the grid give the same sum up to summation order,
 // but the decision samples points and costs O(32 n).
 template <typename T>
-bool UseHashGrid(const vnl_matrix<T>& moving, const vnl_matrix<T>& fixed, T scale,
+bool UseHashGrid(const PointSet<T>& moving, const PointSet<T>& fixed, T scale,
                  double threshold = kDefaultGridPairFraction) {
   return (fixed.cols() == 2 || fixed.cols() == 3) &&
          EstimatePairFractionWithinCutoff(moving, fixed, scale) > threshold;

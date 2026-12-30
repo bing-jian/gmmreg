@@ -1,8 +1,6 @@
 #include "gmmreg/utils/json_utils.h"
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
 
 #include <cstdio>
 #include <fstream>
@@ -43,16 +41,16 @@ static int CountOccurrences(const std::string& content, const std::string& needl
 // ── SaveOutputToJson ──────────────────────────────────────────────────────────
 
 TEST(SaveOutputToJson, EmptyFilenameIsNoOp) {
-  vnl_vector<double> params(2, 0.0);
-  vnl_matrix<double> model(1, 2, 0.0);
+  Vector<double> params = Vector<double>::Zero(2);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   EXPECT_NO_THROW(SaveOutputToJson("", params, model, 0.0, 0.0));
 }
 
 TEST(SaveOutputToJson, AllKeysPresent) {
   const char* path = "/tmp/gmmreg_json_keys.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(1, 2, 0.0);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 1.0, 2.0);
   std::string c = ReadAll(path);
   EXPECT_NE(c.find("\"elapsed_time_in_ms\""), std::string::npos);
@@ -64,8 +62,8 @@ TEST(SaveOutputToJson, AllKeysPresent) {
 TEST(SaveOutputToJson, OuterBraces) {
   const char* path = "/tmp/gmmreg_json_braces.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(1, 2, 0.0);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   std::string c = ReadAll(path);
   EXPECT_EQ(c.front(), '{');
@@ -75,8 +73,8 @@ TEST(SaveOutputToJson, OuterBraces) {
 TEST(SaveOutputToJson, ElapsedTimeValue) {
   const char* path = "/tmp/gmmreg_json_elapsed.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(1, 2, 0.0);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 123.5, 0.0);
   std::string c = ReadAll(path);
   EXPECT_NEAR(JsonDouble(c, "elapsed_time_in_ms"), 123.5, 1e-9);
@@ -85,8 +83,8 @@ TEST(SaveOutputToJson, ElapsedTimeValue) {
 TEST(SaveOutputToJson, InitializationTimeValue) {
   const char* path = "/tmp/gmmreg_json_inittime.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(1, 2, 0.0);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 0.0, 45.25);
   std::string c = ReadAll(path);
   EXPECT_NEAR(JsonDouble(c, "initialization_time_in_ms"), 45.25, 1e-9);
@@ -95,12 +93,12 @@ TEST(SaveOutputToJson, InitializationTimeValue) {
 TEST(SaveOutputToJson, ParamsCount) {
   const char* path = "/tmp/gmmreg_json_params.txt";
   TempFile tf(path);
-  vnl_vector<double> params(4);
+  Vector<double> params(4);
   params[0] = 1.0;
   params[1] = 2.0;
   params[2] = 3.0;
   params[3] = 4.0;
-  vnl_matrix<double> model(1, 2, 0.0);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   std::string c = ReadAll(path);
   size_t open = c.find("\"params\": [");
@@ -113,8 +111,8 @@ TEST(SaveOutputToJson, ParamsCount) {
 TEST(SaveOutputToJson, EmptyParamsArray) {
   const char* path = "/tmp/gmmreg_json_emptyparams.txt";
   TempFile tf(path);
-  vnl_vector<double> params;
-  vnl_matrix<double> model(1, 2, 0.0);
+  Vector<double> params;
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   std::string c = ReadAll(path);
   EXPECT_NE(c.find("\"params\": []"), std::string::npos);
@@ -123,9 +121,9 @@ TEST(SaveOutputToJson, EmptyParamsArray) {
 TEST(SaveOutputToJson, ModelRowCount) {
   const char* path = "/tmp/gmmreg_json_rowcount.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(3, 2);
-  model.fill(0.0);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model(3, 2);
+  model.setZero();
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   std::string c = ReadAll(path);
   size_t tm_pos = c.find("\"transformed_model\"");
@@ -136,8 +134,8 @@ TEST(SaveOutputToJson, ModelRowCount) {
 TEST(SaveOutputToJson, EmptyModelArray) {
   const char* path = "/tmp/gmmreg_json_emptymodel.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(0, 2);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model(0, 2);
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   std::string c = ReadAll(path);
   size_t tm_pos = c.find("\"transformed_model\"");
@@ -148,8 +146,8 @@ TEST(SaveOutputToJson, EmptyModelArray) {
 TEST(SaveOutputToJson, ModelValuesRoundTrip) {
   const char* path = "/tmp/gmmreg_json_modelvals.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(2, 2);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model(2, 2);
   model(0, 0) = 1.5;
   model(0, 1) = 2.5;
   model(1, 0) = 3.5;
@@ -186,11 +184,11 @@ TEST(ParseFlatArray, MissingKeyReturnsEmpty) {
 TEST(ParseFlatArray, RoundTripWithSaveOutputToJson) {
   const char* path = "/tmp/gmmreg_json_flatarray_rt.txt";
   TempFile tf(path);
-  vnl_vector<double> params(3);
+  Vector<double> params(3);
   params[0] = 1.5;
   params[1] = -2.5;
   params[2] = 3.0;
-  vnl_matrix<double> model(1, 2, 0.0);
+  PointSet<double> model = PointSet<double>::Zero(1, 2);
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   auto v = ParseFlatArray(ReadAll(path), "params");
   ASSERT_EQ(v.size(), 3u);
@@ -204,8 +202,8 @@ TEST(ParseFlatArray, RoundTripWithSaveOutputToJson) {
 TEST(ParseMatrix, RoundTripWithSaveOutputToJson) {
   const char* path = "/tmp/gmmreg_json_model_rt.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(2, 2);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model(2, 2);
   model(0, 0) = 1.5;
   model(0, 1) = 2.5;
   model(1, 0) = 3.5;
@@ -222,8 +220,8 @@ TEST(ParseMatrix, RoundTripWithSaveOutputToJson) {
 TEST(ParseMatrix, EmptyModel) {
   const char* path = "/tmp/gmmreg_json_emptymodel_rt.txt";
   TempFile tf(path);
-  vnl_vector<double> params(1, 0.0);
-  vnl_matrix<double> model(0, 2);
+  Vector<double> params = Vector<double>::Zero(1);
+  PointSet<double> model(0, 2);
   SaveOutputToJson(path, params, model, 0.0, 0.0);
   EXPECT_TRUE(ParseMatrix(ReadAll(path), "transformed_model").empty());
 }

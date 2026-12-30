@@ -1,8 +1,6 @@
 #ifndef GMMREG_UTILS_DOWNSAMPLE_UTILS_H_
 #define GMMREG_UTILS_DOWNSAMPLE_UTILS_H_
 
-#include <vnl/vnl_matrix.h>
-
 #include <unordered_set>
 #include <vector>
 
@@ -11,7 +9,7 @@
 namespace gmmreg {
 
 template <typename T>
-vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius);
+PointSet<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius);
 
 /* Python version
 
@@ -36,7 +34,7 @@ def create_sparse_nodes(pts, radius):
  *
  */
 template <typename T>
-vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
+PointSet<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
   const PointCloud<T>& pts = tree.matrix_adaptor.derived();
   int n = pts.rows();
   int dim = pts.cols();
@@ -50,7 +48,7 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
 
   nanoflann::SearchParameters params;
   params.sorted = false;
-  const T* A = pts.data_block();
+  const T* A = pts.data();
   T r2 = dist_radius * dist_radius;
   while (!available.empty()) {
     int idx = *available.begin();
@@ -69,11 +67,11 @@ vnl_matrix<T> CreateSparseNodes(const NanoflannTree<T>& tree, T dist_radius) {
       }
     }
   }
-  vnl_matrix<T> pts_kept;
+  PointSet<T> pts_kept;
   int n_kept = assigned.size();
-  pts_kept.set_size(n_kept, dim);
+  pts_kept.resize(n_kept, dim);
   for (int i = 0; i < n_kept; ++i) {
-    pts_kept.set_row(i, pts.get_row(assigned[i]));
+    pts_kept.row(i) = pts.row(assigned[i]);
   }
   return pts_kept;
 }

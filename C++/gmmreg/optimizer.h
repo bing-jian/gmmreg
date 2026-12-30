@@ -1,9 +1,9 @@
 #ifndef GMMREG_OPTIMIZER_H_
 #define GMMREG_OPTIMIZER_H_
 
-#include <vnl/vnl_vector.h>
-
 #include <vector>
+
+#include "gmmreg/utils/eigen_types.h"
 
 namespace gmmreg {
 
@@ -13,9 +13,9 @@ class CostFunction {
  public:
   virtual ~CostFunction() = default;
 
-  virtual double f(const vnl_vector<double>& x) = 0;
+  virtual double f(const Vector<double>& x) = 0;
   // g has get_number_of_unknowns() elements.
-  virtual void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) = 0;
+  virtual void gradf(const Vector<double>& x, Vector<double>& g) = 0;
 
   int get_number_of_unknowns() const { return number_of_unknowns_; }
 
@@ -36,7 +36,7 @@ class Minimizer {
 
   // Minimizes from x and leaves the best point found in x. Returns whether it
   // converged.
-  virtual bool Minimize(vnl_vector<double>* x) = 0;
+  virtual bool Minimize(Vector<double>* x) = 0;
 
   void set_max_function_evals(int n) { max_function_evals_ = n; }
   int num_iterations() const { return num_iterations_; }
@@ -53,7 +53,7 @@ class Minimizer {
 class LbfgsMinimizer : public Minimizer {
  public:
   using Minimizer::Minimizer;
-  bool Minimize(vnl_vector<double>* x) override;
+  bool Minimize(Vector<double>* x) override;
 
   // Whether any call so far stopped at the limit on function evaluations. The
   // only other way not to converge is a failed line search.
@@ -67,7 +67,7 @@ class LbfgsMinimizer : public Minimizer {
 class LbfgsbMinimizer : public Minimizer {
  public:
   using Minimizer::Minimizer;
-  bool Minimize(vnl_vector<double>* x) override;
+  bool Minimize(Vector<double>* x) override;
 
   // Keeps variable i within [lower, upper]. The others are unbounded.
   void SetBounds(int i, double lower, double upper);

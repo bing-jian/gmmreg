@@ -83,9 +83,14 @@ add_library(gmmreg_utils STATIC
     gmmreg/utils/config.cc
     gmmreg/utils/json_utils.cc
     gmmreg/utils/misc_utils.cc
+    gmmreg/utils/normalization_utils.cc
     gmmreg/utils/transform_utils.cc
 )
-target_link_libraries(gmmreg_utils vnl)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # Keeps its sums in index order (see normalization_utils.h).
+  set_source_files_properties(gmmreg/utils/normalization_utils.cc
+      PROPERTIES COMPILE_OPTIONS "-fno-fast-math")
+endif()
 
 # HashGrid's vectorized inner loop (gmmreg/utils/grid_kernel.h). Only this
 # file is built for AVX2 and FMA; the rest stays SSE4.2, and the kernel is used
@@ -172,7 +177,7 @@ add_executable(gmmreg_demo apps/gmmreg_demo.cpp)
 target_link_libraries(gmmreg_demo gmmreg_api)
 
 add_executable(gmmreg_transform apps/gmmreg_transform.cpp)
-target_link_libraries(gmmreg_transform gmmreg_utils vnl vnl_algo vcl)
+target_link_libraries(gmmreg_transform gmmreg_utils vnl)
 if(UNIX)
   target_link_libraries(gmmreg_transform m)
 endif()
@@ -184,17 +189,17 @@ add_executable(gmmreg_downsample apps/gmmreg_downsample.cpp)
 target_link_libraries(gmmreg_downsample vnl)
 
 add_executable(extract_correspondence apps/extract_correspondence.cpp)
-target_link_libraries(extract_correspondence vnl vnl_algo)
+target_link_libraries(extract_correspondence vnl)
 
 add_executable(seq_rigid3d apps/seq_rigid3d.cpp)
 target_link_libraries(seq_rigid3d gmmreg_api)
 
 # Benchmarks.
 add_executable(bench_gauss_transform bench/bench_gauss_transform.cpp)
-target_link_libraries(bench_gauss_transform vnl_algo vnl vcl)
+target_link_libraries(bench_gauss_transform gmmreg_utils)
 
 add_executable(test_gauss_transform bench/test_gauss_transform.cpp)
-target_link_libraries(test_gauss_transform vnl_algo vnl vcl)
+target_link_libraries(test_gauss_transform vnl)
 
 add_executable(bench_golden bench/bench_golden.cpp)
 target_link_libraries(bench_golden golden_cases)
@@ -230,32 +235,30 @@ gmmreg_add_test(hello_gtest tests/hello_gtest.cc)
 
 # Unit tests, next to the code they test.
 gmmreg_add_test(config_test gmmreg/utils/config_test.cc LIBS gmmreg_utils)
-gmmreg_add_test(downsample_utils_test gmmreg/utils/downsample_utils_test.cc
-                LIBS vnl)
+gmmreg_add_test(downsample_utils_test gmmreg/utils/downsample_utils_test.cc)
 gmmreg_add_test(eigen_types_test gmmreg/utils/eigen_types_test.cc LIBS vnl)
-gmmreg_add_test(em_utils_test gmmreg/utils/em_utils_test.cc LIBS vnl)
-gmmreg_add_test(gauss_transform_test gmmreg/utils/gauss_transform_test.cc
-                LIBS vnl)
+gmmreg_add_test(em_utils_test gmmreg/utils/em_utils_test.cc)
+gmmreg_add_test(gauss_transform_test gmmreg/utils/gauss_transform_test.cc)
 gmmreg_add_test(hash_grid_test gmmreg/utils/hash_grid_test.cc
-                LIBS gmmreg_grid_kernel gmmreg_gpu vnl)
+                LIBS gmmreg_grid_kernel gmmreg_gpu)
 gmmreg_add_test(io_utils_test gmmreg/utils/io_utils_test.cc LIBS vnl)
 gmmreg_add_test(json_utils_test gmmreg/utils/json_utils_test.cc
-                LIBS gmmreg_utils vnl)
+                LIBS gmmreg_utils)
 gmmreg_add_test(kdtree_gauss_transform_test
-                gmmreg/utils/kdtree_gauss_transform_test.cc LIBS vnl)
-gmmreg_add_test(match_utils_test gmmreg/utils/match_utils_test.cc LIBS vnl)
+                gmmreg/utils/kdtree_gauss_transform_test.cc)
+gmmreg_add_test(match_utils_test gmmreg/utils/match_utils_test.cc)
 gmmreg_add_test(misc_utils_test gmmreg/utils/misc_utils_test.cc
                 LIBS gmmreg_utils)
 gmmreg_add_test(normalization_utils_test
-                gmmreg/utils/normalization_utils_test.cc LIBS vnl)
+                gmmreg/utils/normalization_utils_test.cc
+                LIBS gmmreg_utils vnl)
 gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc
                 LIBS vnl_algo vnl)
-gmmreg_add_test(rotation_utils_test gmmreg/utils/rotation_utils_test.cc
-                LIBS vnl)
+gmmreg_add_test(rotation_utils_test gmmreg/utils/rotation_utils_test.cc)
 gmmreg_add_test(transform_utils_test gmmreg/utils/transform_utils_test.cc
-                LIBS gmmreg_utils vnl)
+                LIBS gmmreg_utils)
 gmmreg_add_test(gauss_transform_cuda_test
-                gmmreg/cuda/gauss_transform_cuda_test.cc LIBS gmmreg_gpu vnl)
+                gmmreg/cuda/gauss_transform_cuda_test.cc LIBS gmmreg_gpu)
 gmmreg_add_test(optimizer_test gmmreg/optimizer_test.cc
                 LIBS gmmreg_api vnl_algo vnl)
 gmmreg_add_test(rigid_cost_function_test gmmreg/rigid_cost_function_test.cc

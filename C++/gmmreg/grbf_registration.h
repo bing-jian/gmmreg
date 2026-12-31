@@ -7,18 +7,17 @@
 
 #include "gmmreg/grbf_cost_function.h"
 #include "gmmreg/registration_base.h"
+#include "gmmreg/utils/eigen_types.h"
 
 namespace gmmreg {
 
 class GrbfRegistration : public RegistrationBase {
  public:
   // Set initial GRBF params directly (no file needed).
-  // grbf: n x d matrix of zero-displacement weights.
+  // grbf: n x d matrix of weights, zero for no displacement. Returns -1,
+  // changing nothing, if it has another shape.
   // Call after Prepare() so that n_ and d_ are known.
-  void SetInitParams(const vnl_matrix<double>& grbf) {
-    param_grbf_ = grbf;
-    param_all_.set_size(n_, d_);
-  }
+  int SetInitParams(const vnl_matrix<double>& grbf);
 
  protected:
   // `func` is the cost function (L2 or KC) this registration minimizes.
@@ -29,22 +28,21 @@ class GrbfRegistration : public RegistrationBase {
   std::unique_ptr<GrbfCostFunction> func_;
 
  private:
-  vnl_matrix<double> param_grbf_;
-  vnl_matrix<double> basis_, param_all_;
-  double beta_;  // Gaussian kernel width, the config key 'beta'
+  PointSet<double> params_;  // the kernel weights, n x d
+  // The Gaussian kernels between the model and the control points (G, m x n)
+  // and among the control points (K, n x n).
+  DenseMatrix<double> G_, K_;
+  double beta_ = 1;  // Gaussian kernel width, the config key 'beta'
   std::vector<float> lambdas_;
 
   void StartRegistration(vnl_vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
-  int SetInitGrbf(const char* filename);
   void SetParam(vnl_vector<double>& x0);
-  void SetGrbf(const vnl_vector<double>&);
   int SetInitParams(const std::string& config_file) override;
   void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
 
   int PrepareInput(const std::string& config_file) override;
   void PrepareBasisKernel() override;
-  void PrepareParamGradient(bool);
   void PerformTransform(const vnl_vector<double>&) override;
   double BendingEnergy() override;
   void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,

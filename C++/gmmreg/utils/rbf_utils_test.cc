@@ -1,11 +1,14 @@
 #include "gmmreg/utils/rbf_utils.h"
 
 #include <gtest/gtest.h>
+#include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 
 #include <cmath>
 #include <cstdlib>
+
+#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 namespace {
@@ -237,6 +240,68 @@ TEST(ComputeTPSKernel, NearbyPointsBelowCutoffAreZero2D) {
   EXPECT_EQ(U(0, 0), 0.0);
   EXPECT_EQ(U(0, 1), 0.0);  // r^2 log r^2 / 2 = 0 at r^2 = 1
   EXPECT_NEAR(K(0, 1), (1 - 5e-4) * (1 - 5e-4) * std::log((1 - 5e-4) * (1 - 5e-4)) / 2, 1e-15);
+}
+
+// ── Eigen interface ──────────────────────────────────────────────────────────
+
+// The Eigen and vnl interfaces give the same matrices, whatever the input
+// storage order.
+TEST(ComputeTPSKernel, EigenAndVnlInterfacesAgree) {
+  vnl_matrix<double> model = RandomPoints(30, 3, 3), ctrl = RandomPoints(10, 3, 4);
+  vnl_matrix<double> U, K;
+  ComputeTPSKernel(model, ctrl, U, K);
+  const PointSet<double> model_e = AsEigen(model);
+  const DenseMatrix<double> ctrl_colmajor = AsEigen(ctrl);
+  DenseMatrix<double> Ue, Ke;
+  ComputeTPSKernel(model_e, ctrl_colmajor, Ue, Ke);
+  EXPECT_TRUE(AsEigen(U) == Ue);
+  EXPECT_TRUE(AsEigen(K) == Ke);
+}
+
+// vnl_qr, which gmmreg_transform uses to read final_tps back, gives the same
+// basis, signs included.
+TEST(TpsNullSpace, MatchesVnlQr) {
+  for (int d : {2, 3}) {
+    const int n = 40;
+    const vnl_matrix<double> ctrl = RandomPoints(n, d, 8);
+    const DenseMatrix<double> basis = TpsNullSpace(AsEigen(ctrl));
+    ASSERT_EQ(basis.rows(), n);
+    ASSERT_EQ(basis.cols(), n - d - 1);
+
+    vnl_matrix<double> Pn(n, d + 1);
+    Pn.set_column(0, 1);
+    Pn.update(ctrl, 0, 1);
+    const vnl_matrix<double> expected = vnl_qr<double>(Pn).Q().extract(n, n - d - 1, 0, d + 1);
+    EXPECT_LT((basis - AsEigen(expected)).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
+    EXPECT_LT((AsEigen(Pn).transpose() * basis).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
+  }
+}
+
+TEST(ComputeGaussianKernel, EigenAndVnlInterfacesAgree) {
+  vnl_matrix<double> model = RandomPoints(30, 2, 5), ctrl = RandomPoints(10, 2, 6);
+  vnl_matrix<double> G, K;
+  ComputeGaussianKernel(model, ctrl, G, K, 0.7);
+  // A column-major copy goes through ContiguousRows' copy path.
+  const DenseMatrix<double> model_colmajor = AsEigen(model);
+  DenseMatrix<double> Ge, Ke;
+  ComputeGaussianKernel(model_colmajor, AsEigen(ctrl), Ge, Ke, 0.7);
+  EXPECT_TRUE(AsEigen(G) == Ge);
+  EXPECT_TRUE(AsEigen(K) == Ke);
+  // Each entry is the affinity formula.
+  for (int i = 0; i < 30; ++i)
+    for (int j = 0; j < 10; ++j)
+      EXPECT_NEAR(
+          Ge(i, j),
+          std::exp(-(model.get_row(i) - ctrl.get_row(j)).squared_magnitude() / (2 * 0.7 * 0.7)),
+          1e-15);
+}
+
+TEST(ComputeGaussianKernel, EigenKEqualsGWhenModelIsCtrlPts) {
+  const PointSet<double> pts = AsEigen(RandomPoints(8, 3, 7));
+  DenseMatrix<double> G, K;
+  ComputeGaussianKernel(pts, pts, G, K, 1.0);
+  EXPECT_TRUE(G == K);
+  EXPECT_EQ(G.rows(), 8);
 }
 
 }  // namespace

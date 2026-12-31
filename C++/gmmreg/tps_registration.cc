@@ -1,10 +1,7 @@
 #include "gmmreg/tps_registration.h"
 
-#include <assert.h>
 #include <vnl/algo/vnl_lbfgs.h>
-#include <vnl/algo/vnl_qr.h>
 #include <vnl/vnl_matrix.h>
-#include <vnl/vnl_trace.h>
 
 #include <fstream>
 #include <iostream>
@@ -12,6 +9,7 @@
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/misc_utils.h"
 #include "gmmreg/utils/rbf_utils.h"
+#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 
@@ -66,134 +64,75 @@ void TpsRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int TpsRegistration::SetInitParams(const std::string& config_file) {
-  const std::string init_affine_file =
-      gmmreg::GetConfigString(common_section_, "init_affine", "", config_file);
-  SetInitAffine(init_affine_file.c_str());
-  const std::string init_tps_file =
-      gmmreg::GetConfigString(common_section_, "init_tps", "", config_file);
-  SetInitTps(init_tps_file.c_str());
-  param_all_.set_size(n_, d_);
-  param_all_.update(param_affine_);
-  param_all_.update(param_tps_, d_ + 1);
+int TpsRegistration::SetInitParams(const vnl_matrix<double>& affine,
+                                   const vnl_matrix<double>& tps) {
+  if (affine.rows() != d_ + 1 || affine.cols() != d_ || tps.rows() != n_ - d_ - 1 ||
+      tps.cols() != d_) {
+    std::cerr << "The initial affine and TPS parameters must be " << d_ + 1 << " x " << d_
+              << " and " << n_ - d_ - 1 << " x " << d_ << "." << std::endl;
+    return -1;
+  }
+  params_.resize(n_, d_);
+  Affine() = AsEigen(affine);
+  Tps() = AsEigen(tps);
   return 0;
 }
 
-int TpsRegistration::SetInitAffine(const char* filename) {
-  if (strlen(filename) == 0) {
-    // set default affine parameters from identity transform
-    assert(d_ > 0);
-    param_affine_.set_size(d_ + 1, d_);
-    // the first row is for translation
-    param_affine_.fill(0);
-    // the next dxd matrix is for affine matrix
-    vnl_matrix<double> id;
-    id.set_size(d_, d_);
-    id.set_identity();
-    param_affine_.update(id, 1);
-    return 0;
-  } else {
-    std::ifstream infile(filename);
-    param_affine_.read_ascii(infile);
-    assert(param_affine_.cols() == d_);
-    assert(param_affine_.rows() == (d_ + 1));
-    return 1;
+int TpsRegistration::SetInitParams(const std::string& config_file) {
+  if (n_ <= d_ + 1) {
+    std::cerr << "TPS registration needs more than " << d_ + 1 << " control points." << std::endl;
+    return -1;
   }
-}
-
-int TpsRegistration::SetInitTps(const char* filename) {
-  if (strlen(filename) == 0) {
-    assert(n_ - d_ - 1 > 0);
-    assert(d_ > 0);
-    param_tps_.set_size(n_ - d_ - 1, d_);
-    param_tps_.fill(0);
-    return 0;
-  } else {
-    std::ifstream infile(filename, std::ios_base::in);
-    param_tps_.read_ascii(infile);
-    assert(param_tps_.cols() == d_);
-    assert(param_tps_.rows() == (n_ - d_ - 1));
-    return 1;
+  // The defaults: the identity transform.
+  vnl_matrix<double> affine(d_ + 1, d_, 0.0), tps(n_ - d_ - 1, d_, 0.0);
+  AsEigen(affine).bottomRows(d_).setIdentity();
+  const std::string init_affine_file =
+      gmmreg::GetConfigString(common_section_, "init_affine", "", config_file);
+  if (!init_affine_file.empty() && LoadMatrixFromTxt(init_affine_file.c_str(), affine) < 0) {
+    return -1;
   }
+  const std::string init_tps_file =
+      gmmreg::GetConfigString(common_section_, "init_tps", "", config_file);
+  if (!init_tps_file.empty() && LoadMatrixFromTxt(init_tps_file.c_str(), tps) < 0) {
+    return -1;
+  }
+  return SetInitParams(affine, tps);
 }
 
 void TpsRegistration::PrepareBasisKernel() {
   // TODO(bing-jian): detect singularity of the data
-  ComputeTPSKernel(model_, ctrl_pts_, U_, K_);
-  U_transpose_ = U_.transpose();
-  vnl_matrix<double> Pm;
-  Pm.set_size(m_, d_ + 1);
-  Pm.set_column(0, 1);
-  Pm.update(model_, 0, 1);
-
-  vnl_matrix<double> Pn;
-  Pn.set_size(n_, d_ + 1);
-  Pn.set_column(0, 1);
-  Pn.update(ctrl_pts_, 0, 1);
-  // Could use SVD(Pn), but vnl's SVD is an ``economy-size'' SVD
-  // vnl_svd<double> SVD(Pn.transpose());
-  // vnl_matrix<double> VV = SVD.V();
-  // std::cout << VV.rows() << " " << VV.cols() << std::endl;
-
-  vnl_qr<double> qr(Pn);
-  vnl_matrix<double> V = qr.Q();
-  PP_ = V.extract(n_, n_ - d_ - 1, 0, d_ + 1);
-  PP_transpose_ = PP_.transpose();
-#ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
-  basis_.set_size(m_, n_);
-  basis_.update(Pm);
-  basis_.update(U_ * PP_, 0, d_ + 1);
-  kernel_ = PP_transpose_ * K_ * PP_;
-#endif
+  ComputeTPSKernel(AsEigen(model_), AsEigen(ctrl_pts_), U_, K_);
+  PP_ = TpsNullSpace(AsEigen(ctrl_pts_));
 }
 
 void TpsRegistration::PerformTransform(const vnl_vector<double>& x) {
   SetAffineAndTps(x);
-#ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
-  transformed_model_ = basis_ * param_all_;
-#else
-  transformed_model_ = model_ * param_affine_.extract(d_, d_, 1, 0);
-  vnl_matrix<double> ones;
-  ones.set_size(m_, 1);
-  ones.fill(1.0);
-  vnl_matrix<double> translation = param_affine_.extract(1, d_, 0, 0);
-  transformed_model_ += ones * translation;
-  transformed_model_ += U_ * (PP_ * param_tps_);
-#endif
+  const PointSet<double> weights = PP_ * Tps();
+  auto moved = AsEigen(transformed_model_);
+  moved.noalias() = AsEigen(model_) * Affine().bottomRows(d_);
+  moved.rowwise() += Affine().row(0);
+  moved.noalias() += U_ * weights;
 }
 
 double TpsRegistration::BendingEnergy() {
-#ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
-  return vnl_trace(param_tps_.transpose() * kernel_ * param_tps_);
-#else
-  vnl_matrix<double> tmp = PP_ * param_tps_;
-  return vnl_trace(tmp.transpose() * K_ * tmp);
-#endif
+  // trace(W' K W), for the kernel weights W.
+  const PointSet<double> weights = PP_ * Tps();
+  const PointSet<double> K_weights = K_ * weights;
+  return weights.cwiseProduct(K_weights).sum();
 }
 
 void TpsRegistration::ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
                                       vnl_matrix<double>& grad_all) {
-  grad_all.fill(0);
-#ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
+  const auto grad_model = AsEigen(gradient);
+  auto grad = AsEigen(grad_all);
+  grad.row(0) = grad_model.colwise().sum();
+  grad.middleRows(1, d_).noalias() = AsEigen(model_).transpose() * grad_model;
+  PointSet<double> grad_weights = U_.transpose() * grad_model;
   if (lambda > 0) {
-    grad_all.update(2 * lambda * kernel_ * param_tps_, d_ + 1);
+    const PointSet<double> weights = PP_ * Tps();
+    grad_weights.noalias() += (2 * lambda) * (K_ * weights);
   }
-  grad_all += basis_.transpose() * gradient;
-#else
-  vnl_matrix<double> ones;
-  ones.set_size(1, m_);
-  ones.fill(1.0);
-  vnl_matrix<double> grad_translation = ones * gradient;
-  vnl_matrix<double> grad_linear = model_.transpose() * gradient;
-  vnl_matrix<double> grad_tps = PP_transpose_ * (U_transpose_ * gradient);
-
-  if (lambda > 0) {
-    grad_tps += 2 * lambda * PP_transpose_ * (K_ * (PP_ * param_tps_));
-  }
-  grad_all.update(grad_translation, 0);
-  grad_all.update(grad_linear, 1);
-  grad_all.update(grad_tps, d_ + 1);
-#endif
+  grad.bottomRows(n_ - d_ - 1).noalias() = PP_.transpose() * grad_weights;
 }
 
 void TpsRegistration::SaveResults(const std::string& config_file,
@@ -208,8 +147,11 @@ void TpsRegistration::SaveResults(const std::string& config_file,
       gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
 
   SaveTransformed(transformed_file.c_str(), params, config_file);
-  SaveMatrixToAsciiFile(final_affine_file.c_str(), param_affine_);
-  SaveMatrixToAsciiFile(final_tps_file.c_str(), param_tps_);
+  vnl_matrix<double> affine, tps;
+  CopyToVnl(Affine(), affine);
+  CopyToVnl(Tps(), tps);
+  SaveMatrixToAsciiFile(final_affine_file.c_str(), affine);
+  SaveMatrixToAsciiFile(final_tps_file.c_str(), tps);
 }
 
 void TpsRegistration::PrepareOwnOptions(const std::string& config_file) {
@@ -228,44 +170,15 @@ void TpsRegistration::PrepareOwnOptions(const std::string& config_file) {
   }
 }
 
+// The optimizer's vector holds the rows of params_ one after another, without
+// the affine rows when those are fixed.
 void TpsRegistration::SetParam(vnl_vector<double>& x0) {
-  int k = 0;
   x0.set_size(func_->get_number_of_unknowns());
-  x0.fill(0);
-  if (!func_->GetFixAffine()) {  // x0 includes affine
-    for (int i = 0; i < param_affine_.rows(); ++i) {
-      for (int j = 0; j < d_; ++j, ++k) {
-        x0[k] = param_affine_(i, j);
-      }
-    }
-  }
-  for (int i = 0; i < param_tps_.rows(); ++i) {
-    for (int j = 0; j < d_; ++j, ++k) {
-      x0[k] = param_tps_(i, j);
-    }
-  }
+  AsPointSet(x0, d_) = params_.bottomRows(x0.size() / d_);
 }
 
 void TpsRegistration::SetAffineAndTps(const vnl_vector<double>& x) {
-  /* reshape x, assuming x is row major; */
-  int rows_x = x.size() / d_;
-  if (func_->GetFixAffine()) {  // affine is given, x does not include affine
-    param_all_.update(param_affine_);
-    for (int i = 0, k = 0; i < rows_x; ++i) {
-      for (int j = 0; j < d_; ++j, ++k) {
-        param_tps_(i, j) = x[k];
-      }
-    }
-    param_all_.update(param_tps_, d_ + 1);
-  } else {  // affine is not given, x includes affine already
-    for (int i = 0, k = 0; i < rows_x; ++i) {
-      for (int j = 0; j < d_; ++j, ++k) {
-        param_all_(i, j) = x[k];
-      }
-    }
-    param_affine_ = param_all_.extract(d_ + 1, d_);
-    param_tps_ = param_all_.extract(rows_x - d_ - 1, d_, d_ + 1);
-  }
+  params_.bottomRows(x.size() / d_) = AsPointSet(x, d_);
 }
 
 }  // namespace gmmreg

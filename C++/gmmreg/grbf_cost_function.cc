@@ -1,6 +1,7 @@
 #include "gmmreg/grbf_cost_function.h"
 
 #include "gmmreg/utils/kdtree_gauss_transform.h"
+#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 
@@ -8,7 +9,7 @@ double GrbfL2CostFunction::Eval(const double f1, const double f2, vnl_matrix<dou
                                 vnl_matrix<double>& g2) {
   /* L2 version */
   double f = f1 - 2 * f2;
-  gradient_ = g1 * 2 - g2 * 2;
+  AsEigen(gradient_) = 2 * AsEigen(g1) - 2 * AsEigen(g2);
   return f;
 }
 
@@ -17,7 +18,7 @@ double GrbfKcCostFunction::Eval(const double f1, const double f2, vnl_matrix<dou
   /* -KC^2 version */
   double f21 = f2 / f1;
   double f = -f2 * f21;
-  gradient_ = g1 * 2 * f21 * f21 - g2 * 2 * f21;
+  AsEigen(gradient_) = (2 * f21 * f21) * AsEigen(g1) - (2 * f21) * AsEigen(g2);
   return f;
 }
 
@@ -34,13 +35,7 @@ double GrbfCostFunction::f(const vnl_vector<double>& x) {
 
 void GrbfCostFunction::gradf(const vnl_vector<double>& x, vnl_vector<double>& g) {
   base_->ComputeGradient(lambda_, gradient_, grad_all_);
-  int rows_x = grad_all_.rows();
-  int start_row = 0;
-  for (int i = start_row, k = 0; i < rows_x; ++i) {
-    for (int j = 0; j < d_; ++j, ++k) {
-      g[k] = grad_all_(i, j);
-    }
-  }
+  AsPointSet(g, d_) = AsEigen(grad_all_);
 }
 
 void GrbfCostFunction::PrepareParamGradient() {

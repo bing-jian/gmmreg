@@ -45,7 +45,7 @@ int RegistrationBase::Initialize(const std::string& config_file) {
   if (PrepareInput(config_file) < 0) {
     return -1;
   }
-  SetInitParams(config_file);
+  if (SetInitParams(config_file) < 0) return -1;
   PrepareCommonOptions(config_file);
   PrepareOwnOptions(config_file);
   const Clock::time_point start = Clock::now();

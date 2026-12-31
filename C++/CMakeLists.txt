@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10...3.28)
+cmake_minimum_required(VERSION 3.14...3.28)
 project(GMMREG LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -27,6 +27,32 @@ find_package(VXL)
 if(VXL_FOUND)
   include(${VXL_CMAKE_DIR}/UseVXL.cmake)
 endif()
+
+# Eigen (header-only). An installed Eigen 3.4 or newer is used when CMake finds
+# one (e.g. apt's libeigen3-dev); otherwise Eigen 3.4.1 is downloaded at
+# configure time, checked against its SHA-256.
+find_package(Eigen3 3.4 QUIET NO_MODULE)
+if(TARGET Eigen3::Eigen)
+  get_target_property(GMMREG_EIGEN_INCLUDE_DIR Eigen3::Eigen
+                      INTERFACE_INCLUDE_DIRECTORIES)
+  message(STATUS "Using Eigen ${Eigen3_VERSION} from ${GMMREG_EIGEN_INCLUDE_DIR}")
+else()
+  include(FetchContent)
+  # Only the headers are needed: SOURCE_SUBDIR points at a directory with no
+  # CMakeLists.txt, so Eigen's own project (tests, docs) is not configured.
+  FetchContent_Declare(eigen
+      URL https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
+      URL_HASH SHA256=b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2
+      SOURCE_SUBDIR headers-only
+  )
+  FetchContent_MakeAvailable(eigen)
+  set(GMMREG_EIGEN_INCLUDE_DIR ${eigen_SOURCE_DIR})
+  message(STATUS "Using downloaded Eigen 3.4.1 from ${GMMREG_EIGEN_INCLUDE_DIR}")
+endif()
+include_directories(SYSTEM ${GMMREG_EIGEN_INCLUDE_DIR})
+# Eigen's own OpenMP matrix product gives thread-count-dependent results; keep
+# gmmreg's independent of OMP_NUM_THREADS (see gmmreg/utils/eigen_types.h).
+add_compile_definitions(EIGEN_DONT_PARALLELIZE)
 
 find_package(OpenMP)
 if(OPENMP_FOUND)
@@ -184,6 +210,7 @@ gmmreg_add_test(hello_gtest tests/hello_gtest.cc)
 gmmreg_add_test(config_test gmmreg/utils/config_test.cc LIBS gmmreg_utils)
 gmmreg_add_test(downsample_utils_test gmmreg/utils/downsample_utils_test.cc
                 LIBS vnl)
+gmmreg_add_test(eigen_types_test gmmreg/utils/eigen_types_test.cc LIBS vnl)
 gmmreg_add_test(em_utils_test gmmreg/utils/em_utils_test.cc LIBS vnl)
 gmmreg_add_test(gauss_transform_test gmmreg/utils/gauss_transform_test.cc
                 LIBS vnl)
@@ -199,7 +226,8 @@ gmmreg_add_test(misc_utils_test gmmreg/utils/misc_utils_test.cc
                 LIBS gmmreg_utils)
 gmmreg_add_test(normalization_utils_test
                 gmmreg/utils/normalization_utils_test.cc LIBS vnl)
-gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc LIBS vnl)
+gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc
+                LIBS vnl_algo vnl)
 gmmreg_add_test(rotation_utils_test gmmreg/utils/rotation_utils_test.cc
                 LIBS vnl)
 gmmreg_add_test(transform_utils_test gmmreg/utils/transform_utils_test.cc

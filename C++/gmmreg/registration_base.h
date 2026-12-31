@@ -93,7 +93,6 @@ class RegistrationBase {
   std::unique_ptr<NanoflannTree<double>> scene_tree_;
 
   double sigma_, lambda_;
-  vnl_matrix<double> kernel_;
   int normalize_;
   vnl_vector<double> model_centroid_, scene_centroid_;
   std::string section_;

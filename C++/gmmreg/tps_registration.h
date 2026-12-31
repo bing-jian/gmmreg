@@ -7,21 +7,17 @@
 
 #include "gmmreg/registration_base.h"
 #include "gmmreg/tps_cost_function.h"
+#include "gmmreg/utils/eigen_types.h"
 
 namespace gmmreg {
 
 class TpsRegistration : public RegistrationBase {
  public:
   // Set initial TPS params directly (no file needed).
-  // affine: (d+1) x d;  tps: (n-d-1) x d.
+  // affine: (d+1) x d;  tps: (n-d-1) x d. Returns -1, changing nothing, if
+  // they have other shapes.
   // Call after Prepare() so that n_ and d_ are known.
-  void SetInitParams(const vnl_matrix<double>& affine, const vnl_matrix<double>& tps) {
-    param_affine_ = affine;
-    param_tps_ = tps;
-    param_all_.set_size(n_, d_);
-    param_all_.update(param_affine_);
-    param_all_.update(param_tps_, d_ + 1);
-  }
+  int SetInitParams(const vnl_matrix<double>& affine, const vnl_matrix<double>& tps);
 
  protected:
   // `func` is the cost function (L2 or KC) this registration minimizes.
@@ -32,21 +28,22 @@ class TpsRegistration : public RegistrationBase {
   std::unique_ptr<TpsCostFunction> func_;
 
  private:
-  vnl_matrix<double> param_affine_, param_tps_, param_all_;
-#ifdef PRE_COMPUTE_TPS_BASIS_AND_KERNEL
-  vnl_matrix<double> basis_;
-#endif
-  // Kept intermediate matrices in case we need to optimize
-  // matrix chain multiplication.
-  vnl_matrix<double> K_, U_, PP_, PP_transpose_, U_transpose_;
+  // The parameters, n x d: d + 1 affine rows (the translation, then the linear
+  // part), and n - d - 1 rows of TPS coefficients in the basis PP_.
+  PointSet<double> params_;
+  auto Affine() { return params_.topRows(d_ + 1); }
+  auto Tps() { return params_.bottomRows(n_ - d_ - 1); }
+
+  // The TPS kernels between the model and the control points (U, m x n) and
+  // among the control points (K, n x n), and the null space basis PP. The
+  // products below never form U * PP or PP' * K * PP.
+  DenseMatrix<double> U_, K_, PP_;
 
   std::vector<float> lambdas_;
   std::vector<int> fix_affine_levels_;
 
   void StartRegistration(vnl_vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
-  int SetInitAffine(const char* filename);
-  int SetInitTps(const char* filename);
   void SetParam(vnl_vector<double>& x0);
   void SetAffineAndTps(const vnl_vector<double>&);
   int SetInitParams(const std::string& config_file) override;
@@ -54,7 +51,6 @@ class TpsRegistration : public RegistrationBase {
 
   int PrepareInput(const std::string& config_file) override;
   void PrepareBasisKernel() override;
-  void PrepareParamGradient(bool);
   void PerformTransform(const vnl_vector<double>&) override;
   double BendingEnergy() override;
   void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,

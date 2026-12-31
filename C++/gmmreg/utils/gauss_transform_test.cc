@@ -3,6 +3,10 @@
 #include <gtest/gtest.h>
 #include <vnl/vnl_matrix.h>
 
+#include <cstdlib>
+
+#include "gmmreg/utils/vnl_eigen.h"
+
 namespace gmmreg {
 namespace {
 
@@ -106,6 +110,47 @@ TEST(GaussTransform, GradientNumericalCheck) {
       EXPECT_NEAR(gradient(i, d), fd, 1e-5) << "Gradient mismatch at (" << i << ", " << d << ")";
     }
   }
+}
+
+// ── Eigen interface ──────────────────────────────────────────────────────────
+
+PointSet<double> RandomPointSet(int rows, int cols, unsigned seed) {
+  std::srand(seed);
+  PointSet<double> m(rows, cols);
+  for (int i = 0; i < rows; ++i)
+    for (int j = 0; j < cols; ++j) m(i, j) = std::rand() / double(RAND_MAX) * 2.0 - 1.0;
+  return m;
+}
+
+// The Eigen overloads run the same kernel as the vnl ones: same bits, for a
+// point set, a map over vnl storage, a column-major matrix (copied) and a
+// non-contiguous block (copied).
+TEST(GaussTransform, EigenOverloadsMatchVnlBitForBit) {
+  const PointSet<double> A = RandomPointSet(50, 3, 11), B = RandomPointSet(40, 3, 12);
+  vnl_matrix<double> Av(50, 3), Bv(40, 3), gv(50, 3);
+  AsEigen(Av) = A;
+  AsEigen(Bv) = B;
+  const double fv = GaussTransform(Av, Bv, 0.4, gv);
+  EXPECT_EQ(GaussTransform(Av, Bv, 0.4), GaussTransform(A, B, 0.4));
+
+  PointSet<double> g;
+  EXPECT_EQ(GaussTransform(A, B, 0.4, g), fv);
+  EXPECT_TRUE(g == AsEigen(gv));
+
+  EXPECT_EQ(GaussTransform(AsEigen(Av), AsEigen(Bv), 0.4, g), fv);
+  EXPECT_TRUE(g == AsEigen(gv));
+
+  const DenseMatrix<double> A_colmajor = A;
+  EXPECT_EQ(GaussTransform(A_colmajor, B, 0.4, g), fv);
+  EXPECT_TRUE(g == AsEigen(gv));
+
+  PointSet<double> wide(50, 5);
+  wide.setZero();
+  wide.leftCols(3) = A;
+  EXPECT_EQ(GaussTransform(wide.leftCols(3), B, 0.4, g), fv);
+  EXPECT_TRUE(g == AsEigen(gv));
+  EXPECT_EQ(g.rows(), 50);
+  EXPECT_EQ(g.cols(), 3);
 }
 
 }  // namespace

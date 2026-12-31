@@ -1,12 +1,14 @@
 #include "gmmreg/em_registration.h"
 
-#include <vnl/algo/vnl_qr.h>
-#include <vnl/algo/vnl_svd.h>
-#include <vnl/vnl_trace.h>
+#include <Eigen/Cholesky>
+#include <Eigen/QR>
+#include <cmath>
+#include <iostream>
 
 #include "gmmreg/utils/em_utils.h"
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/rbf_utils.h"
+#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 
@@ -22,86 +24,72 @@ int EmRegistration::PrepareInput(const std::string& config_file) {
 }
 
 void EmGrbfRegistration::PrepareBasisKernel() {
-  ComputeGaussianKernel(model_, ctrl_pts_, basis_, kernel_, beta_);
-  G_transpose_ = basis_.transpose();
-  dPG_.set_size(m_, n_);
-  dPY0_.set_size(m_, d_);
-  // vnl_qr<double> qr(Gtranspose*dPG+lambda*sigma*sigma*kernel); //, 1e-18);
-  // invG = qr.inverse()*Gtranspose;
+  ComputeGaussianKernel(AsEigen(model_), AsEigen(ctrl_pts_), basis_, kernel_, beta_);
 }
 
 double EmGrbfRegistration::UpdateParam() {
-  double bending = vnl_trace(param_all_.transpose() * kernel_ * param_all_);
-  for (int i = 0; i < m_; ++i) {
-    dPG_.set_row(i, p1_[i] * basis_.get_row(i));
-    dPY0_.set_row(i, p1_[i] * model_.get_row(i));
-  }
-  vnl_qr<double> qr(G_transpose_ * dPG_ + lambda_ * sigma_ * sigma_ * kernel_);  //, 1e-18);
-  param_all_ = qr.solve(G_transpose_ * (py_ - dPY0_));
-  // param_all = invG*(P*scene-dPY0);
+  const double bending = BendingEnergy();
+  // Solves (G' D G + lambda sigma^2 K) W = G' (P * scene - D * model), with
+  // D = diag(p1). The matrix is symmetric: only its lower half is computed.
+  const Eigen::Map<const Eigen::VectorXd> p1(p1_.data_block(), m_);
+  const DenseMatrix<double> scaled = p1.cwiseSqrt().asDiagonal() * basis_;
+  DenseMatrix<double> A = (lambda_ * sigma_ * sigma_) * kernel_;
+  A.selfadjointView<Eigen::Lower>().rankUpdate(scaled.transpose());
+  const PointSet<double> residual = AsEigen(py_) - p1.asDiagonal() * AsEigen(model_);
+  const DenseMatrix<double> b = basis_.transpose() * residual;
+  // With wide kernels A is close to singular, so the weights W are not well
+  // determined, but the displacement basis_ * W is.
+  params_ = A.selfadjointView<Eigen::Lower>().ldlt().solve(b);
   return bending;
 }
 
 void EmTpsRegistration::PrepareBasisKernel() {
-  vnl_matrix<double> K, U;
-  ComputeTPSKernel(model_, ctrl_pts_, U, K);
+  DenseMatrix<double> K, U;
+  ComputeTPSKernel(AsEigen(model_), AsEigen(ctrl_pts_), U, K);
+  const DenseMatrix<double> PP = TpsNullSpace(AsEigen(ctrl_pts_));
+  kernel_ = PP.transpose() * (K * PP);
 
-  // n = ctrl_pts.rows();
-  vnl_matrix<double> Pn;
-  Pn.set_size(n_, d_ + 1);
-  Pn.set_column(0, 1);
-  Pn.update(ctrl_pts_, 0, 1);
-  vnl_qr<double> qr(Pn);
-  vnl_matrix<double> V = qr.Q();
-  vnl_matrix<double> PP = V.extract(n_, n_ - d_ - 1, 0, d_ + 1);
-  kernel_ = PP.transpose() * K * PP;
+  basis_.resize(m_, n_);
+  basis_.col(0).setOnes();
+  basis_.middleCols(1, d_) = AsEigen(model_);
+  basis_.rightCols(n_ - d_ - 1).noalias() = U * PP;
 
-  // m = model.rows();
-  vnl_matrix<double> Pm;
-  Pm.set_size(m_, d_ + 1);
-  Pm.set_column(0, 1);
-  Pm.update(model_, 0, 1);
-
-  basis_.set_size(m_, n_);
-  basis_.update(Pm);
-  basis_.update(U * PP, 0, d_ + 1);
-
-  G_ = U * PP;
-  vnl_matrix<double> G_transpose;
-  G_transpose = G_.transpose();
-
-  // Thin QR of Pm (m x (d+1)): Pm = Q1 R. The full Q is m x m, and its
-  // other columns Q2 enter only through Q2 Q2^T = I - Q1 Q1^T, so neither Q
-  // nor Q2 Q2^T is formed.
-  vnl_qr<double> qr_Pm(Pm);
-  R_ = qr_Pm.R().extract(d_ + 1, d_ + 1);
-  vnl_svd<double> svd(R_);
-  invR_ = svd.inverse();
+  // Thin QR of Pm = [1 model] (m x (d+1)): Pm = Q1 R. The full Q is m x m,
+  // and its other columns Q2 enter only through Q2 Q2^T = I - Q1 Q1^T, so
+  // neither Q nor Q2 Q2^T is formed. The pseudo-inverse of R keeps a flat
+  // model (a zero column in Pm) working.
+  const auto Pm = basis_.leftCols(d_ + 1);
+  const DenseMatrix<double> R = Eigen::HouseholderQR<DenseMatrix<double>>(Pm)
+                                    .matrixQR()
+                                    .topRows(d_ + 1)
+                                    .triangularView<Eigen::Upper>();
+  invR_ = R.completeOrthogonalDecomposition().pseudoInverse();
   Q1_ = Pm * invR_;
-  nPY_.set_size(m_, d_);
-  nPY_.fill(0);
+  nPY_.setZero(m_, d_);
 
   // G^T Q2 Q2^T = G^T - (G^T Q1) Q1^T.
-  const vnl_matrix<double> GtQ2Q2t = G_.transpose() - (G_.transpose() * Q1_) * Q1_.transpose();
-  vnl_qr<double> qr2(GtQ2Q2t * G_ + lambda_ * kernel_);
-  invG_ = qr2.inverse() * GtQ2Q2t;
+  DenseMatrix<double> GtQ2Q2t = G().transpose();
+  const DenseMatrix<double> GtQ1 = G().transpose() * Q1_;
+  GtQ2Q2t.noalias() -= GtQ1 * Q1_.transpose();
+  DenseMatrix<double> A = lambda_ * kernel_;
+  A.noalias() += GtQ2Q2t * G();
+  invG_ = Eigen::HouseholderQR<Eigen::Ref<DenseMatrix<double>>>(A).solve(GtQ2Q2t);
 }
 
 double EmTpsRegistration::UpdateParam() {
-  tps_ = param_all_.extract(n_ - d_ - 1, d_, d_ + 1, 0);
-  // std::cout << "before: tps " << tps.array_two_norm() << std::endl;
-  double bending = vnl_trace(tps_.transpose() * kernel_ * tps_);
-  // std::cout << "bending = " << bending << std::endl;
+  const double bending = BendingEnergy();
+  const auto py = AsEigen(py_);
   for (int i = 0; i < m_; ++i) {
     if (p1_[i] > eps_) {
-      nPY_.set_row(i, py_.get_row(i) / p1_[i]);
+      nPY_.row(i) = py.row(i) / p1_[i];
     }
   }
-  tps_ = invG_ * nPY_;
-  affine_ = invR_ * Q1_.transpose() * (nPY_ - model_ - G_ * tps_);
-  param_all_.update(affine_);
-  param_all_.update(tps_, d_ + 1);
-  // std::cout << "after: tps" << tps.array_two_norm() << std::endl;
+  auto affine = params_.topRows(d_ + 1);
+  auto tps = params_.bottomRows(n_ - d_ - 1);
+  tps.noalias() = invG_ * nPY_;
+  PointSet<double> residual = nPY_ - AsEigen(model_);
+  residual.noalias() -= G() * tps;
+  affine.noalias() = invR_ * (Q1_.transpose() * residual);
   return bending;
 }
 
@@ -111,11 +99,8 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
   double E = 1;
   // outlier_term = outliers_*pow((2*sigma*sigma*3.1415926),0.5*d);
   double ntol = tol_ + 10;
-  vnl_matrix<double> dP;
   vnl_matrix<double> prev_model;
   vnl_matrix<double> moving_model(model_);
-  // vnl_matrix<double> eye(n,n);
-  // eye.set_identity();
   /*PrepareBasisKernel(); already done */
   double bending;
   bool degenerate = false;
@@ -139,7 +124,9 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
         break;
       }
       bending = UpdateParam();
-      moving_model = model_ + basis_ * param_all_;
+      auto moving = AsEigen(moving_model);
+      moving = AsEigen(model_);
+      moving.noalias() += basis_ * params_;
       E = Eu + (lambda_ / 2) * bending;
       // Note: E (a negative log-likelihood plus the penalty) is often
       // negative, and then rel_change is negative too and the inner loop
@@ -157,7 +144,7 @@ void EmRegistration::StartRegistration(vnl_vector<double>& params) {
   // Report the final parameters (n x d, row-major), as the other methods
   // report their optimizer's vector; the output JSON's "params" is this.
   params.set_size(n_ * d_);
-  params.copy_in(param_all_.data_block());
+  params.copy_in(params_.data());
 }
 
 void EmRegistration::ApplyInitParams(const RegistrationInput& input) {
@@ -168,31 +155,36 @@ void EmRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int EmRegistration::SetInitParams(const std::string& config_file) {
-  const std::string init_params_file =
-      gmmreg::GetConfigString(common_section_, "init_params", "", config_file);
-  if (init_params_file.empty()) {
-    assert(n_ > 0);
-    assert(d_ > 0);
-    param_all_.set_size(n_, d_);
-    param_all_.fill(0);
-    return 0;
-  } else {
-    std::ifstream infile(init_params_file.c_str(), std::ios_base::in);
-    param_all_.read_ascii(infile);
-    assert(param_all_.cols() == d_);
-    assert(param_all_.rows() == n_);
-    return 1;
+int EmRegistration::SetInitParams(const vnl_matrix<double>& params) {
+  if (params.rows() != n_ || params.cols() != d_) {
+    std::cerr << "The initial EM parameters must be " << n_ << " x " << d_ << "." << std::endl;
+    return -1;
   }
+  params_ = AsEigen(params);
+  return 0;
 }
 
-void EmRegistration::PerformTransform(const vnl_vector<double>& x) {
-  transformed_model_ = model_ + basis_ * param_all_;
-  // transformed_model = basis*param_all;
+int EmRegistration::SetInitParams(const std::string& config_file) {
+  vnl_matrix<double> params(n_, d_, 0.0);  // the default: no displacement
+  const std::string init_params_file =
+      gmmreg::GetConfigString(common_section_, "init_params", "", config_file);
+  if (!init_params_file.empty() && LoadMatrixFromTxt(init_params_file.c_str(), params) < 0) {
+    return -1;
+  }
+  return SetInitParams(params);
+}
+
+void EmRegistration::PerformTransform(const vnl_vector<double>& /*x*/) {
+  auto moved = AsEigen(transformed_model_);
+  moved = AsEigen(model_);
+  moved.noalias() += basis_ * params_;
 }
 
 double EmRegistration::BendingEnergy() {
-  return vnl_trace(param_all_.transpose() * kernel_ * param_all_);
+  // trace(W' K W), for the weights W that kernel_ applies to.
+  const auto weights = params_.bottomRows(kernel_.rows());
+  const PointSet<double> K_weights = kernel_ * weights;
+  return weights.cwiseProduct(K_weights).sum();
 }
 
 void EmRegistration::SaveResults(const std::string& config_file, const vnl_vector<double>& params) {
@@ -202,7 +194,9 @@ void EmRegistration::SaveResults(const std::string& config_file, const vnl_vecto
 
   const std::string final_params_file =
       gmmreg::GetConfigString(common_section_, "final_params", "", config_file);
-  SaveMatrixToAsciiFile(final_params_file.c_str(), param_all_);
+  vnl_matrix<double> final_params;
+  CopyToVnl(params_, final_params);
+  SaveMatrixToAsciiFile(final_params_file.c_str(), final_params);
 }
 
 void EmRegistration::PrepareOwnOptions(const std::string& config_file) {

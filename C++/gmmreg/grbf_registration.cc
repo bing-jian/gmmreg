@@ -1,14 +1,11 @@
 #include "gmmreg/grbf_registration.h"
 
-#include <vnl/vnl_matrix.h>
-
 #include <fstream>
 #include <iostream>
 
 #include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/misc_utils.h"
 #include "gmmreg/utils/rbf_utils.h"
-#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 
@@ -24,7 +21,7 @@ int GrbfRegistration::PrepareInput(const std::string& config_file) {
   return 0;
 }
 
-void GrbfRegistration::StartRegistration(vnl_vector<double>& params) {
+void GrbfRegistration::StartRegistration(Vector<double>& params) {
   LbfgsMinimizer minimizer(func_.get());
   func_->SetBase(this);
   for (unsigned int k = 0; k < level_; ++k) {
@@ -54,17 +51,17 @@ void GrbfRegistration::ApplyInitParams(const RegistrationInput& input) {
   }
 }
 
-int GrbfRegistration::SetInitParams(const vnl_matrix<double>& grbf) {
+int GrbfRegistration::SetInitParams(const PointSet<double>& grbf) {
   if (grbf.rows() != n_ || grbf.cols() != d_) {
     std::cerr << "The initial GRBF parameters must be " << n_ << " x " << d_ << "." << std::endl;
     return -1;
   }
-  params_ = AsEigen(grbf);
+  params_ = grbf;
   return 0;
 }
 
 int GrbfRegistration::SetInitParams(const std::string& config_file) {
-  vnl_matrix<double> grbf(n_, d_, 0.0);  // the default: no displacement
+  PointSet<double> grbf = PointSet<double>::Zero(n_, d_);  // the default: no displacement
   const std::string init_grbf_file =
       gmmreg::GetConfigString(common_section_, "init_grbf", "", config_file);
   if (!init_grbf_file.empty() && LoadMatrixFromTxt(init_grbf_file.c_str(), grbf) < 0) {
@@ -74,14 +71,13 @@ int GrbfRegistration::SetInitParams(const std::string& config_file) {
 }
 
 void GrbfRegistration::PrepareBasisKernel() {
-  ComputeGaussianKernel(AsEigen(model_), AsEigen(ctrl_pts_), G_, K_, beta_);
+  ComputeGaussianKernel(model_, ctrl_pts_, G_, K_, beta_);
 }
 
-void GrbfRegistration::PerformTransform(const vnl_vector<double>& x) {
+void GrbfRegistration::PerformTransform(const Vector<double>& x) {
   params_ = AsPointSet(x, d_);
-  auto moved = AsEigen(transformed_model_);
-  moved = AsEigen(model_);
-  moved.noalias() += G_ * params_;
+  transformed_model_ = model_;
+  transformed_model_.noalias() += G_ * params_;
 }
 
 double GrbfRegistration::BendingEnergy() {
@@ -90,17 +86,15 @@ double GrbfRegistration::BendingEnergy() {
   return params_.cwiseProduct(K_weights).sum();
 }
 
-void GrbfRegistration::ComputeGradient(double lambda, const vnl_matrix<double>& gradient,
-                                       vnl_matrix<double>& grad_all) {
-  auto grad = AsEigen(grad_all);
-  grad.noalias() = G_.transpose() * AsEigen(gradient);
+void GrbfRegistration::ComputeGradient(double lambda, const PointSet<double>& gradient,
+                                       PointSet<double>& grad_all) {
+  grad_all.noalias() = G_.transpose() * gradient;
   if (lambda > 0) {
-    grad.noalias() += (2 * lambda) * (K_ * params_);
+    grad_all.noalias() += (2 * lambda) * (K_ * params_);
   }
 }
 
-void GrbfRegistration::SaveResults(const std::string& config_file,
-                                   const vnl_vector<double>& params) {
+void GrbfRegistration::SaveResults(const std::string& config_file, const Vector<double>& params) {
   SaveElapsedTime(config_file);
 
   const std::string final_grbf_file =
@@ -108,9 +102,7 @@ void GrbfRegistration::SaveResults(const std::string& config_file,
   const std::string transformed_file =
       gmmreg::GetConfigString(common_section_, "transformed_model", "", config_file);
   SaveTransformed(transformed_file.c_str(), params, config_file);
-  vnl_matrix<double> grbf;
-  CopyToVnl(params_, grbf);
-  SaveMatrixToAsciiFile(final_grbf_file.c_str(), grbf);
+  SaveMatrixToAsciiFile(final_grbf_file.c_str(), params_);
 }
 
 void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
@@ -124,8 +116,8 @@ void GrbfRegistration::PrepareOwnOptions(const std::string& config_file) {
 }
 
 // The optimizer's vector holds the rows of params_ one after another.
-void GrbfRegistration::SetParam(vnl_vector<double>& x0) {
-  x0.set_size(func_->get_number_of_unknowns());
+void GrbfRegistration::SetParam(Vector<double>& x0) {
+  x0.resize(func_->get_number_of_unknowns());
   AsPointSet(x0, d_) = params_;
 }
 

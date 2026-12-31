@@ -1,9 +1,6 @@
 #ifndef GMMREG_RIGID_COST_FUNCTION_H_
 #define GMMREG_RIGID_COST_FUNCTION_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <memory>
 
 #include "gmmreg/cuda/gauss_transform_cuda.h"
@@ -17,10 +14,10 @@ class RigidCostFunction : public CostFunction {
  public:
   RigidCostFunction() = default;
 
-  double Eval(const double&, vnl_matrix<double>*);
+  double Eval(const double&, PointSet<double>*);
 
-  double f(const vnl_vector<double>& x) override;
-  void gradf(const vnl_vector<double>& x, vnl_vector<double>& g) override;
+  double f(const Vector<double>& x) override;
+  void gradf(const Vector<double>& x, Vector<double>& g) override;
 
   inline void SetScale(const double scale) {
     this->scale_ = scale;
@@ -44,12 +41,12 @@ class RigidCostFunction : public CostFunction {
     } else if (d_ == 3) {
       set_number_of_unknowns(7);
     }
-    gradient_.set_size(m_, d_);
+    gradient_.resize(m_, d_);
   }
 
  private:
   RegistrationBase* base_;
-  vnl_matrix<double> gradient_;
+  PointSet<double> gradient_;
 
  private:
   double scale_;

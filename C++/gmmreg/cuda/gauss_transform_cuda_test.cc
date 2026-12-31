@@ -4,7 +4,6 @@
 #include "gmmreg/cuda/gauss_transform_cuda.h"
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include <cmath>
 #include <random>
@@ -15,34 +14,34 @@
 namespace gmmreg {
 namespace {
 
-vnl_matrix<double> RandomPoints(int n, int dim, double offset, unsigned seed) {
+PointSet<double> RandomPoints(int n, int dim, double offset, unsigned seed) {
   std::mt19937 rng(seed);
   std::normal_distribution<double> g(0.0, 1.0);
-  vnl_matrix<double> p(n, dim);
+  PointSet<double> p(n, dim);
   for (int i = 0; i < n; ++i)
     for (int d = 0; d < dim; ++d) p(i, d) = offset + g(rng);
   return p;
 }
 
-double RelativeDiff(const vnl_matrix<double>& a, const vnl_matrix<double>& b) {
+double RelativeDiff(const PointSet<double>& a, const PointSet<double>& b) {
   double num = 0, den = 0;
-  for (unsigned i = 0; i < a.size(); ++i) {
-    const double d = a.data_block()[i] - b.data_block()[i];
+  for (int i = 0; i < a.size(); ++i) {
+    const double d = a.data()[i] - b.data()[i];
     num += d * d;
-    den += b.data_block()[i] * b.data_block()[i];
+    den += b.data()[i] * b.data()[i];
   }
   return std::sqrt(num / den);
 }
 
 // The CPU cutoff sums: cross against `scene`, self against `moving`.
-void CpuTerms(const vnl_matrix<double>& moving, const vnl_matrix<double>& scene, double scale,
-              double* cross, vnl_matrix<double>& cross_grad, double* self,
-              vnl_matrix<double>& self_grad) {
+void CpuTerms(const PointSet<double>& moving, const PointSet<double>& scene, double scale,
+              double* cross, PointSet<double>& cross_grad, double* self,
+              PointSet<double>& self_grad) {
   NanoflannTree<double> scene_tree(scene), self_tree(moving);
   scene_tree.tree.buildIndex();
   self_tree.tree.buildIndex();
-  cross_grad.set_size(moving.rows(), moving.cols());
-  self_grad.set_size(moving.rows(), moving.cols());
+  cross_grad.resize(moving.rows(), moving.cols());
+  self_grad.resize(moving.rows(), moving.cols());
   *cross = FastGaussTransform(scene_tree, moving, scale, cross_grad);
   *self = FastGaussTransform(self_tree, moving, scale, self_grad);
 }
@@ -63,13 +62,12 @@ TEST(CudaGaussTerms, StubOrDeviceIsConsistent) {
 #endif
   if (!CudaGaussTransformAvailable()) {
     // Without a GPU nothing is computed and nothing is written.
-    const vnl_matrix<double> p = RandomPoints(10, 3, 0, 1);
+    const PointSet<double> p = RandomPoints(10, 3, 0, 1);
     CudaGaussTerms gpu;
-    EXPECT_FALSE(gpu.SetScene(p.data_block(), 10, 3));
+    EXPECT_FALSE(gpu.SetScene(p.data(), 10, 3));
     double cost = -1;
-    vnl_matrix<double> grad(10, 3, -1.0);
-    EXPECT_FALSE(
-        gpu.Compute(p.data_block(), 10, 0.5, 1.5, &cost, grad.data_block(), nullptr, nullptr));
+    PointSet<double> grad = PointSet<double>::Constant(10, 3, -1.0);
+    EXPECT_FALSE(gpu.Compute(p.data(), 10, 0.5, 1.5, &cost, grad.data(), nullptr, nullptr));
     EXPECT_EQ(cost, -1);
     EXPECT_EQ(grad(0, 0), -1);
   }
@@ -82,20 +80,20 @@ TEST(CudaGaussTerms, MatchesCpuCutoffSums) {
   for (int dim : {2, 3}) {
     // Away from the origin too: the GPU works relative to the scene's centre.
     for (double offset : {0.0, 100.0}) {
-      const vnl_matrix<double> scene = RandomPoints(3000, dim, offset, 2);
-      const vnl_matrix<double> moving = RandomPoints(2000, dim, offset, 3);
+      const PointSet<double> scene = RandomPoints(3000, dim, offset, 2);
+      const PointSet<double> moving = RandomPoints(2000, dim, offset, 3);
       CudaGaussTerms gpu;
-      ASSERT_TRUE(gpu.SetScene(scene.data_block(), scene.rows(), dim));
-      EXPECT_TRUE(gpu.HasScene(scene.data_block(), scene.rows(), dim));
+      ASSERT_TRUE(gpu.SetScene(scene.data(), scene.rows(), dim));
+      EXPECT_TRUE(gpu.HasScene(scene.data(), scene.rows(), dim));
       for (double scale : {1.0, 0.3, 0.1, 0.03}) {
         SCOPED_TRACE(testing::Message()
                      << "dim " << dim << ", offset " << offset << ", scale " << scale);
         double cross_cpu, self_cpu, cross, self;
-        vnl_matrix<double> cg_cpu, sg_cpu, cg(2000, dim), sg(2000, dim);
+        PointSet<double> cg_cpu, sg_cpu, cg(2000, dim), sg(2000, dim);
         CpuTerms(moving, scene, scale, &cross_cpu, cg_cpu, &self_cpu, sg_cpu);
-        ASSERT_TRUE(gpu.Compute(moving.data_block(), moving.rows(), scale,
-                                scale * kDefaultEpsilonCoefficient, &cross, cg.data_block(), &self,
-                                sg.data_block()));
+        ASSERT_TRUE(gpu.Compute(moving.data(), moving.rows(), scale,
+                                scale * kDefaultEpsilonCoefficient, &cross, cg.data(), &self,
+                                sg.data()));
         EXPECT_NEAR(cross, cross_cpu, 1e-5 * cross_cpu);
         EXPECT_NEAR(self, self_cpu, 1e-5 * self_cpu);
         EXPECT_LT(RelativeDiff(cg, cg_cpu), 1e-4);
@@ -107,16 +105,16 @@ TEST(CudaGaussTerms, MatchesCpuCutoffSums) {
 
 TEST(CudaGaussTerms, CrossOnlyAndRepeatable) {
   SKIP_WITHOUT_GPU();
-  const vnl_matrix<double> scene = RandomPoints(5000, 3, 0, 4);
-  const vnl_matrix<double> moving = RandomPoints(4000, 3, 0, 5);
+  const PointSet<double> scene = RandomPoints(5000, 3, 0, 4);
+  const PointSet<double> moving = RandomPoints(4000, 3, 0, 5);
   CudaGaussTerms gpu;
-  ASSERT_TRUE(gpu.SetScene(scene.data_block(), scene.rows(), 3));
+  ASSERT_TRUE(gpu.SetScene(scene.data(), scene.rows(), 3));
   double c1, c2, s1;
-  vnl_matrix<double> g1(4000, 3), g2(4000, 3), sg(4000, 3);
-  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient, &c1,
-                          g1.data_block(), nullptr, nullptr));
-  ASSERT_TRUE(gpu.Compute(moving.data_block(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient, &c2,
-                          g2.data_block(), &s1, sg.data_block()));
+  PointSet<double> g1(4000, 3), g2(4000, 3), sg(4000, 3);
+  ASSERT_TRUE(gpu.Compute(moving.data(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient, &c1,
+                          g1.data(), nullptr, nullptr));
+  ASSERT_TRUE(gpu.Compute(moving.data(), 4000, 0.2, 0.2 * kDefaultEpsilonCoefficient, &c2,
+                          g2.data(), &s1, sg.data()));
   // Bit-identical: each row is summed in a fixed order.
   EXPECT_EQ(c1, c2);
   EXPECT_EQ(g1, g2);
@@ -125,15 +123,14 @@ TEST(CudaGaussTerms, CrossOnlyAndRepeatable) {
 TEST(CudaGaussTerms, RejectsBadScenes) {
   SKIP_WITHOUT_GPU();
   CudaGaussTerms gpu;
-  vnl_matrix<double> p = RandomPoints(20, 4, 0, 6);
-  EXPECT_FALSE(gpu.SetScene(p.data_block(), 20, 4));
-  EXPECT_FALSE(gpu.SetScene(p.data_block(), 0, 3));
+  PointSet<double> p = RandomPoints(20, 4, 0, 6);
+  EXPECT_FALSE(gpu.SetScene(p.data(), 20, 4));
+  EXPECT_FALSE(gpu.SetScene(p.data(), 0, 3));
   p(3, 1) = std::nan("");
-  EXPECT_FALSE(gpu.SetScene(p.data_block(), 20, 3));
+  EXPECT_FALSE(gpu.SetScene(p.data(), 20, 3));
   double cost = -1;
-  vnl_matrix<double> grad(20, 3, -1.0);
-  EXPECT_FALSE(
-      gpu.Compute(p.data_block(), 20, 0.5, 1.5, &cost, grad.data_block(), nullptr, nullptr));
+  PointSet<double> grad = PointSet<double>::Constant(20, 3, -1.0);
+  EXPECT_FALSE(gpu.Compute(p.data(), 20, 0.5, 1.5, &cost, grad.data(), nullptr, nullptr));
   EXPECT_EQ(cost, -1);
 }
 

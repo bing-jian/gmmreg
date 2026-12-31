@@ -17,7 +17,7 @@ class TpsRegistration : public RegistrationBase {
   // affine: (d+1) x d;  tps: (n-d-1) x d. Returns -1, changing nothing, if
   // they have other shapes.
   // Call after Prepare() so that n_ and d_ are known.
-  int SetInitParams(const vnl_matrix<double>& affine, const vnl_matrix<double>& tps);
+  int SetInitParams(const PointSet<double>& affine, const PointSet<double>& tps);
 
  protected:
   // `func` is the cost function (L2 or KC) this registration minimizes.
@@ -42,19 +42,19 @@ class TpsRegistration : public RegistrationBase {
   std::vector<float> lambdas_;
   std::vector<int> fix_affine_levels_;
 
-  void StartRegistration(vnl_vector<double>&) override;
+  void StartRegistration(Vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
-  void SetParam(vnl_vector<double>& x0);
-  void SetAffineAndTps(const vnl_vector<double>&);
+  void SetParam(Vector<double>& x0);
+  void SetAffineAndTps(const Vector<double>&);
   int SetInitParams(const std::string& config_file) override;
-  void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
+  void SaveResults(const std::string& config_file, const Vector<double>&) override;
 
   int PrepareInput(const std::string& config_file) override;
   void PrepareBasisKernel() override;
-  void PerformTransform(const vnl_vector<double>&) override;
+  void PerformTransform(const Vector<double>&) override;
   double BendingEnergy() override;
-  void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
-                       vnl_matrix<double>& grad_all) override;
+  void ComputeGradient(const double lambda, const PointSet<double>& gradient,
+                       PointSet<double>& grad_all) override;
   void PrepareOwnOptions(const std::string& config_file) override;
 };
 

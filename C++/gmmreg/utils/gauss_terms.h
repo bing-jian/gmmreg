@@ -16,8 +16,6 @@
 // (cuda/gauss_transform_cuda.h), both terms are summed on the GPU instead,
 // in single precision; if that fails, Compute falls back to the CPU.
 
-#include <vnl/vnl_matrix.h>
-
 #include <memory>
 #include <type_traits>
 
@@ -61,9 +59,9 @@ class GaussTerms {
   /// `moving` against the scene `scene_tree` was built on, each with its
   /// gradient with respect to `moving` (m x dim), scaled as
   /// FastGaussTransform's.
-  void Compute(const vnl_matrix<T>& moving, const NanoflannTree<T>& scene_tree, T scale, T* self,
-               vnl_matrix<T>& self_gradient, T* cross, vnl_matrix<T>& cross_gradient) {
-    const vnl_matrix<T>& scene = scene_tree.matrix_adaptor.derived();
+  void Compute(const PointSet<T>& moving, const NanoflannTree<T>& scene_tree, T scale, T* self,
+               PointSet<T>& self_gradient, T* cross, PointSet<T>& cross_gradient) {
+    const PointSet<T>& scene = scene_tree.matrix_adaptor.derived();
     const T cutoff = scale * kDefaultEpsilonCoefficient;
     last_on_gpu_ = gpu_ && ComputeOnGpu(moving, scene, scale, cutoff, self, self_gradient, cross,
                                         cross_gradient);
@@ -90,18 +88,17 @@ class GaussTerms {
   }
 
  private:
-  bool ComputeOnGpu(const vnl_matrix<T>& moving, const vnl_matrix<T>& scene, T scale, T cutoff,
-                    T* self, vnl_matrix<T>& self_gradient, T* cross,
-                    vnl_matrix<T>& cross_gradient) {
+  bool ComputeOnGpu(const PointSet<T>& moving, const PointSet<T>& scene, T scale, T cutoff, T* self,
+                    PointSet<T>& self_gradient, T* cross, PointSet<T>& cross_gradient) {
     if constexpr (std::is_same<T, double>::value) {
       if (!gpu_terms_) gpu_terms_.reset(new CudaGaussTerms);
       const int n = scene.rows(), dim = scene.cols();
-      if (gpu_scene_stale_ || !gpu_terms_->HasScene(scene.data_block(), n, dim)) {
-        if (!gpu_terms_->SetScene(scene.data_block(), n, dim)) return false;
+      if (gpu_scene_stale_ || !gpu_terms_->HasScene(scene.data(), n, dim)) {
+        if (!gpu_terms_->SetScene(scene.data(), n, dim)) return false;
         gpu_scene_stale_ = false;
       }
-      return gpu_terms_->Compute(moving.data_block(), moving.rows(), scale, cutoff, cross,
-                                 cross_gradient.data_block(), self, self_gradient.data_block());
+      return gpu_terms_->Compute(moving.data(), moving.rows(), scale, cutoff, cross,
+                                 cross_gradient.data(), self, self_gradient.data());
     } else {
       return false;
     }

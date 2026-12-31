@@ -17,6 +17,9 @@ namespace gmmreg {
 template <typename T>
 using PointSet = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 
+template <typename T>
+using Vector = Eigen::Matrix<T, Eigen::Dynamic, 1>;
+
 // Any other dense matrix (kernels, bases), in Eigen's default column-major
 // storage.
 template <typename T>
@@ -54,6 +57,18 @@ class ContiguousRows {
   PointSet<Scalar> copy_;
   const Scalar* data_ = nullptr;
 };
+
+// The elements of a vector as the rows of a point set with `cols` columns, as
+// the optimizers lay out their parameters.
+template <typename T>
+Eigen::Map<const PointSet<T>> AsPointSet(const Vector<T>& v, int cols) {
+  return Eigen::Map<const PointSet<T>>(v.data(), v.size() / cols, cols);
+}
+
+template <typename T>
+Eigen::Map<PointSet<T>> AsPointSet(Vector<T>& v, int cols) {
+  return Eigen::Map<PointSet<T>>(v.data(), v.size() / cols, cols);
+}
 
 }  // namespace gmmreg
 

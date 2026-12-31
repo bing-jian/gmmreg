@@ -5,14 +5,12 @@
 #include <windows.h>
 #endif
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <cstring>
 #include <memory>
 #include <vector>
 
 #include "gmmreg/utils/config.h"
+#include "gmmreg/utils/eigen_types.h"
 #include "gmmreg/utils/kdtree_gauss_transform.h"
 
 namespace gmmreg {
@@ -22,11 +20,11 @@ namespace gmmreg {
 // own field and falls back to identity / zero when nothing is supplied.
 struct RegistrationInput {
   // Point sets (required).
-  vnl_matrix<double> model;
-  vnl_matrix<double> scene;
+  PointSet<double> model;
+  PointSet<double> scene;
 
   // Control points (optional). Empty → use model as ctrl_pts.
-  vnl_matrix<double> ctrl_pts;
+  PointSet<double> ctrl_pts;
 
   // Optimization options.
   bool normalize = true;
@@ -35,11 +33,11 @@ struct RegistrationInput {
 
   // Init params: set the one field relevant to the registration method.
   // Leave empty (size 0) to start from identity / zero displacement.
-  vnl_vector<double> init_rigid;   // RigidRegistration: [tx,ty,theta] or 7-D
-  vnl_matrix<double> init_affine;  // TpsRegistration: (d+1) x d
-  vnl_matrix<double> init_tps;     // TpsRegistration: (n-d-1) x d
-  vnl_matrix<double> init_grbf;    // GrbfRegistration: n x d
-  vnl_matrix<double> init_params;  // EmRegistration: n x d
+  Vector<double> init_rigid;     // RigidRegistration: [tx,ty,theta] or 7-D
+  PointSet<double> init_affine;  // TpsRegistration: (d+1) x d
+  PointSet<double> init_tps;     // TpsRegistration: (n-d-1) x d
+  PointSet<double> init_grbf;    // GrbfRegistration: n x d
+  PointSet<double> init_params;  // EmRegistration: n x d
 };
 
 class RegistrationBase {
@@ -52,7 +50,7 @@ class RegistrationBase {
 
   // Set model and scene directly (bypasses file I/O; useful for testing).
   // Returns 0 on success, -1 if model and scene have different column counts.
-  int SetModelAndScene(const vnl_matrix<double>& model, const vnl_matrix<double>& scene);
+  int SetModelAndScene(const PointSet<double>& model, const PointSet<double>& scene);
 
   // (Re)build kd-trees from the current model_ and scene_.
   // Call after SetModelAndScene or after any in-place data change.
@@ -72,12 +70,12 @@ class RegistrationBase {
   int RunWithData(const RegistrationInput& input);
 
   // Access the registered (and, if normalize=true, denormalized) model.
-  const vnl_matrix<double>& GetTransformedModel() const { return transformed_model_; }
+  const PointSet<double>& GetTransformedModel() const { return transformed_model_; }
 
-  virtual void PerformTransform(const vnl_vector<double>&) = 0;
+  virtual void PerformTransform(const Vector<double>&) = 0;
   virtual double BendingEnergy() = 0;  // serving as a regularization term
-  virtual void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
-                               vnl_matrix<double>& grad_all) = 0;
+  virtual void ComputeGradient(const double lambda, const PointSet<double>& gradient,
+                               PointSet<double>& grad_all) = 0;
 
   virtual ~RegistrationBase() = default;
 
@@ -89,12 +87,12 @@ class RegistrationBase {
   int m_, n_, s_, d_;
 
   // each row is a sample point
-  vnl_matrix<double> model_, scene_, ctrl_pts_, transformed_model_;
+  PointSet<double> model_, scene_, ctrl_pts_, transformed_model_;
   std::unique_ptr<NanoflannTree<double>> scene_tree_;
 
   double sigma_, lambda_;
   int normalize_;
-  vnl_vector<double> model_centroid_, scene_centroid_;
+  Vector<double> model_centroid_, scene_centroid_;
   std::string section_;
   std::string common_section_ = "FILES";
 
@@ -112,8 +110,7 @@ class RegistrationBase {
   // Load input data from files
   virtual int PrepareInput(const std::string& config_file);
   int SetCtrlPts(const char* filename);
-  void SaveTransformed(const char* filename, const vnl_vector<double>&,
-                       const std::string& config_file);
+  void SaveTransformed(const char* filename, const Vector<double>&, const std::string& config_file);
   void MultiScaleOptions(const std::string& config_file);
   void DenormalizeAll();
   int Initialize(const std::string& config_file);
@@ -143,13 +140,13 @@ class RegistrationBase {
   double initialization_time_in_ms_;
 
   void PrepareCommonOptions(const std::string& config_file);
-  void SaveJsonOutput(const std::string& config_file, const vnl_vector<double>& params);
+  void SaveJsonOutput(const std::string& config_file, const Vector<double>& params);
 
   virtual void PrepareOwnOptions(const std::string& config_file) = 0;
   virtual void PrepareBasisKernel() = 0;
   virtual int SetInitParams(const std::string& config_file) = 0;
-  virtual void SaveResults(const std::string& config_file, const vnl_vector<double>&) = 0;
-  virtual void StartRegistration(vnl_vector<double>& params) = 0;
+  virtual void SaveResults(const std::string& config_file, const Vector<double>&) = 0;
+  virtual void StartRegistration(Vector<double>& params) = 0;
 
   // Apply init params from a RegistrationInput. Subclasses override to read
   // their specific field; the default falls back to file-based identity init.

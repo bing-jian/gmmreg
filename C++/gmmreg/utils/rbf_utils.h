@@ -1,9 +1,6 @@
 #ifndef GMMREG_UTILS_RBF_UTILS_H_
 #define GMMREG_UTILS_RBF_UTILS_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <Eigen/QR>
 #include <cassert>
 #include <cmath>
@@ -18,16 +15,9 @@ namespace gmmreg {
 template <typename T>
 void GaussianAffinityMatrix(const T* A, const T* B, int m, int n, int dim, T scale, T* dist);
 
-template <typename T>
-void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& U,
-                      vnl_matrix<T>& K);
-
-template <typename T>
-void ComputeGaussianKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
-                           vnl_matrix<T>& G, vnl_matrix<T>& K, T beta);
-
-// The same kernels for Eigen point sets (one point per row, any storage
-// order).
+// The kernels between the model and the control points (m x n) and among the
+// control points (n x n). The point sets hold one point per row, in any storage
+// order.
 template <typename DerivedM, typename DerivedC>
 void ComputeTPSKernel(const Eigen::MatrixBase<DerivedM>& model,
                       const Eigen::MatrixBase<DerivedC>& ctrl_pts,
@@ -121,23 +111,6 @@ void FillSymmetricTpsKernel(const T* c, int n, int d, T* out) {
 
 // TODO: add one more version when the model is same as ctrl_pts
 // reference:  Landmark-based Image Analysis, Karl Rohr, p195
-//
-// Reads the rows of model and ctrl_pts in place (vnl_matrix stores each row
-// contiguously) rather than copying two vnl_vectors per pair, which made this
-// 4-6 times slower with the same results.
-template <typename T>
-void ComputeTPSKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts, vnl_matrix<T>& U,
-                      vnl_matrix<T>& K) {
-  const int m = model.rows();
-  const int n = ctrl_pts.rows();
-  const int d = ctrl_pts.cols();
-  // asssert(model.cols()==d==(2|3));
-  K.set_size(n, n);
-  U.set_size(m, n);
-  internal::FillTpsKernel(model.data_block(), m, ctrl_pts.data_block(), n, d, U.data_block());
-  internal::FillSymmetricTpsKernel(ctrl_pts.data_block(), n, d, K.data_block());
-}
-
 template <typename DerivedM, typename DerivedC>
 void ComputeTPSKernel(const Eigen::MatrixBase<DerivedM>& model,
                       const Eigen::MatrixBase<DerivedC>& ctrl_pts,
@@ -180,29 +153,6 @@ DenseMatrix<typename Derived::Scalar> TpsNullSpace(const Eigen::MatrixBase<Deriv
    G=G/k;
    G=exp(G);
    */
-template <typename T>
-void ComputeGaussianKernel(const vnl_matrix<T>& model, const vnl_matrix<T>& ctrl_pts,
-                           vnl_matrix<T>& G, vnl_matrix<T>& K, T lambda) {
-  int m, n, d;
-  m = model.rows();
-  n = ctrl_pts.rows();
-  d = ctrl_pts.cols();
-  // asssert(model.cols()==d);
-  // assert(lambda>0);
-
-  G.set_size(m, n);
-  GaussianAffinityMatrix(model.data_block(), ctrl_pts.data_block(), m, n, d, lambda,
-                         G.data_block());
-
-  if (model == ctrl_pts) {
-    K = G;
-  } else {
-    K.set_size(n, n);
-    GaussianAffinityMatrix(ctrl_pts.data_block(), ctrl_pts.data_block(), n, n, d, lambda,
-                           K.data_block());
-  }
-}
-
 template <typename DerivedM, typename DerivedC>
 void ComputeGaussianKernel(const Eigen::MatrixBase<DerivedM>& model,
                            const Eigen::MatrixBase<DerivedC>& ctrl_pts,

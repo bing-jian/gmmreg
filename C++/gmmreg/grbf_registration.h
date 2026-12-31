@@ -17,7 +17,7 @@ class GrbfRegistration : public RegistrationBase {
   // grbf: n x d matrix of weights, zero for no displacement. Returns -1,
   // changing nothing, if it has another shape.
   // Call after Prepare() so that n_ and d_ are known.
-  int SetInitParams(const vnl_matrix<double>& grbf);
+  int SetInitParams(const PointSet<double>& grbf);
 
  protected:
   // `func` is the cost function (L2 or KC) this registration minimizes.
@@ -35,18 +35,18 @@ class GrbfRegistration : public RegistrationBase {
   double beta_ = 1;  // Gaussian kernel width, the config key 'beta'
   std::vector<float> lambdas_;
 
-  void StartRegistration(vnl_vector<double>&) override;
+  void StartRegistration(Vector<double>&) override;
   void ApplyInitParams(const RegistrationInput&) override;
-  void SetParam(vnl_vector<double>& x0);
+  void SetParam(Vector<double>& x0);
   int SetInitParams(const std::string& config_file) override;
-  void SaveResults(const std::string& config_file, const vnl_vector<double>&) override;
+  void SaveResults(const std::string& config_file, const Vector<double>&) override;
 
   int PrepareInput(const std::string& config_file) override;
   void PrepareBasisKernel() override;
-  void PerformTransform(const vnl_vector<double>&) override;
+  void PerformTransform(const Vector<double>&) override;
   double BendingEnergy() override;
-  void ComputeGradient(const double lambda, const vnl_matrix<double>& gradient,
-                       vnl_matrix<double>& grad_all) override;
+  void ComputeGradient(const double lambda, const PointSet<double>& gradient,
+                       PointSet<double>& grad_all) override;
   void PrepareOwnOptions(const std::string& config_file) override;
 };
 

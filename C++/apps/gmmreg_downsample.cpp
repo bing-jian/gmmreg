@@ -1,10 +1,8 @@
-#include <vnl/vnl_matrix.h>
-
-#include <fstream>
 #include <iostream>
 #include <memory>
 
 #include "gmmreg/utils/downsample_utils.h"
+#include "gmmreg/utils/io_utils.h"
 #include "gmmreg/utils/kdtree_gauss_transform.h"
 
 using std::cerr;
@@ -16,9 +14,8 @@ int main(int argc, char* argv[]) {
     cerr << "Usage: " << argv[0] << " InputPtsFile MinDistance OutputPtsFile" << endl;
     return -1;
   }
-  std::ifstream infile(argv[1]);
-  vnl_matrix<double> input_pts;
-  input_pts.read_ascii(infile);
+  gmmreg::PointSet<double> input_pts;
+  if (gmmreg::LoadMatrixFromTxt(argv[1], input_pts) < 0) return -1;
 
   int n = input_pts.rows();
   int d = input_pts.cols();
@@ -28,9 +25,8 @@ int main(int argc, char* argv[]) {
   std::unique_ptr<gmmreg::NanoflannTree<double>> tree;
   tree.reset(new gmmreg::NanoflannTree<double>(input_pts));
   tree->tree.buildIndex();
-  vnl_matrix<double> kept = gmmreg::CreateSparseNodes(*(tree.get()), atof(argv[2]));
-  std::ofstream outfile_kept(argv[3], std::ios_base::out);
-  kept.print(outfile_kept);
+  gmmreg::PointSet<double> kept = gmmreg::CreateSparseNodes(*(tree.get()), atof(argv[2]));
+  gmmreg::SaveMatrixToAsciiFile(argv[3], kept);
   cout << "Input downsampled to " << kept.rows() << " points and saved to " << argv[3] << endl;
   return 0;
 }

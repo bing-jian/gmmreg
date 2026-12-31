@@ -27,8 +27,8 @@ class CostFunction {
 };
 
 // The two minimizers wrap the netlib L-BFGS codes in third_party/lbfgs. They
-// replace vnl_lbfgs and vnl_lbfgsb, with the same defaults, and take the same
-// steps to the last bit (optimizer_test.cc).
+// replaced VXL's vnl_lbfgs and vnl_lbfgsb, with the same defaults, and take the
+// same steps.
 class Minimizer {
  public:
   explicit Minimizer(CostFunction* func) : func_(func) {}

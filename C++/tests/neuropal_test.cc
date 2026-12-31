@@ -122,8 +122,8 @@ TEST(NeuroPalScore, IdentityOnTheSceneIsPerfect) {
 
 TEST(NeuroPalScore, ShiftGivesItsLengthAsRms) {
   const Case c = SelfCase();
-  vnl_matrix<double> shifted = c.model;
-  for (unsigned i = 0; i < shifted.rows(); ++i) shifted(i, 0) += 2.0;
+  gmmreg::PointSet<double> shifted = c.model;
+  for (int i = 0; i < shifted.rows(); ++i) shifted(i, 0) += 2.0;
   Score s = gmmreg::golden::ScoreRegistration(shifted, c);
   EXPECT_NEAR(s.rms, 2.0, 1e-12);
   EXPECT_LT(s.id_accuracy, 1.0);  // some neurons are closer than 2 um apart

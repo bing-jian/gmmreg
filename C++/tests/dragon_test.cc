@@ -13,7 +13,6 @@
 // test doesn't depend on how the parameters are stored.
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_inverse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -82,21 +81,21 @@ INSTANTIATE_TEST_SUITE_P(Separations, DragonRigidTest,
 // closely where they overlap, and the angle between them is 24 degrees.
 TEST(DragonData, PosesAlignNeighbouringViews) {
   const auto poses = gmmreg::golden::LoadDragonPoses(kDataDir);
-  const Mat4 T = poses.at(24) * vnl_inverse(poses.at(0));
+  const Mat4 T = poses.at(24) * gmmreg::golden::InversePose(poses.at(0));
   Mat3 R;
   for (int r = 0; r < 3; ++r)
     for (int c = 0; c < 3; ++c) R(r, c) = T(r, c);
   EXPECT_NEAR(gmmreg::golden::RotationAngleDegrees(R), 24.0, 0.5);
 
-  const vnl_matrix<double> a = gmmreg::golden::LoadDragonView(kDataDir, 0);
-  const vnl_matrix<double> b = gmmreg::golden::LoadDragonView(kDataDir, 24);
+  const gmmreg::PointSet<double> a = gmmreg::golden::LoadDragonView(kDataDir, 0);
+  const gmmreg::PointSet<double> b = gmmreg::golden::LoadDragonView(kDataDir, 24);
   int close = 0;
-  for (unsigned i = 0; i < a.rows(); ++i) {
+  for (int i = 0; i < a.rows(); ++i) {
     double p[3];
     for (int r = 0; r < 3; ++r)
       p[r] = T(r, 0) * a(i, 0) + T(r, 1) * a(i, 1) + T(r, 2) * a(i, 2) + T(r, 3);
     double best = 1e9;
-    for (unsigned j = 0; j < b.rows(); ++j) {
+    for (int j = 0; j < b.rows(); ++j) {
       double d2 = 0;
       for (int k = 0; k < 3; ++k) d2 += (p[k] - b(j, k)) * (p[k] - b(j, k));
       best = std::min(best, d2);

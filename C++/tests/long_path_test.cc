@@ -4,7 +4,6 @@
 // its input while gmmreg_api still returned 0.
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -54,7 +53,7 @@ class LongPathTest : public ::testing::TestWithParam<const char*> {
 TEST_P(LongPathTest, ReadsAndWritesLongPaths) {
   ASSERT_GT(Out().size(), 250u);
   ASSERT_EQ(gmmreg_api(config_.c_str(), GetParam()), 0) << GetParam();
-  vnl_matrix<double> model, out;
+  gmmreg::PointSet<double> model, out;
   ASSERT_GT(gmmreg::LoadMatrixFromTxt((dir_ / "fish_X.txt").string().c_str(), model), 0);
   ASSERT_GT(gmmreg::LoadMatrixFromTxt(Out().c_str(), out), 0) << "no transformed model";
   EXPECT_EQ(out.rows(), model.rows());

@@ -8,13 +8,13 @@
 #ifndef GMMREG_GOLDEN_GOLDEN_CASES_H_
 #define GMMREG_GOLDEN_GOLDEN_CASES_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_matrix_fixed.h>
-
+#include <Eigen/Core>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "gmmreg/utils/eigen_types.h"
 
 namespace gmmreg {
 namespace golden {
@@ -30,8 +30,8 @@ struct Case {
   std::string name;   // e.g. "sub-55-YAaDV -> warped copy"
   std::string model_path, scene_path;
   std::string ctrl_pts_path;  // empty: the model's own points
-  vnl_matrix<double> model, scene;
-  vnl_matrix<double> scene_normals;  // unit surface normals per scene row, or empty
+  PointSet<double> model, scene;
+  PointSet<double> scene_normals;  // unit surface normals per scene row, or empty
   Partners partner;
   double scale = 1;
   std::string unit;
@@ -48,7 +48,7 @@ struct Score {
 };
 
 // Scores `transformed` (the model after registration) against the case.
-Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c);
+Score ScoreRegistration(const PointSet<double>& transformed, const Case& c);
 
 // Registration settings used for all non-rigid golden cases, with the
 // model points as control points. The L2/KC methods use four levels,
@@ -126,13 +126,16 @@ std::vector<Case> RoadCases(const std::string& data_dir);
 std::vector<Case> ScalingCases(const std::string& data_dir);
 
 // Dragon scans (dragon_data/): rigid only.
-using Mat3 = vnl_matrix_fixed<double, 3, 3>;
-using Mat4 = vnl_matrix_fixed<double, 4, 4>;
+using Mat3 = Eigen::Matrix3d;
+using Mat4 = Eigen::Matrix4d;
+// Use this instead of Mat4::inverse(), which is wrong in Eigen 3.4.0 (Ubuntu
+// 24.04's) when compiled with -ffast-math.
+Mat4 InversePose(const Mat4& pose);
 std::map<int, Mat4> LoadDragonPoses(const std::string& data_dir);
-vnl_matrix<double> LoadDragonView(const std::string& data_dir, int degrees);
+PointSet<double> LoadDragonView(const std::string& data_dir, int degrees);
 
 // The rotation that best maps a (centred) onto b (centred).
-Mat3 FitRotation(const vnl_matrix<double>& a, const vnl_matrix<double>& b);
+Mat3 FitRotation(const PointSet<double>& a, const PointSet<double>& b);
 double RotationAngleDegrees(const Mat3& R);
 // The paper's success criterion: cos(error / 2) > 0.99, about 16.22 degrees.
 double DragonSuccessDegrees();
@@ -156,7 +159,7 @@ DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
 // use the dragon's convention (world into scan frame).
 std::vector<std::string> BunnyScans();
 std::map<std::string, Mat4> LoadBunnyPoses(const std::string& data_dir);
-vnl_matrix<double> LoadBunnyView(const std::string& data_dir, const std::string& scan);
+PointSet<double> LoadBunnyView(const std::string& data_dir, const std::string& scan);
 
 // Rigidly registers scan `a` to scan `b` with the rigid settings. With
 // outlier_percent > 0 the model is scan a plus enough rows of outliers.txt

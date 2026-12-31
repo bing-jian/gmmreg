@@ -1,0 +1,21 @@
+# gmmreg-builder plus VXL, which gmmreg needed up to v1.3-vnl. Only for building
+# those versions, e.g. with C++/bench/perf_history.sh; current code doesn't use
+# VXL.
+#
+#   docker build -f Dockerfile.builder-vxl -t gmmreg-builder-vxl .
+ARG BASE=ghcr.io/bing-jian/gmmreg-builder:latest
+FROM ${BASE}
+
+ARG VXL_COMMIT=30cfa520a4d0a095d61fa49c8b4bbecfa9f80773
+RUN git init -q /vxl-src && \
+    git -C /vxl-src fetch -q --depth 1 https://github.com/vxl/vxl.git ${VXL_COMMIT} && \
+    git -C /vxl-src checkout -q FETCH_HEAD && \
+    cmake -B /vxl-build -S /vxl-src \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DBUILD_TESTING=OFF \
+        -DBUILD_DOCUMENTATION=OFF \
+        -DVXL_BUILD_EXAMPLES=OFF && \
+    cmake --build /vxl-build --parallel $(nproc)
+
+ENV VXL_DIR=/vxl-build

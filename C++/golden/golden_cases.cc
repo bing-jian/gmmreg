@@ -1,9 +1,7 @@
 #include "golden/golden_cases.h"
 
-#include <vnl/algo/vnl_svd.h>
-#include <vnl/vnl_det.h>
-#include <vnl/vnl_inverse.h>
-
+#include <Eigen/LU>
+#include <Eigen/SVD>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -22,8 +20,8 @@ namespace {
 
 const double kPi = 3.14159265358979323846;
 
-vnl_matrix<double> LoadPoints(const std::string& path) {
-  vnl_matrix<double> m;
+PointSet<double> LoadPoints(const std::string& path) {
+  PointSet<double> m;
   if (LoadMatrixFromTxt(path.c_str(), m) <= 0) {
     std::fprintf(stderr, "golden: cannot read %s\n", path.c_str());
   }
@@ -59,20 +57,20 @@ Partners PartnersByName(const std::vector<std::string>& model,
 }
 
 // RMS distance of the points from their centroid.
-double ShapeScale(const vnl_matrix<double>& x) {
+double ShapeScale(const PointSet<double>& x) {
   const unsigned d = x.cols();
   std::vector<double> mean(d, 0);
-  for (unsigned i = 0; i < x.rows(); ++i)
+  for (int i = 0; i < x.rows(); ++i)
     for (unsigned k = 0; k < d; ++k) mean[k] += x(i, k) / x.rows();
   double sum_sq = 0;
-  for (unsigned i = 0; i < x.rows(); ++i)
+  for (int i = 0; i < x.rows(); ++i)
     for (unsigned k = 0; k < d; ++k) sum_sq += (x(i, k) - mean[k]) * (x(i, k) - mean[k]);
   return std::sqrt(sum_sq / x.rows());
 }
 
-vnl_matrix<double> Apply(const Mat4& T, const vnl_matrix<double>& x) {
-  vnl_matrix<double> y(x.rows(), 3);
-  for (unsigned i = 0; i < x.rows(); ++i)
+PointSet<double> Apply(const Mat4& T, const PointSet<double>& x) {
+  PointSet<double> y(x.rows(), 3);
+  for (int i = 0; i < x.rows(); ++i)
     for (unsigned r = 0; r < 3; ++r)
       y(i, r) = T(r, 0) * x(i, 0) + T(r, 1) * x(i, 1) + T(r, 2) * x(i, 2) + T(r, 3);
   return y;
@@ -85,7 +83,7 @@ double ElapsedMs(std::chrono::steady_clock::time_point start) {
 
 }  // namespace
 
-Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
+Score ScoreRegistration(const PointSet<double>& transformed, const Case& c) {
   const unsigned d = c.scene.cols();
   double sum_sq = 0, sum_sq_normal = 0;
   int matched = 0, correct = 0;
@@ -94,7 +92,7 @@ Score ScoreRegistration(const vnl_matrix<double>& transformed, const Case& c) {
     if (c.partner[i] < 0) continue;
     double best = std::numeric_limits<double>::max();
     int nearest = -1;
-    for (unsigned j = 0; j < c.scene.rows(); ++j) {
+    for (int j = 0; j < c.scene.rows(); ++j) {
       double d2 = 0;
       for (unsigned k = 0; k < d; ++k) {
         double t = transformed(i, k) - c.scene(j, k);
@@ -204,7 +202,7 @@ RunResult RunCase(const Case& c, const std::string& method, const std::string& p
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), method.c_str());
   const double ms = ElapsedMs(start);
-  vnl_matrix<double> result;
+  PointSet<double> result;
   const bool read = status == 0 && LoadMatrixFromTxt(transformed.c_str(), result) > 0;
   std::remove(config.c_str());
   std::remove(transformed.c_str());
@@ -351,6 +349,8 @@ std::vector<Case> ScalingCases(const std::string& data_dir) {
 
 // ── Dragon ──────────────────────────────────────────────────────────────────
 
+Mat4 InversePose(const Mat4& pose) { return pose.partialPivLu().inverse(); }
+
 std::map<int, Mat4> LoadDragonPoses(const std::string& data_dir) {
   std::map<int, Mat4> poses;
   std::ifstream in(data_dir + "/dragon_data/poses.txt");
@@ -366,27 +366,25 @@ std::map<int, Mat4> LoadDragonPoses(const std::string& data_dir) {
   return poses;
 }
 
-vnl_matrix<double> LoadDragonView(const std::string& data_dir, int degrees) {
+PointSet<double> LoadDragonView(const std::string& data_dir, int degrees) {
   return LoadPoints(data_dir + "/dragon_data/view_" + std::to_string(degrees) + ".txt");
 }
 
-Mat3 FitRotation(const vnl_matrix<double>& a, const vnl_matrix<double>& b) {
+Mat3 FitRotation(const PointSet<double>& a, const PointSet<double>& b) {
   double ma[3] = {0, 0, 0}, mb[3] = {0, 0, 0};
-  for (unsigned i = 0; i < a.rows(); ++i)
+  for (int i = 0; i < a.rows(); ++i)
     for (int k = 0; k < 3; ++k) {
       ma[k] += a(i, k) / a.rows();
       mb[k] += b(i, k) / b.rows();
     }
-  vnl_matrix<double> H(3, 3, 0.0);  // sum (b_i - mb)(a_i - ma)^T
-  for (unsigned i = 0; i < a.rows(); ++i)
+  Mat3 H = Mat3::Zero();  // sum (b_i - mb)(a_i - ma)^T
+  for (int i = 0; i < a.rows(); ++i)
     for (int r = 0; r < 3; ++r)
       for (int c = 0; c < 3; ++c) H(r, c) += (b(i, r) - mb[r]) * (a(i, c) - ma[c]);
-  vnl_svd<double> svd(H);
-  vnl_matrix<double> U = svd.U(), V = svd.V();
-  vnl_matrix<double> D(3, 3, 0.0);
-  D(0, 0) = D(1, 1) = 1;
-  D(2, 2) = vnl_det(Mat3((U * V.transpose()).data_block())) < 0 ? -1 : 1;
-  return Mat3((U * D * V.transpose()).data_block());
+  const Eigen::JacobiSVD<Mat3> svd(H, Eigen::ComputeFullU | Eigen::ComputeFullV);
+  const Mat3 U = svd.matrixU(), V = svd.matrixV();
+  const double sign = (U * V.transpose()).determinant() < 0 ? -1 : 1;
+  return U * Eigen::Vector3d(1, 1, sign).asDiagonal() * V.transpose();
 }
 
 double RotationAngleDegrees(const Mat3& R) {
@@ -401,9 +399,9 @@ namespace {
 // Registers the points in model_path to scene_path and scores the first
 // model.rows() rows of the result against T_true applied to `model`.
 RigidPairResult RunRigidPair(const std::string& model_path, const std::string& scene_path,
-                             const vnl_matrix<double>& model, unsigned model_rows,
-                             const Mat4& T_true, const std::string& prefix, bool single_precision,
-                             bool gpu, const RigidSettings& settings = RigidSettings()) {
+                             const PointSet<double>& model, int model_rows, const Mat4& T_true,
+                             const std::string& prefix, bool single_precision, bool gpu,
+                             const RigidSettings& settings = RigidSettings()) {
   const std::string config = prefix + ".toml";
   const std::string transformed = "./" + prefix + "_transformed.txt";
   const std::string elapsed = "./" + prefix + "_elapsed.txt";
@@ -412,7 +410,7 @@ RigidPairResult RunRigidPair(const std::string& model_path, const std::string& s
   const auto start = std::chrono::steady_clock::now();
   const int status = gmmreg_api(config.c_str(), "rigid");
   const double ms = ElapsedMs(start);
-  vnl_matrix<double> result, registration_ms;
+  PointSet<double> result, registration_ms;
   const bool read = status == 0 && LoadMatrixFromTxt(transformed.c_str(), result) > 0;
   const double reg_ms =
       read && LoadMatrixFromTxt(elapsed.c_str(), registration_ms) > 0 ? registration_ms(0, 0) : -1;
@@ -420,14 +418,12 @@ RigidPairResult RunRigidPair(const std::string& model_path, const std::string& s
   std::remove(transformed.c_str());
   std::remove(elapsed.c_str());
   if (!read || result.rows() != model_rows) return {false, 180, 1e9, ms, reg_ms};
-  result = result.extract(model.rows(), 3);
+  result.conservativeResize(model.rows(), 3);
 
-  Mat3 R_true;
-  for (int r = 0; r < 3; ++r)
-    for (int c = 0; c < 3; ++c) R_true(r, c) = T_true(r, c);
-  const vnl_matrix<double> truth = Apply(T_true, model);
+  const Mat3 R_true = T_true.topLeftCorner<3, 3>();
+  const PointSet<double> truth = Apply(T_true, model);
   double sum_sq = 0;
-  for (unsigned i = 0; i < model.rows(); ++i)
+  for (int i = 0; i < model.rows(); ++i)
     for (int k = 0; k < 3; ++k) sum_sq += std::pow(result(i, k) - truth(i, k), 2);
   return {true, RotationAngleDegrees(FitRotation(model, result) * R_true.transpose()),
           1000 * std::sqrt(sum_sq / model.rows()), ms, reg_ms};
@@ -439,8 +435,8 @@ DragonResult RunDragonPair(const std::string& data_dir, int a, int b,
                            const std::map<int, Mat4>& poses, const std::string& prefix,
                            bool single_precision, bool gpu) {
   const std::string dir = data_dir + "/dragon_data/";
-  const vnl_matrix<double> model = LoadDragonView(data_dir, a);
-  const Mat4 T = poses.at(b) * vnl_inverse(poses.at(a));  // a -> world -> b
+  const PointSet<double> model = LoadDragonView(data_dir, a);
+  const Mat4 T = poses.at(b) * InversePose(poses.at(a));  // a -> world -> b
   return RunRigidPair(dir + "view_" + std::to_string(a) + ".txt",
                       dir + "view_" + std::to_string(b) + ".txt", model, model.rows(), T, prefix,
                       single_precision, gpu);
@@ -467,7 +463,7 @@ std::map<std::string, Mat4> LoadBunnyPoses(const std::string& data_dir) {
   return poses;
 }
 
-vnl_matrix<double> LoadBunnyView(const std::string& data_dir, const std::string& scan) {
+PointSet<double> LoadBunnyView(const std::string& data_dir, const std::string& scan) {
   return LoadPoints(data_dir + "/bunny_data/" + scan + ".txt");
 }
 
@@ -476,21 +472,21 @@ RigidPairResult RunBunnyPair(const std::string& data_dir, const std::string& a,
                              const std::string& prefix, double outlier_percent,
                              bool single_precision, bool gpu) {
   const std::string dir = data_dir + "/bunny_data/";
-  const vnl_matrix<double> model = LoadBunnyView(data_dir, a);
-  const Mat4 T = poses.at(b) * vnl_inverse(poses.at(a));  // a -> world -> b
+  const PointSet<double> model = LoadBunnyView(data_dir, a);
+  const Mat4 T = poses.at(b) * InversePose(poses.at(a));  // a -> world -> b
   std::string model_path = dir + a + ".txt";
-  unsigned model_rows = model.rows();
+  int model_rows = model.rows();
   if (outlier_percent > 0) {
-    const vnl_matrix<double> outliers = LoadPoints(dir + "outliers.txt");
-    const unsigned k = static_cast<unsigned>(
-        std::lround(model.rows() * outlier_percent / (100 - outlier_percent)));
+    const PointSet<double> outliers = LoadPoints(dir + "outliers.txt");
+    const int k =
+        static_cast<int>(std::lround(model.rows() * outlier_percent / (100 - outlier_percent)));
     if (k > outliers.rows()) return {false, 180, 1e9, 0, -1};
     model_path = "./" + prefix + "_model.txt";
     std::ofstream f(model_path);
     f.precision(10);
-    for (unsigned i = 0; i < model.rows() + k; ++i) {
-      const vnl_matrix<double>& m = i < model.rows() ? model : outliers;
-      const unsigned r = i < model.rows() ? i : i - model.rows();
+    for (int i = 0; i < model.rows() + k; ++i) {
+      const PointSet<double>& m = i < model.rows() ? model : outliers;
+      const int r = i < model.rows() ? i : i - model.rows();
       f << m(r, 0) << " " << m(r, 1) << " " << m(r, 2) << "\n";
     }
     model_rows += k;
@@ -532,8 +528,8 @@ RigidPairResult RunLoungePair(const std::string& frames_dir, int a, int b,
     std::snprintf(name, sizeof name, "/frame_%05d.txt", n);
     return frames_dir + name;
   };
-  const vnl_matrix<double> model = LoadPoints(frame(a));
-  const Mat4 T = vnl_inverse(poses.at(b)) * poses.at(a);  // camera a -> world -> camera b
+  const PointSet<double> model = LoadPoints(frame(a));
+  const Mat4 T = InversePose(poses.at(b)) * poses.at(a);  // camera a -> world -> camera b
   return RunRigidPair(frame(a), frame(b), model, model.rows(), T, prefix, single_precision, gpu,
                       LoungeSettings());
 }

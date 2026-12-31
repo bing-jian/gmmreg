@@ -12,7 +12,6 @@
 // that make registration worse.
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
 
 #include <cmath>
 #include <cstdio>
@@ -66,17 +65,17 @@ TEST(RoadTest, RigidMeetsAccuracyThresholds) {
 // 120 or 180 degree case starts passing, the capture range has grown:
 // update the README and this test.
 TEST(RoadTest, CaptureRange) {
-  vnl_matrix<double> road;
+  gmmreg::PointSet<double> road;
   ASSERT_GT(gmmreg::LoadMatrixFromTxt("cmu_road_data.txt", road), 0);
   double cx = 0, cy = 0;
-  for (unsigned i = 0; i < road.rows(); ++i) {
+  for (int i = 0; i < road.rows(); ++i) {
     cx += road(i, 0) / road.rows();
     cy += road(i, 1) / road.rows();
   }
   for (int degrees : {90, 120, 180}) {
     const double t = degrees * 3.14159265358979323846 / 180;
-    vnl_matrix<double> scene(road.rows(), 2);
-    for (unsigned i = 0; i < road.rows(); ++i) {
+    gmmreg::PointSet<double> scene(road.rows(), 2);
+    for (int i = 0; i < road.rows(); ++i) {
       const double x = road(i, 0) - cx, y = road(i, 1) - cy;
       scene(i, 0) = std::cos(t) * x - std::sin(t) * y + cx;
       scene(i, 1) = std::sin(t) * x + std::cos(t) * y + cy;
@@ -88,7 +87,7 @@ TEST(RoadTest, CaptureRange) {
     c.scene_path = "./" + scene_path;
     c.scene = scene;
     c.partner.resize(road.rows());
-    for (unsigned i = 0; i < road.rows(); ++i) c.partner[i] = i;
+    for (int i = 0; i < road.rows(); ++i) c.partner[i] = i;
     const auto r = gmmreg::golden::RunCase(c, "rigid", "road_capture");
     std::remove(scene_path.c_str());
     ASSERT_TRUE(r.ok) << c.name;

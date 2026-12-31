@@ -1,13 +1,9 @@
 #include "gmmreg/utils/normalization_utils.h"
 
 #include <gtest/gtest.h>
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
 
 #include <cmath>
 #include <cstdlib>
-
-#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 namespace {
@@ -102,28 +98,43 @@ TEST(Normalize, EmptyMatrixNoOp) {
   EXPECT_NO_THROW(Normalize(x, centroid, scale));
 }
 
-// The same bits as vnl, as in the earlier version: results of the non-rigid
-// methods depend on them.
-TEST(Normalize, MatchesVnlBitForBit) {
+// The sums are added in index order, to the last bit: results of the TPS and
+// GRBF methods depend on it. `volatile` keeps the compiler, which may rewrite
+// arithmetic in this file (-ffast-math), from changing the expected values.
+TEST(Normalize, AddsInIndexOrder) {
   std::srand(5);
   for (int n : {2, 7, 98, 1000}) {
     for (int d : {2, 3}) {
+      SCOPED_TRACE(::testing::Message() << n << " x " << d);
       PointSet<double> x(n, d);
       for (int i = 0; i < x.size(); ++i) x.data()[i] = 3 + 10.0 * std::rand() / RAND_MAX;
-      vnl_matrix<double> v;
-      CopyToVnl(x, v);
-      vnl_vector<double> c(d);
-      for (int k = 0; k < d; ++k) c[k] = v.get_column(k).mean();
-      for (unsigned i = 0; i < v.rows(); ++i) v.set_row(i, v.get_row(i) - c);
-      const double s = v.frobenius_norm() / std::sqrt(double(n));
-      v *= 1 / s;
+      PointSet<double> expected = x;
+      Vector<double> expected_centroid(d);
+      for (int k = 0; k < d; ++k) {
+        volatile double sum = 0, count = n;
+        for (int i = 0; i < n; ++i) sum = sum + x(i, k);
+        expected_centroid[k] = sum / count;
+      }
+      volatile double sum_of_squares = 0;
+      for (int i = 0; i < n; ++i) {
+        for (int k = 0; k < d; ++k) {
+          volatile double centered = x(i, k) - expected_centroid[k];
+          volatile double square = centered * centered;
+          sum_of_squares = sum_of_squares + square;
+          expected(i, k) = centered;
+        }
+      }
+      volatile double norm = std::sqrt(sum_of_squares), root_n = std::sqrt(double(n));
+      volatile double expected_scale = norm / root_n;
+      volatile double factor = 1 / expected_scale;
+      expected *= double(factor);
 
       Vector<double> centroid;
       double scale;
       Normalize(x, centroid, scale);
-      EXPECT_EQ(scale, s) << n << " x " << d;
-      for (int k = 0; k < d; ++k) EXPECT_EQ(centroid[k], c[k]) << n << " x " << d;
-      EXPECT_TRUE(x == AsEigen(v)) << n << " x " << d;
+      EXPECT_EQ(scale, expected_scale);
+      EXPECT_TRUE(centroid == expected_centroid);
+      EXPECT_TRUE(x == expected);
     }
   }
 }

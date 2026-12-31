@@ -1,13 +1,9 @@
 #include "gmmreg/utils/rbf_utils.h"
 
 #include <gtest/gtest.h>
-#include <vnl/algo/vnl_qr.h>
-#include <vnl/vnl_matrix.h>
 
 #include <cmath>
 #include <cstdlib>
-
-#include "gmmreg/utils/vnl_eigen.h"
 
 namespace gmmreg {
 namespace {
@@ -237,21 +233,46 @@ TEST(ComputeTPSKernel, SameResultForAnyStorage) {
   EXPECT_TRUE(K == K2);
 }
 
-// The files written by versions that used vnl_qr hold coordinates in its
-// basis. Eigen's is the same, signs included, so they can still be read.
-TEST(TpsNullSpace, MatchesVnlQr) {
+// final_tps files hold coordinates in this basis, so it must not change, signs
+// included. The expected values come from vnl_qr, which earlier versions used.
+TEST(TpsNullSpace, KeepsTheBasisOfSavedFiles) {
+  PointSet<double> points(6, 3);
+  points << 0.1, 0.7, -0.3, -0.5, 0.2, 0.9, 0.8, -0.6, 0.4,  //
+      0.3, 0.9, 0.5, -0.7, -0.4, -0.8, 0.6, 0.1, -0.2;
+  PointSet<double> expected_2d(6, 3), expected_3d(6, 2);
+  expected_2d << -0.6986710222771233, 0.04426486391444877, -0.4109446763700739,  //
+      0.1016591244677457, -0.7631245464016654, 0.1917046832980529,               //
+      0.1265329991588168, -0.2082290507974426, -0.4135886278718338,              //
+      0.6540346869393066, 0.2210256642149859, -0.1048829261613883,               //
+      0.05123589844154791, 0.5456546612774025, -0.04358127782213214,             //
+      -0.2347916867302945, 0.1604084077922707, 0.7812928249273747;
+  expected_3d << -0.5684522795990458, -0.4342691310890903,  //
+      -0.3092801545886035, 0.2089812897687354,              //
+      0.008889754415141171, -0.4053235127294885,            //
+      0.6762983235853447, -0.08755194947710962,             //
+      0.3256328951187779, -0.05195690069525294,             //
+      -0.133088538931615, 0.7701202042222055;
+  const PointSet<double> points_2d = points.leftCols(2);
+  const DenseMatrix<double> basis_2d = TpsNullSpace(points_2d), basis_3d = TpsNullSpace(points);
+  ASSERT_EQ(basis_2d.cols(), 3);
+  ASSERT_EQ(basis_3d.cols(), 2);
+  EXPECT_LT((basis_2d - expected_2d).cwiseAbs().maxCoeff(), 1e-14);
+  EXPECT_LT((basis_3d - expected_3d).cwiseAbs().maxCoeff(), 1e-14);
+}
+
+// Orthonormal, and orthogonal to the affine functions of the points.
+TEST(TpsNullSpace, IsAnOrthonormalNullSpaceBasis) {
   for (int d : {2, 3}) {
     const int n = 40;
     const PointSet<double> ctrl = RandomPoints(n, d, 8);
     const DenseMatrix<double> basis = TpsNullSpace(ctrl);
     ASSERT_EQ(basis.rows(), n);
     ASSERT_EQ(basis.cols(), n - d - 1);
-
-    vnl_matrix<double> Pn(n, d + 1, 1.0);
-    AsEigen(Pn).rightCols(d) = ctrl;
-    const vnl_matrix<double> expected = vnl_qr<double>(Pn).Q().extract(n, n - d - 1, 0, d + 1);
-    EXPECT_LT((basis - AsEigen(expected)).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
-    EXPECT_LT((AsEigen(Pn).transpose() * basis).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
+    DenseMatrix<double> P = DenseMatrix<double>::Ones(n, d + 1);
+    P.rightCols(d) = ctrl;
+    const DenseMatrix<double> identity = DenseMatrix<double>::Identity(n - d - 1, n - d - 1);
+    EXPECT_LT((P.transpose() * basis).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
+    EXPECT_LT((basis.transpose() * basis - identity).cwiseAbs().maxCoeff(), 1e-13) << "d=" << d;
   }
 }
 

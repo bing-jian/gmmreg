@@ -166,4 +166,6 @@ At a release, run the script with the previous releases and the new one, in one 
 C++/bench/perf_history.sh /tmp/perf v1.0-vnl v1.1-vnl v1.2-vnl v1.3-vnl <new tag>
 ```
 
+The `-vnl` versions need VXL, which the builder image no longer has. For those, first build the image that adds it: `docker build -f Dockerfile.builder-vxl -t gmmreg-builder-vxl .`; the script uses it when it exists.
+
 It takes about an hour for four versions, most of it in v1.0-vnl's 20,000-point cases. `JOBS` picks a subset (`default`, `default1`, `scaling`, `emscaling`) and `THREADS` the thread count; see the script's header. Keep the machine, date and versions in "How it was measured" up to date.

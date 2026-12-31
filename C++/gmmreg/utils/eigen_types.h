@@ -1,7 +1,7 @@
 #ifndef GMMREG_UTILS_EIGEN_TYPES_H_
 #define GMMREG_UTILS_EIGEN_TYPES_H_
 
-// Matrix types for the move from vnl to Eigen.
+// The matrix types, all Eigen's.
 //
 // The build defines EIGEN_DONT_PARALLELIZE: Eigen's OpenMP matrix product
 // blocks the work differently with one thread than with several, so its
@@ -13,7 +13,7 @@
 namespace gmmreg {
 
 // A set of points, one per row, with each point's coordinates contiguous: the
-// layout of vnl_matrix, of the data files and of the Gauss transform kernels.
+// layout of the data files and of the Gauss transform kernels.
 template <typename T>
 using PointSet = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
 

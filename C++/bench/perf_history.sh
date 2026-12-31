@@ -18,9 +18,11 @@
 #   scaling    the scaling group (1k, 5k, 20k points), rigid, TPS and GRBF
 #   emscaling  the scaling group at 1k and 5k points, EM-TPS and EM-GRBF
 #              (EM before v1.1 needs over 17 minutes and 9 GB at 20k points)
-# THREADS defaults to the number of CPUs. Builds and runs use the
-# gmmreg-builder image (local, else ghcr.io/bing-jian/gmmreg-builder). Needs
-# python3 with numpy. Each job writes OUT_DIR/<ref>_<job>.csv and .md; at the
+# THREADS defaults to the number of CPUs. Builds and runs use IMAGE, by default
+# the first of gmmreg-builder-vxl, gmmreg-builder (both local) and
+# ghcr.io/bing-jian/gmmreg-builder that exists. Versions up to v1.3-vnl need
+# VXL, which Dockerfile.builder-vxl adds to the builder image. Needs python3
+# with numpy. Each job writes OUT_DIR/<ref>_<job>.csv and .md; at the
 # end bench/perf_report.py prints the tables. The whole run takes about an
 # hour for four versions, most of it in the 20k-point cases of old versions.
 set -euo pipefail
@@ -30,8 +32,19 @@ OUT="$(mkdir -p "$1" && cd "$1" && pwd)"; shift
 REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 JOBS="${JOBS:-default default1 scaling emscaling}"
 THREADS="${THREADS:-$(nproc)}"
-IMAGE=gmmreg-builder:latest
-docker image inspect "$IMAGE" >/dev/null 2>&1 || IMAGE=ghcr.io/bing-jian/gmmreg-builder:latest
+if [ -z "${IMAGE:-}" ]; then
+  for IMAGE in gmmreg-builder-vxl:latest gmmreg-builder:latest \
+               ghcr.io/bing-jian/gmmreg-builder:latest; do
+    docker image inspect "$IMAGE" >/dev/null 2>&1 && break
+  done
+fi
+for ref in "$@"; do
+  if git -C "$REPO" show "$ref:C++/CMakeLists.txt" | grep -q "find_package(VXL)" &&
+     ! docker run --rm "$IMAGE" test -d /vxl-build; then
+    echo "$ref needs VXL, which $IMAGE lacks: build the image of Dockerfile.builder-vxl" >&2
+    exit 1
+  fi
+done
 
 # The harness, taken from this checkout. The shim header declares the one
 # entry point every version exports, so the harness doesn't depend on where
@@ -40,7 +53,8 @@ H="$OUT/harness"
 rm -rf "$H" && mkdir -p "$H/golden" "$H/include/gmmreg/utils"
 cp "$REPO/C++/golden/golden_cases.h" "$REPO/C++/golden/golden_cases.cc" "$H/golden/"
 cp "$REPO/C++/bench/bench_golden.cpp" "$H/"
-cp "$REPO/C++/gmmreg/utils/io_utils.h" "$H/include/gmmreg/utils/"
+cp "$REPO/C++/gmmreg/utils/io_utils.h" "$REPO/C++/gmmreg/utils/eigen_types.h" \
+   "$H/include/gmmreg/utils/"
 cat > "$H/include/gmmreg/gmmreg_api.h" <<'EOF'
 #ifndef PERF_HISTORY_GMMREG_API_H_
 #define PERF_HISTORY_GMMREG_API_H_
@@ -50,12 +64,29 @@ EOF
 cat > "$H/harness.cmake" <<'EOF'
 
 # perf_history.sh: the golden harness linked against this version's gmmreg_api.
+# The harness uses Eigen, which versions up to v1.3-vnl don't provide.
+if(NOT GMMREG_EIGEN_INCLUDE_DIR)
+  find_package(Eigen3 3.4 QUIET NO_MODULE)
+  if(TARGET Eigen3::Eigen)
+    get_target_property(GMMREG_EIGEN_INCLUDE_DIR Eigen3::Eigen INTERFACE_INCLUDE_DIRECTORIES)
+  else()
+    include(FetchContent)
+    FetchContent_Declare(eigen
+        URL https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
+        URL_HASH SHA256=b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2
+        SOURCE_SUBDIR headers-only)
+    FetchContent_MakeAvailable(eigen)
+    set(GMMREG_EIGEN_INCLUDE_DIR ${eigen_SOURCE_DIR})
+  endif()
+endif()
+include_directories(SYSTEM ${GMMREG_EIGEN_INCLUDE_DIR})
 add_library(perf_golden STATIC ${CMAKE_SOURCE_DIR}/harness/golden/golden_cases.cc)
 target_include_directories(perf_golden BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/harness/include
                            ${CMAKE_SOURCE_DIR}/harness)
-target_link_libraries(perf_golden gmmreg_api vnl_algo vnl vcl)
+target_link_libraries(perf_golden gmmreg_api)
 add_executable(perf_bench ${CMAKE_SOURCE_DIR}/harness/bench_golden.cpp)
-target_include_directories(perf_bench BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/harness)
+target_include_directories(perf_bench BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/harness/include
+                           ${CMAKE_SOURCE_DIR}/harness)
 target_link_libraries(perf_bench perf_golden)
 EOF
 

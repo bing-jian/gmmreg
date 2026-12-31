@@ -10,7 +10,6 @@
 // The rotation is read off the result by fitting it to the model points, so
 // the test doesn't depend on how the parameters are stored.
 #include <gtest/gtest.h>
-#include <vnl/vnl_inverse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -41,7 +40,7 @@ TEST(LoungeTest, RecoversCameraMotion) {
   for (const auto& [a, b] : gmmreg::golden::LoungeSubsetPairs()) {
     const auto r = gmmreg::golden::RunLoungePair(kFramesDir, a, b, poses, "lounge");
     ASSERT_TRUE(r.ok) << a << " -> " << b;
-    const Mat4 T = vnl_inverse(poses.at(b)) * poses.at(a);
+    const Mat4 T = gmmreg::golden::InversePose(poses.at(b)) * poses.at(a);
     Mat3 R;
     for (int i = 0; i < 3; ++i)
       for (int j = 0; j < 3; ++j) R(i, j) = T(i, j);
@@ -59,19 +58,19 @@ TEST(LoungeTest, RecoversCameraMotion) {
 // closely where they overlap.
 TEST(LoungeData, PosesAlignFramesFiveApart) {
   const auto poses = gmmreg::golden::LoadLoungePoses(kFramesDir);
-  const Mat4 T = vnl_inverse(poses.at(6)) * poses.at(1);
-  vnl_matrix<double> a, b;
+  const Mat4 T = gmmreg::golden::InversePose(poses.at(6)) * poses.at(1);
+  gmmreg::PointSet<double> a, b;
   ASSERT_GT(gmmreg::LoadMatrixFromTxt((std::string(kFramesDir) + "/frame_00001.txt").c_str(), a),
             0);
   ASSERT_GT(gmmreg::LoadMatrixFromTxt((std::string(kFramesDir) + "/frame_00006.txt").c_str(), b),
             0);
   std::vector<double> nearest;
-  for (unsigned i = 0; i < a.rows(); ++i) {
+  for (int i = 0; i < a.rows(); ++i) {
     double p[3];
     for (int r = 0; r < 3; ++r)
       p[r] = T(r, 0) * a(i, 0) + T(r, 1) * a(i, 1) + T(r, 2) * a(i, 2) + T(r, 3);
     double best = 1e9;
-    for (unsigned j = 0; j < b.rows(); ++j) {
+    for (int j = 0; j < b.rows(); ++j) {
       double d2 = 0;
       for (int k = 0; k < 3; ++k) d2 += (p[k] - b(j, k)) * (p[k] - b(j, k));
       best = std::min(best, d2);

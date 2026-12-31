@@ -1,15 +1,15 @@
 #ifndef GMMREG_UTILS_IO_UTILS_H_
 #define GMMREG_UTILS_IO_UTILS_H_
 
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <istream>
+#include <sstream>
 #include <string>
+#include <vector>
 
-#include "gmmreg/utils/vnl_eigen.h"
+#include "gmmreg/utils/eigen_types.h"
 
 namespace gmmreg {
 
@@ -19,66 +19,66 @@ inline std::string ReadAll(const char* filename) {
   return {std::istreambuf_iterator<char>(f), {}};
 }
 
+// Reads whitespace-separated numbers into a matrix, up to the end of the
+// stream. The first line that is not blank sets the number of columns.
+// Returns false, leaving `matrix` unchanged, if there are no numbers, if
+// something is not a number, or if the last row is incomplete.
 template <typename T>
-int LoadMatrixFromTxt(const char* filename, vnl_matrix<T>& matrix);
-
-template <typename T>
-void SaveMatrixToAsciiFile(const char* filename, const vnl_matrix<T>& x);
-
-template <typename T>
-void SaveVectorToAsciiFile(const char* filename, const vnl_vector<T>& x);
-
-template <typename T>
-int LoadMatrixFromTxt(const char* filename, vnl_matrix<T>& matrix) {
-  std::ifstream infile(filename, std::ios_base::in);
-  if (infile.is_open()) {
-    if (matrix.read_ascii(infile)) {
-      return matrix.rows();
-    } else {
-      std::cerr << "unable to parse input file " << filename << " as a matrix." << std::endl;
-      return -1;
+bool ReadMatrix(std::istream& in, PointSet<T>& matrix) {
+  std::vector<T> values;
+  const auto read_all = [&values](std::istream& s) {
+    while (!(s >> std::ws).eof()) {
+      T value;
+      if (!(s >> value)) return false;
+      values.push_back(value);
     }
-  } else {
+    return true;
+  };
+  for (std::string line; values.empty() && std::getline(in, line);) {
+    std::istringstream row(line);
+    if (!read_all(row)) return false;
+  }
+  if (values.empty()) return false;
+  const size_t cols = values.size();
+  if (!read_all(in) || values.size() % cols != 0) return false;
+  matrix = Eigen::Map<const PointSet<T>>(values.data(), values.size() / cols, cols);
+  return true;
+}
+
+// Returns the number of rows, or -1 (leaving `matrix` unchanged) if the file
+// cannot be read.
+template <typename T>
+int LoadMatrixFromTxt(const char* filename, PointSet<T>& matrix) {
+  std::ifstream infile(filename, std::ios_base::in);
+  if (!infile.is_open()) {
     std::cerr << "unable to open input file " << filename << std::endl;
     return -1;
   }
-}
-
-template <typename T>
-void SaveMatrixToAsciiFile(const char* filename, const vnl_matrix<T>& x) {
-  if (strlen(filename) > 0) {
-    std::ofstream outfile(filename, std::ios_base::out);
-    x.print(outfile);
+  if (!ReadMatrix(infile, matrix)) {
+    std::cerr << "unable to parse input file " << filename << " as a matrix." << std::endl;
+    return -1;
   }
+  return matrix.rows();
 }
 
-template <typename T>
-void SaveVectorToAsciiFile(const char* filename, const vnl_vector<T>& x) {
-  if (strlen(filename) > 0) {
-    std::ofstream outfile(filename, std::ios_base::out);
-    outfile << x;
-  }
-}
-
-// The same for Eigen types, through vnl, which reads and writes the files.
-template <typename T>
-int LoadMatrixFromTxt(const char* filename, PointSet<T>& matrix) {
-  vnl_matrix<T> m;
-  const int rows = LoadMatrixFromTxt(filename, m);
-  if (rows >= 0) matrix = AsEigen(m);
-  return rows;
-}
-
+// One row per line, with a space after each number. An empty file name writes
+// nothing.
 template <typename T>
 void SaveMatrixToAsciiFile(const char* filename, const PointSet<T>& x) {
-  vnl_matrix<T> m;
-  CopyToVnl(x, m);
-  SaveMatrixToAsciiFile(filename, m);
+  if (strlen(filename) == 0) return;
+  std::ofstream outfile(filename, std::ios_base::out);
+  for (int i = 0; i < x.rows(); ++i) {
+    for (int j = 0; j < x.cols(); ++j) outfile << x(i, j) << ' ';
+    outfile << '\n';
+  }
 }
 
+// All numbers on one line, separated by spaces, without a newline at the end.
 template <typename T>
 void SaveVectorToAsciiFile(const char* filename, const Vector<T>& x) {
-  SaveVectorToAsciiFile(filename, vnl_vector<T>(x.data(), x.size()));
+  if (strlen(filename) == 0) return;
+  std::ofstream outfile(filename, std::ios_base::out);
+  for (int i = 0; i < x.size(); ++i) outfile << (i > 0 ? " " : "") << x[i];
 }
 
 }  // namespace gmmreg

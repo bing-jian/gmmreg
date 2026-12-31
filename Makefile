@@ -4,7 +4,7 @@ DATA_DIR      ?= $(PWD)/data
 
 .PHONY: build-builder compile test shell-builder build-tester build run-dragon run-lounge shell gui clean
 
-# Build the C++ build environment image (installs VXL and toolchain).
+# Build the C++ build environment image (toolchain, GoogleTest and Eigen).
 build-builder:
 	docker build -f Dockerfile.builder -t $(IMAGE_BUILDER) .
 

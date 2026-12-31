@@ -6,8 +6,10 @@ Two Dockerfiles cleanly separate the C++ build environment from the Python test 
 
 | Dockerfile | Image | Purpose |
 |---|---|---|
-| `Dockerfile.builder` | `gmmreg-builder` | Ubuntu 24.04 + CMake + VXL; compiles the C++ binary |
+| `Dockerfile.builder` | `gmmreg-builder` | Ubuntu 24.04 + CMake + Eigen; compiles the C++ binary |
 | `Dockerfile.tester` | `gmmreg-tester` | Extends builder with Python 3.12 and experiment dependencies |
+
+`Dockerfile.builder-vxl` adds VXL to the builder, for building versions up to v1.3-vnl (see `C++/bench/perf_history.sh`). `Dockerfile.builder-cuda` adds the CUDA compiler.
 
 The `C++/` source tree and `data/` are never baked into images — they are always mounted at runtime. This means you can edit source or swap datasets without rebuilding images.
 
@@ -33,7 +35,7 @@ make run-lounge
 
 | Target | Description |
 |---|---|
-| `make build-builder` | Build `gmmreg-builder` image (VXL + toolchain + GoogleTest) |
+| `make build-builder` | Build `gmmreg-builder` image (toolchain + GoogleTest + Eigen) |
 | `make compile` | Mount `C++/` into the builder and produce the binary in `C++/build/` |
 | `make test` | Build and run all GoogleTest/CTest unit tests inside the builder container |
 | `make shell-builder` | Interactive bash shell in the builder container with `C++/`, `expts/`, `data/` mounted |
@@ -85,7 +87,7 @@ Mounting `expts/` means you can edit Python scripts on the host and re-run witho
 
 | What changed | Command needed |
 |---|---|
-| `Dockerfile.builder` or VXL | `make build-builder` then `make compile` then `make build-tester` |
+| `Dockerfile.builder` | `make build-builder` then `make compile` then `make build-tester` |
 | C++ source | `make compile` |
 | C++ tests | `make test` |
 | `Dockerfile.tester` or `requirements.txt` | `make build-tester` |

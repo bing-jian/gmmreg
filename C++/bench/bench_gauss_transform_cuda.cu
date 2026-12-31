@@ -11,7 +11,7 @@
 // moving points and downloading row sums and gradient, as an optimizer
 // evaluation would. Not part of the CMake build yet.
 //
-// Build and run on the host (no VXL needed), e.g. for an RTX 2080 Ti:
+// Build and run on the host, e.g. for an RTX 2080 Ti:
 //   nvcc -O3 -arch=sm_75 -std=c++17 -o bench_gauss_transform_cuda \
 //        C++/bench/bench_gauss_transform_cuda.cu
 //   python3 C++/testdata/scaling_data/make_scaling.py --sizes 20000

@@ -15,7 +15,6 @@
 // (the transformed model is an exact rigid motion of the model), so the
 // test doesn't depend on how the parameters are stored.
 #include <gtest/gtest.h>
-#include <vnl/vnl_inverse.h>
 
 #include <algorithm>
 #include <cmath>
@@ -119,21 +118,21 @@ INSTANTIATE_TEST_SUITE_P(Percentages, BunnyOutlierTest,
 // (the names are nominal).
 TEST(BunnyData, PosesAlignNeighbouringScans) {
   const auto poses = gmmreg::golden::LoadBunnyPoses(kDataDir);
-  const Mat4 T = poses.at("bun045") * vnl_inverse(poses.at("bun000"));
+  const Mat4 T = poses.at("bun045") * gmmreg::golden::InversePose(poses.at("bun000"));
   Mat3 R;
   for (int r = 0; r < 3; ++r)
     for (int c = 0; c < 3; ++c) R(r, c) = T(r, c);
   EXPECT_NEAR(gmmreg::golden::RotationAngleDegrees(R), 34.3, 0.5);
 
-  const vnl_matrix<double> a = gmmreg::golden::LoadBunnyView(kDataDir, "bun000");
-  const vnl_matrix<double> b = gmmreg::golden::LoadBunnyView(kDataDir, "bun045");
+  const gmmreg::PointSet<double> a = gmmreg::golden::LoadBunnyView(kDataDir, "bun000");
+  const gmmreg::PointSet<double> b = gmmreg::golden::LoadBunnyView(kDataDir, "bun045");
   int close = 0;
-  for (unsigned i = 0; i < a.rows(); ++i) {
+  for (int i = 0; i < a.rows(); ++i) {
     double p[3];
     for (int r = 0; r < 3; ++r)
       p[r] = T(r, 0) * a(i, 0) + T(r, 1) * a(i, 1) + T(r, 2) * a(i, 2) + T(r, 3);
     double best = 1e9;
-    for (unsigned j = 0; j < b.rows(); ++j) {
+    for (int j = 0; j < b.rows(); ++j) {
       double d2 = 0;
       for (int k = 0; k < 3; ++k) d2 += (p[k] - b(j, k)) * (p[k] - b(j, k));
       best = std::min(best, d2);

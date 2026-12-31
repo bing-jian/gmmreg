@@ -22,12 +22,6 @@ if(WIN32)
   add_definitions(-DWIN32 -D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE)
 endif()
 
-# VXL: set VXL_DIR to its build or install tree if CMake does not find it.
-find_package(VXL)
-if(VXL_FOUND)
-  include(${VXL_CMAKE_DIR}/UseVXL.cmake)
-endif()
-
 # Eigen (header-only). An installed Eigen 3.4 or newer is used when CMake finds
 # one (e.g. apt's libeigen3-dev); otherwise Eigen 3.4.1 is downloaded at
 # configure time, checked against its SHA-256.
@@ -64,7 +58,7 @@ endif()
 
 # Every include is written from this directory: "gmmreg/...", "golden/...",
 # "third_party/...".
-include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${VXL_VNL_INCLUDE_DIR})
+include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 
 option(BUILD_API_SHARED "Build the gmmreg_api library shared." OFF)
 if(BUILD_API_SHARED)
@@ -123,7 +117,7 @@ else()
 endif()
 
 # The L-BFGS and L-BFGS-B optimizers, in C (third_party/lbfgs/README.md).
-# Compiled as strict C11, without -ffast-math, as VXL compiles them.
+# Compiled as strict C11, without -ffast-math, as in VXL, where they come from.
 add_library(gmmreg_lbfgs STATIC
     third_party/lbfgs/daxpy.c
     third_party/lbfgs/dcopy.c
@@ -159,7 +153,7 @@ add_library(gmmreg_api ${API_LIBRARY_TYPE}
     gmmreg/tps_registration.cc
 )
 target_link_libraries(gmmreg_api
-    gmmreg_utils gmmreg_grid_kernel gmmreg_gpu gmmreg_lbfgs vnl vcl)
+    gmmreg_utils gmmreg_grid_kernel gmmreg_gpu gmmreg_lbfgs)
 if(UNIX)
   target_link_libraries(gmmreg_api m)
 endif()
@@ -167,7 +161,7 @@ endif()
 # Golden cases (data with known answers): shared by the accuracy tests and
 # bench_golden. See golden/golden_cases.h.
 add_library(golden_cases STATIC golden/golden_cases.cc)
-target_link_libraries(golden_cases gmmreg_api vnl_algo vnl vcl)
+target_link_libraries(golden_cases gmmreg_api)
 
 # ---------------------------------------------------------------------------
 # Programs. Their names are part of the external interface.
@@ -177,19 +171,16 @@ add_executable(gmmreg_demo apps/gmmreg_demo.cpp)
 target_link_libraries(gmmreg_demo gmmreg_api)
 
 add_executable(gmmreg_transform apps/gmmreg_transform.cpp)
-target_link_libraries(gmmreg_transform gmmreg_utils vnl)
+target_link_libraries(gmmreg_transform gmmreg_utils)
 if(UNIX)
   target_link_libraries(gmmreg_transform m)
 endif()
 
 add_executable(gmmreg_aux apps/gmmreg_aux.cpp)
-target_link_libraries(gmmreg_aux vnl vnl_algo)
 
 add_executable(gmmreg_downsample apps/gmmreg_downsample.cpp)
-target_link_libraries(gmmreg_downsample vnl)
 
 add_executable(extract_correspondence apps/extract_correspondence.cpp)
-target_link_libraries(extract_correspondence vnl)
 
 add_executable(seq_rigid3d apps/seq_rigid3d.cpp)
 target_link_libraries(seq_rigid3d gmmreg_api)
@@ -199,7 +190,6 @@ add_executable(bench_gauss_transform bench/bench_gauss_transform.cpp)
 target_link_libraries(bench_gauss_transform gmmreg_utils)
 
 add_executable(test_gauss_transform bench/test_gauss_transform.cpp)
-target_link_libraries(test_gauss_transform vnl)
 
 add_executable(bench_golden bench/bench_golden.cpp)
 target_link_libraries(bench_golden golden_cases)
@@ -236,12 +226,12 @@ gmmreg_add_test(hello_gtest tests/hello_gtest.cc)
 # Unit tests, next to the code they test.
 gmmreg_add_test(config_test gmmreg/utils/config_test.cc LIBS gmmreg_utils)
 gmmreg_add_test(downsample_utils_test gmmreg/utils/downsample_utils_test.cc)
-gmmreg_add_test(eigen_types_test gmmreg/utils/eigen_types_test.cc LIBS vnl)
+gmmreg_add_test(eigen_types_test gmmreg/utils/eigen_types_test.cc)
 gmmreg_add_test(em_utils_test gmmreg/utils/em_utils_test.cc)
 gmmreg_add_test(gauss_transform_test gmmreg/utils/gauss_transform_test.cc)
 gmmreg_add_test(hash_grid_test gmmreg/utils/hash_grid_test.cc
                 LIBS gmmreg_grid_kernel gmmreg_gpu)
-gmmreg_add_test(io_utils_test gmmreg/utils/io_utils_test.cc LIBS vnl)
+gmmreg_add_test(io_utils_test gmmreg/utils/io_utils_test.cc)
 gmmreg_add_test(json_utils_test gmmreg/utils/json_utils_test.cc
                 LIBS gmmreg_utils)
 gmmreg_add_test(kdtree_gauss_transform_test
@@ -251,16 +241,15 @@ gmmreg_add_test(misc_utils_test gmmreg/utils/misc_utils_test.cc
                 LIBS gmmreg_utils)
 gmmreg_add_test(normalization_utils_test
                 gmmreg/utils/normalization_utils_test.cc
-                LIBS gmmreg_utils vnl)
-gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc
-                LIBS vnl_algo vnl)
+                LIBS gmmreg_utils)
+gmmreg_add_test(rbf_utils_test gmmreg/utils/rbf_utils_test.cc)
 gmmreg_add_test(rotation_utils_test gmmreg/utils/rotation_utils_test.cc)
 gmmreg_add_test(transform_utils_test gmmreg/utils/transform_utils_test.cc
                 LIBS gmmreg_utils)
 gmmreg_add_test(gauss_transform_cuda_test
                 gmmreg/cuda/gauss_transform_cuda_test.cc LIBS gmmreg_gpu)
 gmmreg_add_test(optimizer_test gmmreg/optimizer_test.cc
-                LIBS gmmreg_api vnl_algo vnl)
+                LIBS gmmreg_api)
 gmmreg_add_test(rigid_cost_function_test gmmreg/rigid_cost_function_test.cc
                 LIBS gmmreg_api)
 

@@ -33,7 +33,6 @@
 
 #include <fcntl.h>
 #include <unistd.h>
-#include <vnl/vnl_inverse.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -306,7 +305,7 @@ void RunBunny(const Options& o, std::ofstream* csv) {
                           o.single_precision, o.gpu);
       times.push_back(r.elapsed_ms);
     }
-    const Mat4 T = poses.at(c.b) * vnl_inverse(poses.at(c.a));
+    const Mat4 T = poses.at(c.b) * gmmreg::golden::InversePose(poses.at(c.a));
     Mat3 R;
     for (int i = 0; i < 3; ++i)
       for (int j = 0; j < 3; ++j) R(i, j) = T(i, j);
@@ -347,7 +346,7 @@ void RunLounge(const std::string& group, const Options& o, std::ofstream* csv) {
       r = g::RunLoungePair(dir, a, b, poses, "bench_golden", o.single_precision, o.gpu);
       times.push_back(r.registration_ms);
     }
-    const Mat4 T = vnl_inverse(poses.at(b)) * poses.at(a);
+    const Mat4 T = gmmreg::golden::InversePose(poses.at(b)) * poses.at(a);
     Mat3 R;
     for (int i = 0; i < 3; ++i)
       for (int j = 0; j < 3; ++j) R(i, j) = T(i, j);

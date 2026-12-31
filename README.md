@@ -90,7 +90,7 @@ For a growing list of recent work on point set registration/matching, please ref
 
 ## Quick start
 
-The C++ code needs [VXL](https://vxl.github.io/), which has to be built from source; the `gmmreg-builder` Docker image, which CI uses, has it. From the repository root, build and run the tests:
+The `gmmreg-builder` Docker image, which CI uses, has everything the C++ code needs. To build without Docker, see [`docs/building.md`](docs/building.md#without-docker). From the repository root, build and run the tests:
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \

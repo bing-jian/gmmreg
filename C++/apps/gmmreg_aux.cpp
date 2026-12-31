@@ -1,44 +1,24 @@
-#include <vnl/algo/vnl_determinant.h>
-#include <vnl/vnl_matrix.h>
-#include <vnl/vnl_vector.h>
-
-#include <fstream>
+#include <Eigen/LU>
+#include <cmath>
 #include <iostream>
-#include <memory>
 #include <vector>
 
+#include "gmmreg/utils/io_utils.h"
+
+using gmmreg::PointSet;
+using gmmreg::Vector;
 using std::cerr;
 using std::cout;
 using std::endl;
 
-double EstimateScale(const vnl_matrix<double>& pts) {
+double EstimateScale(const PointSet<double>& pts) {
   int m = pts.rows();
   int d = pts.cols();
-  double scale = vnl_determinant(pts.transpose() * pts / (m * 1.0));
+  double scale = PointSet<double>(pts.transpose() * pts / (m * 1.0)).determinant();
   for (int i = 0; i < d; ++i) {
-    scale = sqrt(scale);
+    scale = std::sqrt(scale);
   }
   return scale;
-}
-
-/*
-
-def ComputeIndex(pos, x):
-    d = len(x)
-    index = []
-    for i in range(d-1,-1,-1):
-        index.insert(0,pos/x[i])
-        pos = pos % x[i]
-    return index
-
-*/
-
-void ComputeIndex(unsigned long pos, const vnl_vector<unsigned long>& v, vnl_vector<int>& index) {
-  int d = v.size();  // assert index.size() = d;
-  for (int i = d - 1; i >= 0; --i) {
-    index[i] = pos / v[i];
-    pos = pos % v[i];
-  }
 }
 
 /*
@@ -49,17 +29,16 @@ def BuildIterator(interval):
     return iter
 */
 
-void BuildIterator(const std::vector<int>& interval, vnl_matrix<int>& iterator) {
+void BuildIterator(const std::vector<int>& interval, PointSet<int>& iterator) {
   int d = interval.size();
-  vnl_vector<unsigned long> v;
-  v.set_size(d);
+  Vector<unsigned long> v;
+  v.resize(d);
   v[0] = 1;
   for (int i = 1; i < d; ++i) {
     v[i] = v[i - 1] * interval[i - 1];
   }
   unsigned long volume = v[d - 1] * interval[d - 1];
   for (unsigned long i = 0; i < volume; ++i) {
-    // ComputeIndex(i, v, iterator.get_row(i));
     unsigned long pos = i;
     for (int j = d - 1; j >= 0; --j) {
       iterator(i, j) = pos / v[j];
@@ -76,9 +55,9 @@ def sample_grid(min_pos, max_pos, interval):
     return numpy.array(grid)
 */
 
-void NdGrid(const vnl_vector<double>& min_pos, const vnl_vector<double>& max_pos,
-            const std::vector<int>& interval, const vnl_matrix<int>& iterator,
-            vnl_matrix<double>& matrix) {
+void NdGrid(const Vector<double>& min_pos, const Vector<double>& max_pos,
+            const std::vector<int>& interval, const PointSet<int>& iterator,
+            PointSet<double>& matrix) {
   unsigned long volume = iterator.rows();
   int d = iterator.cols();
   for (unsigned long i = 0; i < volume; ++i) {
@@ -94,22 +73,16 @@ int main(int argc, char* argv[]) {
     cerr << "Usage: " << argv[0] << " InputPtsFile CtrlPtsFile" << endl;
     return -1;
   }
-  std::ifstream infile(argv[1]);
-  vnl_matrix<double> input_pts;
-  input_pts.read_ascii(infile);
+  PointSet<double> input_pts;
+  if (gmmreg::LoadMatrixFromTxt(argv[1], input_pts) < 0) return -1;
 
   int n = input_pts.rows();
   int d = input_pts.cols();
 
   cout << n << " " << d << "-d points loaded from " << argv[1] << endl;
   cout << "estimated scale: " << EstimateScale(input_pts) << endl;
-  vnl_vector<double> min_row, max_row;
-  min_row.set_size(d);
-  max_row.set_size(d);
-  for (int i = 0; i < d; ++i) {
-    min_row[i] = input_pts.get_column(i).min_value();
-    max_row[i] = input_pts.get_column(i).max_value();
-  }
+  const Vector<double> min_row = input_pts.colwise().minCoeff();
+  const Vector<double> max_row = input_pts.colwise().maxCoeff();
   std::vector<int> interval;
   for (int i = 0; i < d; ++i) {
     int k;
@@ -123,14 +96,11 @@ int main(int argc, char* argv[]) {
   for (int i = 0; i < d; ++i) {
     volume *= interval[i];
   }
-  vnl_matrix<int> iterator;
-  iterator.set_size(volume, d);
+  PointSet<int> iterator(volume, d);
   BuildIterator(interval, iterator);
-  vnl_matrix<double> matrix;
-  matrix.set_size(volume, d);
+  PointSet<double> matrix(volume, d);
   NdGrid(min_row, max_row, interval, iterator, matrix);
-  std::ofstream outfile(argv[2], std::ios_base::out);
-  matrix.print(outfile);
+  gmmreg::SaveMatrixToAsciiFile(argv[2], matrix);
   cout << volume << " Control points saved to " << argv[2] << endl;
 
   return 0;

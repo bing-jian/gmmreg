@@ -47,7 +47,7 @@ bool LbfgsMinimizer::Minimize(Vector<double>* x) {
     v3p_netlib_lbfgs_(&n, &m, x->data(), &f, g.data(), &diagco, diag.data(), iprint, &eps, &xtol,
                       w.data(), &iflag, &state);
     ++num_evaluations_;
-    ++num_iterations_;  // like vnl_lbfgs, counts evaluations
+    ++num_iterations_;  // counts evaluations
     if (iflag == 0) {
       *x = best_x;
       return true;

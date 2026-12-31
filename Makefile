@@ -2,7 +2,7 @@ IMAGE_BUILDER ?= ghcr.io/bing-jian/gmmreg-builder:latest
 IMAGE_TESTER  ?= ghcr.io/bing-jian/gmmreg-tester:latest
 DATA_DIR      ?= $(PWD)/data
 
-.PHONY: build-builder compile test shell-builder build-tester build run-dragon run-lounge shell gui clean
+.PHONY: build-builder compile test shell-builder build-tester build demo run-dragon run-lounge shell gui clean
 
 # Build the C++ build environment image (toolchain, GoogleTest and Eigen).
 build-builder:
@@ -12,6 +12,14 @@ build-builder:
 # Output lands in C++/build/ on the host.
 compile: build-builder
 	docker run --rm -v $(PWD)/C++:/workspace/C++ $(IMAGE_BUILDER)
+
+# Build or update only C++/build/gmmreg_demo, which the web GUI runs. Files are
+# owned by you, and only what changed is recompiled; rerun after C++ changes.
+demo:
+	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(PWD)/C++:/workspace/C++" \
+		$(IMAGE_BUILDER) bash -c \
+		"cmake -B build -S . -DCMAKE_BUILD_TYPE=Release && \
+		 cmake --build build --parallel $$(nproc) --target gmmreg_demo"
 
 # Build and run all CTest unit tests inside the builder container.
 test: build-builder

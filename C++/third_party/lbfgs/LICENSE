@@ -1,0 +1,58 @@
+This directory contains code from three sources.
+
+1. lbfgs.c, lbfgs.h: L-BFGS by Jorge Nocedal. Its page,
+   https://users.iems.northwestern.edu/~nocedal/lbfgs.html, says:
+
+     "This software is freely available for educational or commercial purposes.
+     We expect that all publications describing work using this software quote
+     at least one of the references given below. This software is released under
+     the BSD License"
+
+   References: J. Nocedal, Updating Quasi-Newton Matrices with Limited Storage
+   (1980), Mathematics of Computation 35, pp. 773-782. D.C. Liu and J. Nocedal,
+   On the Limited Memory Method for Large Scale Optimization (1989),
+   Mathematical Programming B, 45, 3, pp. 503-528.
+
+2. lbfgsb.c, lbfgsb.h: L-BFGS-B 3.0, Copyright 2011 Ciyou Zhu, Richard Byrd,
+   Jorge Nocedal, Jose Luis Morales. Its page,
+   https://users.iems.northwestern.edu/~nocedal/lbfgsb.html, says that it is
+   released under the "New BSD License" (3-clause license) and expects
+   publications and commercial products using it to quote at least one of its
+   references, which are listed in lbfgsb.c.
+
+3. daxpy.c, dcopy.c, ddot.c, dscal.c: reference BLAS (netlib.org/blas), in the
+   public domain.
+
+All of them were translated from Fortran to C and modified by the VXL project
+(https://github.com/vxl/vxl):
+
+Copyright 2000-2013 VXL Contributors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+* Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+
+* Neither the names of the copyright holders nor the names of their
+  contributors may be used to endorse or promote products derived
+  from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
+OF THE POSSIBILITY OF SUCH DAMAGE.

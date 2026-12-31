@@ -81,7 +81,7 @@ Everything is under `C++/`, and includes are written from there (`#include "gmmr
 | `bench/` | Benchmarks: `bench_golden`, `bench_gauss_transform` and the standalone CUDA benchmark. |
 | `golden/` | The golden cases shared by `bench_golden` and the accuracy tests. |
 | `tests/` | Registration and accuracy tests that read `testdata/`. |
-| `third_party/` | nanoflann and toml++. |
+| `third_party/` | nanoflann, toml++ and the L-BFGS and L-BFGS-B optimizers. |
 
 ## Code style
 

@@ -1,6 +1,6 @@
 // The L2 and KC methods must go on to the finer levels after a coarse level
-// converges. vnl_lbfgs leaves its failure code at ERROR_FAILURE when it
-// converges, which used to end the registration there.
+// converges. Convergence was once taken for a failure, which ended the
+// registration there.
 
 #include <gtest/gtest.h>
 

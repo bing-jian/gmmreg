@@ -1,6 +1,5 @@
 #include "gmmreg/rigid_registration.h"
 
-#include <vnl/algo/vnl_lbfgsb.h>
 #include <vnl/vnl_matrix.h>
 #include <vnl/vnl_vector.h>
 
@@ -51,47 +50,19 @@ void ConvertRigidParamToMatrix(const vnl_vector<double>& param, const int d,
   matrix->update(translation.transpose(), 0, d);
 }
 
-void SetRigidTransformBound(const int d, vnl_lbfgsb* minimizer) {
-  // http://public.kitware.com/vxl/doc/release/core/vnl/html/vnl__lbfgsb_8h_source.html
-  vnl_vector<long> nbd;
-  vnl_vector<double> lower_bound, upper_bound;
-  if (d == 2) {
-    nbd.set_size(3);  // (delta_x, delta_y, delta_\theta)
-    nbd[0] = 0;       // delta_x unconstrained
-    nbd[1] = 0;       // delta_y unconstrained
-    nbd[2] = 2;       // delta_\theta has both lower and upper bounds
-    lower_bound.set_size(3);
-    lower_bound.fill(0);
-    lower_bound[2] = -1.0 * kPi;
-    upper_bound.set_size(3);
-    upper_bound.fill(0);
-    upper_bound[2] = kPi;
-  } else if (d == 3) {
-    nbd.set_size(7);  // ((q1*i + q2*j + q3*k + q4), (dx, dy, dz))
-    nbd.fill(0);
-    for (int i = 0; i < 4; ++i) {
-      nbd[i] = 2;  // quaternion part has both lower and upper bounds
-    }
-    lower_bound.set_size(7);
-    lower_bound.fill(0);
-    for (int i = 0; i < 4; ++i) {
-      lower_bound[i] = -1;
-    }
-    upper_bound.set_size(7);
-    upper_bound.fill(0);
-    for (int i = 0; i < 4; ++i) {
-      upper_bound[i] = 1;
-    }
+// Bounds the rotation part of the parameters. The translation is unbounded.
+void SetRigidTransformBound(const int d, LbfgsbMinimizer* minimizer) {
+  if (d == 2) {  // (dx, dy, theta)
+    minimizer->SetBounds(2, -kPi, kPi);
+  } else if (d == 3) {  // (q1, q2, q3, q4, dx, dy, dz)
+    for (int i = 0; i < 4; ++i) minimizer->SetBounds(i, -1, 1);
   }
-  minimizer->set_bound_selection(nbd);
-  minimizer->set_lower_bound(lower_bound);
-  minimizer->set_upper_bound(upper_bound);
 }
 
 void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
-  vnl_lbfgsb minimizer(*func_);
-  SetRigidTransformBound(this->d_, &minimizer);
   func_->SetBase(this);
+  LbfgsbMinimizer minimizer(func_.get());
+  SetRigidTransformBound(this->d_, &minimizer);
   for (unsigned int k = 0; k < this->level_; ++k) {
     // If enabled, single precision or the GPU (also single precision) at the
     // coarse levels, which cost the most (the cutoff ball covers much of the
@@ -101,18 +72,14 @@ void RigidRegistration::StartRegistration(vnl_vector<double>& params) {
     func_->SetScale(this->scales_[k]);
     SetParam(params);
     minimizer.set_max_function_evals(this->max_func_evals_[k]);
-    minimizer.set_f_tolerance(1e-7);
-    minimizer.set_x_tolerance(1e-5);
-    // For more options, see
-    // https://public.kitware.com/vxl/doc/release/core/vnl/html/vnl__nonlinear__minimizer_8h_source.html
-    minimizer.minimize(params);
-    if (minimizer.get_failure_code() < 0) {
+    minimizer.Minimize(&params);
+    if (minimizer.failed()) {
       break;
     }
     double fxval = func_->f(params);
     std::cout << "Cost function minimized to " << fxval << std::endl
-              << "# of iterations: " << minimizer.get_num_iterations() << ", "
-              << "# of evaluations: " << minimizer.get_num_evaluations() << std::endl;
+              << "# of iterations: " << minimizer.num_iterations() << ", "
+              << "# of evaluations: " << minimizer.num_evaluations() << std::endl;
   }
 }
 

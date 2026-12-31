@@ -1,6 +1,5 @@
 #include "gmmreg/grbf_registration.h"
 
-#include <vnl/algo/vnl_lbfgs.h>
 #include <vnl/vnl_matrix.h>
 
 #include <fstream>
@@ -26,7 +25,7 @@ int GrbfRegistration::PrepareInput(const std::string& config_file) {
 }
 
 void GrbfRegistration::StartRegistration(vnl_vector<double>& params) {
-  vnl_lbfgs minimizer(*func_);
+  LbfgsMinimizer minimizer(func_.get());
   func_->SetBase(this);
   for (unsigned int k = 0; k < level_; ++k) {
     // If enabled, single precision or the GPU (also single precision) at the
@@ -38,14 +37,10 @@ void GrbfRegistration::StartRegistration(vnl_vector<double>& params) {
     func_->SetLambda(lambdas_[k]);
     func_->PrepareParamGradient();
     SetParam(params);
-    int n_max_func_evals = max_func_evals_[k];
-    minimizer.set_max_function_evals(n_max_func_evals);
-    // For more options, please see
-    // https://public.kitware.com/vxl/doc/release/core/vnl/html/vnl__nonlinear__minimizer_8h_source.html
-    // vnl_lbfgs sets no code when it converges, so the code stays at its
-    // initial value, ERROR_FAILURE: only the return value tells the two apart.
-    const bool converged = minimizer.minimize(params);
-    if (!converged && minimizer.get_failure_code() < 0) {
+    minimizer.set_max_function_evals(max_func_evals_[k]);
+    // Stop if the line search fails, unless this or an earlier level ran into
+    // its limit on evaluations.
+    if (!minimizer.Minimize(&params) && !minimizer.reached_max_evals()) {
       break;
     }
   }

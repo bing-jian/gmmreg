@@ -4,7 +4,7 @@ A local web page for running `gmmreg_demo`: open two point sets, choose a method
 
 ## Start it
 
-From the repository root, build `gmmreg_demo` once (see [`docs/building.md`](../docs/building.md) for other ways):
+From the repository root, build `gmmreg_demo` (see [`docs/building.md`](../docs/building.md) for other ways):
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
@@ -13,7 +13,9 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/C++:/workspace/C++" \
            cmake --build build --parallel \$(nproc) --target gmmreg_demo"
 ```
 
-then start the server and open http://localhost:8765:
+`make demo` runs the same command. Repeat it after changing or pulling C++ code: it recompiles only what changed, and a running server uses the new executable from the next run on.
+
+Then start the server and open http://localhost:8765:
 
 ```bash
 python3 webapp/server.py          # or: make gui

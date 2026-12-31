@@ -6,7 +6,7 @@ How to build the C++ code, run its tests and benchmarks, and run a registration.
 
 ## Requirements
 
-The C++ code needs CMake 3.14 or newer, a C++17 compiler with OpenMP, and two libraries: the header-only [Eigen](https://eigen.tuxfamily.org/) 3.4 or newer for matrix computation, and [GoogleTest](https://github.com/google/googletest) for the unit tests. If CMake does not find an installed Eigen, it downloads Eigen 3.4.1 when configuring, which needs network access the first time.
+The C++ code needs CMake 3.14 or newer, a C++17 compiler with OpenMP, and two libraries: the header-only [Eigen](https://eigen.tuxfamily.org/) 3.4 or newer for matrix computation, and [GoogleTest](https://github.com/google/googletest) for the unit tests. If CMake does not find an installed Eigen, it downloads Eigen 5.0.1 when configuring, which needs network access the first time.
 
 Versions up to v1.3-vnl used [VXL](https://vxl.github.io/) instead of Eigen; see [`implementation_notes.md`](implementation_notes.md#from-vnl-to-eigen).
 

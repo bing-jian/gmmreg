@@ -23,10 +23,11 @@ if(WIN32)
 endif()
 
 # Eigen (header-only). An installed Eigen 3.4 or newer is used when CMake finds
-# one (e.g. apt's libeigen3-dev); otherwise Eigen 3.4.1 is downloaded at
-# configure time, checked against its SHA-256.
-find_package(Eigen3 3.4 QUIET NO_MODULE)
-if(TARGET Eigen3::Eigen)
+# one (e.g. apt's libeigen3-dev); otherwise Eigen 5.0.1 is downloaded at
+# configure time, checked against its SHA-256. The version is compared here
+# because an installed Eigen 5 rejects a request for version 3.4.
+find_package(Eigen3 QUIET NO_MODULE)
+if(TARGET Eigen3::Eigen AND Eigen3_VERSION VERSION_GREATER_EQUAL 3.4)
   get_target_property(GMMREG_EIGEN_INCLUDE_DIR Eigen3::Eigen
                       INTERFACE_INCLUDE_DIRECTORIES)
   message(STATUS "Using Eigen ${Eigen3_VERSION} from ${GMMREG_EIGEN_INCLUDE_DIR}")
@@ -35,13 +36,13 @@ else()
   # Only the headers are needed: SOURCE_SUBDIR points at a directory with no
   # CMakeLists.txt, so Eigen's own project (tests, docs) is not configured.
   FetchContent_Declare(eigen
-      URL https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
-      URL_HASH SHA256=b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2
+      URL https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+      URL_HASH SHA256=e9c326dc8c05cd1e044c71f30f1b2e34a6161a3b6ecf445d56b53ff1669e3dec
       SOURCE_SUBDIR headers-only
   )
   FetchContent_MakeAvailable(eigen)
   set(GMMREG_EIGEN_INCLUDE_DIR ${eigen_SOURCE_DIR})
-  message(STATUS "Using downloaded Eigen 3.4.1 from ${GMMREG_EIGEN_INCLUDE_DIR}")
+  message(STATUS "Using downloaded Eigen 5.0.1 from ${GMMREG_EIGEN_INCLUDE_DIR}")
 endif()
 include_directories(SYSTEM ${GMMREG_EIGEN_INCLUDE_DIR})
 # Eigen's own OpenMP matrix product gives thread-count-dependent results; keep

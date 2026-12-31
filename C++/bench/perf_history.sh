@@ -66,14 +66,14 @@ cat > "$H/harness.cmake" <<'EOF'
 # perf_history.sh: the golden harness linked against this version's gmmreg_api.
 # The harness uses Eigen, which versions up to v1.3-vnl don't provide.
 if(NOT GMMREG_EIGEN_INCLUDE_DIR)
-  find_package(Eigen3 3.4 QUIET NO_MODULE)
-  if(TARGET Eigen3::Eigen)
+  find_package(Eigen3 QUIET NO_MODULE)
+  if(TARGET Eigen3::Eigen AND Eigen3_VERSION VERSION_GREATER_EQUAL 3.4)
     get_target_property(GMMREG_EIGEN_INCLUDE_DIR Eigen3::Eigen INTERFACE_INCLUDE_DIRECTORIES)
   else()
     include(FetchContent)
     FetchContent_Declare(eigen
-        URL https://gitlab.com/libeigen/eigen/-/archive/3.4.1/eigen-3.4.1.tar.gz
-        URL_HASH SHA256=b93c667d1b69265cdb4d9f30ec21f8facbbe8b307cf34c0b9942834c6d4fdbe2
+        URL https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+        URL_HASH SHA256=e9c326dc8c05cd1e044c71f30f1b2e34a6161a3b6ecf445d56b53ff1669e3dec
         SOURCE_SUBDIR headers-only)
     FetchContent_MakeAvailable(eigen)
     set(GMMREG_EIGEN_INCLUDE_DIR ${eigen_SOURCE_DIR})
